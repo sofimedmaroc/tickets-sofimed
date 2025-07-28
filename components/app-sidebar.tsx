@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { ArchiveX, Command, File, Inbox, Send, Trash2 } from "lucide-react"
+import { ArchiveX, Command, File, Inbox, Send, Trash2, Users } from "lucide-react"
+import Link from "next/link"
 
 import { NavUser } from "@/components/nav-user"
 import { Label } from "@/components/ui/label"
@@ -29,32 +30,32 @@ const data = {
   },
   navMain: [
     {
-      title: "Inbox",
-      url: "#",
+      title: "Dashboard",
+      url: "/dashboard",
       icon: Inbox,
       isActive: true,
     },
     {
-      title: "Drafts",
-      url: "#",
+      title: "Tickets",
+      url: "/dashboard/tickets",
       icon: File,
       isActive: false,
     },
     {
-      title: "Sent",
-      url: "#",
-      icon: Send,
+      title: "Users",
+      url: "/dashboard/users",
+      icon: Users,
       isActive: false,
     },
     {
-      title: "Junk",
-      url: "#",
+      title: "Departments",
+      url: "/dashboard/departments",
       icon: ArchiveX,
       isActive: false,
     },
     {
-      title: "Trash",
-      url: "#",
+      title: "Subsidiaries",
+      url: "/dashboard/subsidiaries",
       icon: Trash2,
       isActive: false,
     },
@@ -191,22 +192,27 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         children: item.title,
                         hidden: false,
                       }}
-                      onClick={() => {
-                        setActiveItem(item)
-                        const mail = data.mails.sort(() => Math.random() - 0.5)
-                        setMails(
-                          mail.slice(
-                            0,
-                            Math.max(5, Math.floor(Math.random() * 10) + 1)
-                          )
-                        )
-                        setOpen(true)
-                      }}
+                      asChild
                       isActive={activeItem?.title === item.title}
                       className="px-2.5 md:px-2"
                     >
-                      <item.icon />
-                      <span>{item.title}</span>
+                      <Link 
+                        href={item.url}
+                        onClick={() => {
+                          setActiveItem(item)
+                          const mail = data.mails.sort(() => Math.random() - 0.5)
+                          setMails(
+                            mail.slice(
+                              0,
+                              Math.max(5, Math.floor(Math.random() * 10) + 1)
+                            )
+                          )
+                          setOpen(true)
+                        }}
+                      >
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -221,7 +227,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
       {/* This is the second sidebar */}
       {/* We disable collapsible and let it fill remaining space */}
-      <Sidebar collapsible="none" className="hidden flex-1 md:flex">
+      {/* <Sidebar collapsible="none" className="hidden flex-1 md:flex">
         <SidebarHeader className="gap-3.5 border-b p-4">
           <div className="flex w-full items-center justify-between">
             <div className="text-foreground text-base font-medium">
@@ -256,7 +262,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-      </Sidebar>
+      </Sidebar> */}
     </Sidebar>
   )
 }
