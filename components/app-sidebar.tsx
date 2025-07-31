@@ -24,6 +24,7 @@ import { usePathname } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
+import { TicketBadges } from "@/lib/ticket-badges"
 
 // This is sample data
 const data = {
@@ -271,11 +272,11 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
                     >
                       <div className="flex w-full items-center gap-2">
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <Avatar className="w-6 h-6">
+                          {/* <Avatar className="w-6 h-6">
                             <AvatarFallback className="text-xs bg-blue-100 text-blue-600">
                               {ticket.creator_name?.charAt(0) || 'U'}
                             </AvatarFallback>
-                          </Avatar>
+                          </Avatar> */}
                           <span className="truncate">{ticket.creator_name || 'Unknown'}</span>
                         </div>
                         <span className="ml-auto text-xs text-gray-500">
@@ -284,7 +285,7 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
                       </div>
                       
                       <div className="w-full">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-2">
                           <span className="font-medium truncate">{ticket.title}</span>
                           {(ticket.unread_count ?? 0) > 0 && (
                             <Badge variant="secondary" className="text-xs h-4 px-1">
@@ -293,18 +294,17 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
                           )}
                         </div>
                         
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                          <Badge variant="outline" className="text-xs h-4 px-1">
-                            {ticket.status}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs h-4 px-1">
-                            {ticket.priority}
-                          </Badge>
-                          {ticket.last_message_preview && (
-                            <span className="flex-1 truncate">
-                              {ticket.last_message_preview}
-                            </span>
-                          )}
+                        <div className="text-xs text-gray-500 mb-2 line-clamp-2">
+                          {ticket.last_message_preview || "Lorem ipsum dolor sit amet consectetur adipisicing..."}
+                        </div>
+                        
+                        <div className="flex items-center gap-1">
+                          <TicketBadges 
+                            status={ticket.status as any} 
+                            priority={ticket.priority as any}
+                            showIcons={true}
+                            className="gap-1"
+                          />
                         </div>
                       </div>
                     </Link>

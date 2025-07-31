@@ -13,6 +13,8 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { getDashboardStats } from '@/lib/supabase-server'
+import { IconTest } from '@/components/icon-test'
+import { BadgeShowcase } from '@/components/badge-showcase'
 
 // Loading components
 function StatsCardSkeleton() {
@@ -211,6 +213,12 @@ export default async function DashboardPage() {
         <div className="lg:col-span-1">
           <RecentActivity />
         </div>
+      </div>
+
+      {/* Debug: Icon and Badge Testing */}
+      <div className="mt-8 space-y-6">
+        <IconTest />
+        <BadgeShowcase />
       </div>
     </div>
   )

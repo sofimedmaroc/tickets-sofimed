@@ -1,0 +1,227 @@
+import { Badge } from "@/components/ui/badge"
+import { 
+  Circle, 
+  Clock, 
+  PlayCircle, 
+  Pause, 
+  CheckCircle, 
+  XCircle, 
+  Ban,
+  AlertTriangle,
+  ArrowUp,
+  Minus,
+  ArrowDown,
+  Zap,
+  Building2,
+  Users,
+  DollarSign,
+  Headphones,
+  Wrench,
+  Briefcase,
+  Heart,
+  Shield
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+
+// Status types and their configurations
+export const statusConfig = {
+  open: {
+    label: "Open",
+    icon: Circle,
+    className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+  },
+  in_progress: {
+    label: "In Progress",
+    icon: PlayCircle,
+    className: "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
+  },
+  pending: {
+    label: "Pending",
+    icon: Pause,
+    className: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
+  },
+  resolved: {
+    label: "Resolved",
+    icon: CheckCircle,
+    className: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+  },
+  closed: {
+    label: "Closed",
+    icon: XCircle,
+    className: "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+  },
+  cancelled: {
+    label: "Cancelled",
+    icon: Ban,
+    className: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+  }
+} as const
+
+// Priority types and their configurations
+export const priorityConfig = {
+  low: {
+    label: "Low",
+    icon: ArrowDown,
+    className: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+  },
+  medium: {
+    label: "Medium",
+    icon: Minus,
+    className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+  },
+  high: {
+    label: "High",
+    icon: ArrowUp,
+    className: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
+  },
+  urgent: {
+    label: "Urgent",
+    icon: Zap,
+    className: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+  }
+} as const
+
+// Department configurations
+export const departmentConfig = {
+  sales: {
+    label: "Sales",
+    icon: DollarSign,
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+  },
+  marketing: {
+    label: "Marketing",
+    icon: Briefcase,
+    className: "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100"
+  },
+  support: {
+    label: "Support",
+    icon: Headphones,
+    className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+  },
+  engineering: {
+    label: "Engineering", 
+    icon: Wrench,
+    className: "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+  },
+  hr: {
+    label: "Human Resources",
+    icon: Heart,
+    className: "bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100"
+  },
+  finance: {
+    label: "Finance",
+    icon: Building2,
+    className: "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
+  },
+  security: {
+    label: "Security",
+    icon: Shield,
+    className: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+  },
+  general: {
+    label: "General",
+    icon: Users,
+    className: "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+  }
+} as const
+
+// Status badge component
+interface StatusBadgeProps {
+  status: keyof typeof statusConfig
+  showIcon?: boolean
+  className?: string
+}
+
+export function StatusBadge({ status, showIcon = true, className }: StatusBadgeProps) {
+  const config = statusConfig[status]
+  if (!config) return null
+
+  const Icon = config.icon
+
+  return (
+    <Badge 
+      variant="outline" 
+      className={cn(
+        "text-xs h-5 px-2 font-medium flex items-center gap-1",
+        config.className,
+        className
+      )}
+    >
+      {showIcon && <Icon className="w-3 h-3" />}
+      {config.label}
+    </Badge>
+  )
+}
+
+// Priority badge component
+interface PriorityBadgeProps {
+  priority: keyof typeof priorityConfig
+  showIcon?: boolean
+  className?: string
+}
+
+export function PriorityBadge({ priority, showIcon = true, className }: PriorityBadgeProps) {
+  const config = priorityConfig[priority]
+  if (!config) return null
+
+  const Icon = config.icon
+
+  return (
+    <Badge 
+      variant="outline" 
+      className={cn(
+        "text-xs h-5 px-2 font-medium flex items-center gap-1",
+        config.className,
+        className
+      )}
+    >
+      {showIcon && <Icon className="w-3 h-3" />}
+      {config.label}
+    </Badge>
+  )
+}
+
+// Department badge component
+interface DepartmentBadgeProps {
+  department: keyof typeof departmentConfig
+  showIcon?: boolean
+  className?: string
+}
+
+export function DepartmentBadge({ department, showIcon = true, className }: DepartmentBadgeProps) {
+  const config = departmentConfig[department]
+  if (!config) return null
+
+  const Icon = config.icon
+
+  return (
+    <Badge 
+      variant="outline" 
+      className={cn(
+        "text-xs h-5 px-2 font-medium flex items-center gap-1",
+        config.className,
+        className
+      )}
+    >
+      {showIcon && <Icon className="w-3 h-3" />}
+      {config.label}
+    </Badge>
+  )
+}
+
+// Combined badge component for displaying both status and priority
+interface TicketBadgesProps {
+  status: keyof typeof statusConfig
+  priority: keyof typeof priorityConfig
+  showIcons?: boolean
+  className?: string
+}
+
+export function TicketBadges({ status, priority, showIcons = true, className }: TicketBadgesProps) {
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <StatusBadge status={status} showIcon={showIcons} />
+      <PriorityBadge priority={priority} showIcon={showIcons} />
+    </div>
+  )
+}

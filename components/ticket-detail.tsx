@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Paperclip, Smile, Camera, Download } from "lucide-react"
+import { StatusBadge, PriorityBadge, DepartmentBadge } from "@/lib/ticket-badges"
 import { Separator } from "@/components/ui/separator"
 // import { AIInput, AIInputToolbar, AIInputTools, AIInputButton, AIInputSubmit } from "./ai-input"
 import { AtSign, Send } from "lucide-react"
@@ -40,13 +41,9 @@ export default function TicketDetail() {
       {/* Ticket Header */}
       <div className="border-b p-6">
         <div className="flex items-center gap-3 mb-4">
-          <Badge variant="outline" className="text-green-600 border-green-600">
-            Open
-          </Badge>
-          <Badge variant="destructive">High Priority</Badge>
-          <Badge variant="outline" className="text-orange-600 border-orange-600">
-            Sales Department
-          </Badge>
+          <StatusBadge status="open" />
+          <PriorityBadge priority="high" />
+          <DepartmentBadge department="sales" />
         </div>
         <h1 className="text-xl font-semibold text-gray-900">Help needed for payment failure</h1>
       </div>
