@@ -23,7 +23,7 @@ export const createServerSupabaseClient = () => {
 // Cached data fetching functions
 export const getUsers = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: users, error } = await supabase
     .from('profiles')
     .select('*')
@@ -33,13 +33,13 @@ export const getUsers = cache(async () => {
     console.error('Error fetching users:', error)
     throw new Error('Failed to fetch users')
   }
-
+  console.log("users", users)
   return users || []
 })
 
 export const getDepartments = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: departments, error } = await supabase
     .from('departments')
     .select('*')
@@ -55,7 +55,7 @@ export const getDepartments = cache(async () => {
 
 export const getSubsidiaries = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: subsidiaries, error } = await supabase
     .from('subsidiaries')
     .select('*')
@@ -71,7 +71,7 @@ export const getSubsidiaries = cache(async () => {
 
 export const getTickets = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: tickets, error } = await supabase
     .from('tickets')
     .select(`
@@ -92,7 +92,7 @@ export const getTickets = cache(async () => {
 // Dashboard stats
 export const getDashboardStats = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   // Parallel fetch for better performance
   const [usersResult, ticketsResult, departmentsResult, subsidiariesResult] = await Promise.allSettled([
     supabase.from('profiles').select('id, is_active', { count: 'exact' }),
@@ -150,7 +150,7 @@ export const getDashboardStats = cache(async () => {
 // Department stats with user counts
 export const getDepartmentStats = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: departmentStats, error } = await supabase
     .from('department_stats')
     .select('*')
@@ -167,7 +167,7 @@ export const getDepartmentStats = cache(async () => {
 // Subsidiary stats with user counts
 export const getSubsidiaryStats = cache(async () => {
   const supabase = createServerSupabaseClient()
-  
+
   const { data: subsidiaryStats, error } = await supabase
     .from('subsidiary_stats')
     .select('*')

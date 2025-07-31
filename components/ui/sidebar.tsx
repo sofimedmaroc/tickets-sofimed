@@ -24,6 +24,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { usePathname } from "next/navigation"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -164,7 +165,8 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
-
+  const pathname = usePathname()
+  // console.log(pathname , pathname.includes("tickets"))
   if (collapsible === "none") {
     return (
       <div
@@ -173,6 +175,9 @@ function Sidebar({
           "bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col",
           className
         )}
+        style={{
+          "--sidebar-width": `${pathname.includes("tickets") ? "550px" : "50px"}`,
+        } as React.CSSProperties}
         {...props}
       >
         {children}

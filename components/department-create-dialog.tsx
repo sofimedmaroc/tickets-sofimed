@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -24,10 +25,14 @@ export function DepartmentCreateDialog() {
     setIsDialogOpen(false)
   }
 
+  const resetDialog = () => {
+    setIsDialogOpen(false)
+  }
+
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
           Add Department
         </Button>
@@ -40,22 +45,27 @@ export function DepartmentCreateDialog() {
           </DialogDescription>
         </DialogHeader>
         
-        <form action={handleCreateDepartment} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Department Name *</Label>
-            <Input
-              id="name"
-              name="name"
-              placeholder="Customer Service"
-              required
-            />
-          </div>
+        <form action={handleCreateDepartment} className="space-y-0">
+          <DialogBody>
+            <div className="space-y-2">
+              <Label htmlFor="name">Department Name *</Label>
+              <Input
+                id="name"
+                name="name"
+                placeholder="Customer Service"
+                required
+                className="border-gray-400 rounded-sm"
+              />
+            </div>
+          </DialogBody>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+            <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit">Create Department</Button>
+            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
+              Create Department
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArchiveX, Command, File, Inbox, Send, Trash2, Users } from "lucide-react"
+import { ArchiveX, Command, File, Inbox, Send, Trash2, Users, MessageCircle, Clock, Paperclip } from "lucide-react"
 import Link from "next/link"
 
 import { NavUser } from "@/components/nav-user"
@@ -20,6 +20,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Switch } from "@/components/ui/switch"
+import { usePathname } from "next/navigation"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 
 // This is sample data
 const data = {
@@ -144,13 +148,25 @@ const data = {
   ],
 }
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
+  tickets?: Ticket[]
+}
+
+export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
   // Note: I'm using state to show active item.
   // IRL you should use the url/router.
   const [activeItem, setActiveItem] = React.useState(data.navMain[0])
   const [mails, setMails] = React.useState(data.mails)
   const { setOpen } = useSidebar()
-
+  const pathname = usePathname()
+  
+  // Check if we're on tickets page
+  const isTicketsPage = pathname.includes('/tickets')
+  
+  console.log("🔧 AppSidebar - isTicketsPage:", isTicketsPage)
+  console.log("🔧 AppSidebar - tickets received:", tickets.length)
+ 
+  
   return (
     <Sidebar
       collapsible="icon"
@@ -227,7 +243,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
       {/* This is the second sidebar */}
       {/* We disable collapsible and let it fill remaining space */}
-      {/* <Sidebar collapsible="none" className="hidden flex-1 md:flex">
+     
+      <Sidebar collapsible="none" className="hidden flex-1 md:flex">
         <SidebarHeader className="gap-3.5 border-b p-4">
           <div className="flex w-full items-center justify-between">
             <div className="text-foreground text-base font-medium">
@@ -243,26 +260,88 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarContent>
           <SidebarGroup className="px-0">
             <SidebarGroupContent>
-              {mails.map((mail) => (
-                <a
-                  href="#"
-                  key={mail.email}
-                  className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex flex-col items-start gap-2 border-b p-4 text-sm leading-tight whitespace-nowrap last:border-b-0"
-                >
-                  <div className="flex w-full items-center gap-2">
-                    <span>{mail.name}</span>{" "}
-                    <span className="ml-auto text-xs">{mail.date}</span>
+              {isTicketsPage ? (
+                // Show tickets if on tickets page
+                tickets.length > 0 ? (
+                  tickets.map((ticket) => (
+                    <Link
+                      href={`/dashboard/tickets/${ticket.id}`}
+                      key={ticket.id}
+                      className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex flex-col items-start gap-2 border-b p-4 text-sm leading-tight last:border-b-0"
+                    >
+                      <div className="flex w-full items-center gap-2">
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <Avatar className="w-6 h-6">
+                            <AvatarFallback className="text-xs bg-blue-100 text-blue-600">
+                              {ticket.creator_name?.charAt(0) || 'U'}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="truncate">{ticket.creator_name || 'Unknown'}</span>
+                        </div>
+                        <span className="ml-auto text-xs text-gray-500">
+                          {ticket.ticket_number}
+                        </span>
+                      </div>
+                      
+                      <div className="w-full">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium truncate">{ticket.title}</span>
+                          {(ticket.unread_count ?? 0) > 0 && (
+                            <Badge variant="secondary" className="text-xs h-4 px-1">
+                              {ticket.unread_count}
+                            </Badge>
+                          )}
+                        </div>
+                        
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <Badge variant="outline" className="text-xs h-4 px-1">
+                            {ticket.status}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs h-4 px-1">
+                            {ticket.priority}
+                          </Badge>
+                          {ticket.last_message_preview && (
+                            <span className="flex-1 truncate">
+                              {ticket.last_message_preview}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <div className="p-4 text-center text-sm text-gray-500">
+                    <div className="space-y-2">
+                      <MessageCircle className="w-8 h-8 mx-auto text-gray-400" />
+                      <p>No tickets yet</p>
+                      <p className="text-xs">Create your first ticket to get started</p>
+                    </div>
                   </div>
-                  <span className="font-medium">{mail.subject}</span>
-                  <span className="line-clamp-2 w-[260px] text-xs whitespace-break-spaces">
-                    {mail.teaser}
-                  </span>
-                </a>
-              ))}
+                )
+              ) : (
+                // Show mails for other pages (existing behavior)
+                mails.map((mail) => (
+                  <a
+                    href="#"
+                    key={mail.email}
+                    className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex flex-col items-start gap-2 border-b p-4 text-sm leading-tight whitespace-nowrap last:border-b-0"
+                  >
+                    <div className="flex w-full items-center gap-2">
+                      <span>{mail.name}</span>{" "}
+                      <span className="ml-auto text-xs">{mail.date}</span>
+                    </div>
+                    <span className="font-medium">{mail.subject}</span>
+                    <span className="line-clamp-2 w-[260px] text-xs whitespace-break-spaces">
+                      {mail.teaser}
+                    </span>
+                  </a>
+                ))
+              )}
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-      </Sidebar> */}
+      </Sidebar>
+    
     </Sidebar>
   )
 }

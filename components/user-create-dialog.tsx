@@ -10,19 +10,79 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus } from "lucide-react"
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Dropzone,
+  DropzoneContent,
+  DropzoneEmptyState,
+} from "@/components/ui/dropzone"
+import { Plus, User } from "lucide-react"
 import { createUserSimple } from "@/app/dashboard/users/_actions"
 
 export function UserCreateDialog() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [selectedFiles, setSelectedFiles] = useState<File[] | undefined>()
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [department, setDepartment] = useState<string>("")
+  const [subsidiary, setSubsidiary] = useState<string>("")
+  const [role, setRole] = useState<string>("user")
+
+  const handleImageDrop = (files: File[]) => {
+    console.log('Files dropped:', files)
+    setSelectedFiles(files)
+    
+    // Create preview URL for the first file
+    if (files[0]) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        setImagePreview(e.target?.result as string)
+      }
+      reader.readAsDataURL(files[0])
+    }
+  }
+
+  const handleSubmit = async (formData: FormData) => {
+    if (selectedFiles && selectedFiles[0]) {
+      formData.append('profile_image', selectedFiles[0])
+    }
+    // Append select values to form data
+    formData.append('department', department)
+    formData.append('subsidiary', subsidiary)
+    formData.append('role', role)
+    
+    await createUserSimple(formData)
+    setIsDialogOpen(false)
+    setSelectedFiles(undefined)
+    setImagePreview(null)
+    setDepartment("")
+    setSubsidiary("")
+    setRole("user")
+  }
+
+  const resetDialog = () => {
+    setIsDialogOpen(false)
+    setSelectedFiles(undefined)
+    setImagePreview(null)
+    setDepartment("")
+    setSubsidiary("")
+    setRole("user")
+  }
 
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
           Add User
         </Button>
@@ -35,88 +95,162 @@ export function UserCreateDialog() {
           </DialogDescription>
         </DialogHeader>
         
-        <form action={createUserSimple} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="full_name">Full Name *</Label>
+        <form action={handleSubmit} className="space-y-0">
+          <DialogBody>
+            {/* Profile Image Upload */}
+            <div className="w-full mb-6">
+              <Dropzone
+                maxSize={5 * 1024 * 1024} // 5MB
+                maxFiles={1}
+                accept={{ 'image/*': ['.jpeg', '.jpg', '.png', '.webp'] }}
+                onDrop={handleImageDrop}
+                src={selectedFiles}
+                onError={console.error}
+                className="w-full h-42 relative border-gray-400 rounded-sm bg-gray-100/50 cursor-pointer"
+              >
+                <DropzoneEmptyState>
+                  <div className="flex flex-col items-center space-y-2">
+                    {/* <User className="h-12 w-12 text-muted-foreground" /> */}
+                    <p className="text-sm font-medium">Upload Profile Photo</p>
+                    <p className="text-xs text-muted-foreground">
+                      Drag and drop or click to upload
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      JPG, PNG, WebP up to 5MB
+                    </p>
+                  </div>
+                </DropzoneEmptyState>
+                <DropzoneContent>
+                  {imagePreview ? (
+                    <div className="flex flex-col items-center space-y-2 relative">
+                      <img 
+                        src={imagePreview} 
+                        alt="Profile preview" 
+                        className="h-16 w-16 rounded-full object-cover"
+                      />
+                      <div className="text-center">
+                        <p className="text-sm font-medium">Photo Selected</p>
+                        <p className="text-xs text-muted-foreground">
+                          Click to change photo
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center space-y-2">
+                      <User className="h-6 w-6 text-muted-foreground" />
+                      <p className="text-sm font-medium">Photo Selected</p>
+                      <p className="text-xs text-muted-foreground">
+                        Click to change photo
+                      </p>
+                    </div>
+                  )}
+                </DropzoneContent>
+              </Dropzone>
+            </div>
+
+            {/* Basic Information */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="full_name">Full Name *</Label>
+                <Input
+                  id="full_name"
+                  name="full_name"
+                  placeholder="John Doe"
+                  required
+                  className="border-gray-400 rounded-sm "
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email *</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="john.doe@company.com"
+                  required
+                  className="border-gray-400 rounded-sm "
+                />
+              </div>
+            </div>
+
+            {/* Department and Subsidiary */}
+                          <div className="grid grid-cols-2 gap-4 pt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="department">Department *</Label>
+                  <Select value={department} onValueChange={setDepartment} required>
+                    <SelectTrigger className="w-full border-gray-400 rounded-sm ">
+                      <SelectValue placeholder="Select department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="IT">IT</SelectItem>
+                      <SelectItem value="HR">HR</SelectItem>
+                      <SelectItem value="Finance">Finance</SelectItem>
+                      <SelectItem value="Marketing">Marketing</SelectItem>
+                      <SelectItem value="Sales">Sales</SelectItem>
+                      <SelectItem value="Operations">Operations</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                              <div className="space-y-2">
+                  <Label htmlFor="subsidiary">Subsidiary *</Label>
+                  <Select value={subsidiary} onValueChange={setSubsidiary} required>
+                    <SelectTrigger className="w-full border-gray-400 rounded-sm">
+                      <SelectValue placeholder="Select subsidiary" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="HQ">Headquarters</SelectItem>
+                      <SelectItem value="Branch A">Branch A</SelectItem>
+                      <SelectItem value="Branch B">Branch B</SelectItem>
+                      <SelectItem value="Remote">Remote</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+            </div>
+
+            {/* Job Title */}
+            <div className="space-y-2  pt-4">
+              <Label htmlFor="job_title">Job Title</Label>
               <Input
-                id="full_name"
-                name="full_name"
-                placeholder="John Doe"
-                required
+                id="job_title"
+                name="job_title"
+                placeholder="Senior Developer"
+                className="border-gray-400 rounded-sm"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email *</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="john.doe@company.com"
-                required
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="department">Department *</Label>
-              <select name="department" required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                <option value="">Select department</option>
-                <option value="IT">IT</option>
-                <option value="HR">HR</option>
-                <option value="Finance">Finance</option>
-                <option value="Marketing">Marketing</option>
-                <option value="Sales">Sales</option>
-                <option value="Operations">Operations</option>
-              </select>
+            {/* Phone and Role */}
+            <div className="grid grid-cols-2 gap-4  pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="phone_number">Phone Number</Label>
+                <Input
+                  id="phone_number"
+                  name="phone_number"
+                  type="tel"
+                  placeholder="+1234567890"
+                  className="border-gray-400 rounded-sm "
+                />
+              </div>
+                              <div className="space-y-2">
+                  <Label htmlFor="role">Role *</Label>
+                  <Select value={role} onValueChange={setRole} required>
+                    <SelectTrigger className="w-full border-gray-400 rounded-sm ">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="user">User</SelectItem>
+                      <SelectItem value="agent">Agent</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="subsidiary">Subsidiary *</Label>
-              <select name="subsidiary" required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                <option value="">Select subsidiary</option>
-                <option value="HQ">Headquarters</option>
-                <option value="Branch A">Branch A</option>
-                <option value="Branch B">Branch B</option>
-                <option value="Remote">Remote</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="job_title">Job Title</Label>
-            <Input
-              id="job_title"
-              name="job_title"
-              placeholder="Senior Developer"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="phone_number">Phone Number</Label>
-              <Input
-                id="phone_number"
-                name="phone_number"
-                type="tel"
-                placeholder="+1234567890"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="role">Role *</Label>
-              <select name="role" defaultValue="user" required className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                <option value="user">User</option>
-                <option value="agent">Agent</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-          </div>
+          </DialogBody>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+            <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit" onClick={() => setIsDialogOpen(false)}>
+            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 b cursor-pointer w-36 rounded-sm">
               Create User
             </Button>
           </DialogFooter>

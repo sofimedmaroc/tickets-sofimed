@@ -62,6 +62,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -134,8 +135,8 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <IconEdit className="h-4 w-4" />
+        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
+          <IconEdit className="h-3 w-3 mr-1" />
           Edit
         </Button>
       </DialogTrigger>
@@ -146,32 +147,35 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
             Update subsidiary information and logo.
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="space-y-4">
+
+        <DialogBody>
           <div className="space-y-2">
-            <Label htmlFor="name">Subsidiary Name</Label>
+            <Label htmlFor="name">Subsidiary Name *</Label>
             <Input
               id="name"
               value={formData.name}
               onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+              className="border-gray-400 rounded-sm"
             />
           </div>
-          <div className="space-y-2">
+          
+          <div className="space-y-2 pt-4">
             <Label htmlFor="image">Logo/Image URL</Label>
             <Input
               id="image"
               value={formData.image || ''}
               onChange={(e) => setFormData(prev => ({ ...prev, image: e.target.value || null }))}
               placeholder="https://example.com/logo.png"
+              className="border-gray-400 rounded-sm"
             />
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
             Cancel
           </Button>
-          <Button type="button" onClick={handleSave}>
+          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
             Save Changes
           </Button>
         </DialogFooter>
@@ -338,7 +342,7 @@ function DraggableRow({ row }: { row: Row<Subsidiary> }) {
       data-state={row.getIsSelected() && "selected"}
       data-dragging={isDragging}
       ref={setNodeRef}
-      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 hover:bg-muted/50 border-border/50"
+      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 hover:bg-muted/50 border-gray-400/50"
       style={{
         transform: CSS.Transform.toString(transform),
         transition: transition,
@@ -478,7 +482,7 @@ export function SubsidiariesDataTable({
       </div>
 
       {/* Table */}
-      <div className="border border-border/50 rounded-lg overflow-hidden bg-card/50">
+      <div className="border border-gray-400/50 rounded-lg overflow-hidden bg-sidebar">
         <DndContext
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis]}
@@ -489,7 +493,7 @@ export function SubsidiariesDataTable({
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="border-border/50 hover:bg-transparent">
+                <TableRow key={headerGroup.id} className="border-gray-400/50 hover:bg-transparent">
                   {headerGroup.headers.map((header) => {
                     return (
                       <TableHead key={header.id} className="px-4 py-3 text-xs font-medium text-muted-foreground">

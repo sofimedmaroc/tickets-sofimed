@@ -61,6 +61,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -87,7 +88,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
 
 // User type definition
@@ -103,6 +104,7 @@ export interface User {
   is_active: boolean
   created_at: string
   updated_at: string
+  avatar_url: string
 }
 
 // Create a separate component for the drag handle
@@ -139,7 +141,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs">
+        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
           <IconEdit className="h-3 w-3 mr-1" />
           Edit
         </Button>
@@ -151,32 +153,36 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
             Update user information and permissions.
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="space-y-4">
+
+        <DialogBody>
+          {/* Basic Information */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="full_name">Full Name</Label>
+              <Label htmlFor="full_name">Full Name *</Label>
               <Input
                 id="full_name"
                 value={formData.full_name}
                 onChange={(e) => setFormData(prev => ({ ...prev, full_name: e.target.value }))}
+                className="border-gray-400 rounded-sm"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email *</Label>
               <Input
                 id="email"
                 value={formData.email}
                 onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                className="border-gray-400 rounded-sm"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          {/* Department and Subsidiary */}
+          <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="department">Department</Label>
+              <Label htmlFor="department">Department *</Label>
               <Select value={formData.department} onValueChange={(value) => setFormData(prev => ({ ...prev, department: value }))}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -190,9 +196,9 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="subsidiary">Subsidiary</Label>
+              <Label htmlFor="subsidiary">Subsidiary *</Label>
               <Select value={formData.subsidiary} onValueChange={(value) => setFormData(prev => ({ ...prev, subsidiary: value }))}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -205,30 +211,32 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="job_title">Job Title</Label>
-              <Input
-                id="job_title"
-                value={formData.job_title || ''}
-                onChange={(e) => setFormData(prev => ({ ...prev, job_title: e.target.value }))}
-              />
-            </div>
+          {/* Job Title */}
+          <div className="space-y-2 pt-4">
+            <Label htmlFor="job_title">Job Title</Label>
+            <Input
+              id="job_title"
+              value={formData.job_title || ''}
+              onChange={(e) => setFormData(prev => ({ ...prev, job_title: e.target.value }))}
+              className="border-gray-400 rounded-sm"
+            />
+          </div>
+
+          {/* Phone and Role */}
+          <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
               <Label htmlFor="phone_number">Phone Number</Label>
               <Input
                 id="phone_number"
                 value={formData.phone_number || ''}
                 onChange={(e) => setFormData(prev => ({ ...prev, phone_number: e.target.value }))}
+                className="border-gray-400 rounded-sm"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
+              <Label htmlFor="role">Role *</Label>
               <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value as User['role'] }))}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -238,10 +246,14 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          {/* Status */}
+          <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="is_active">Status</Label>
+              <Label htmlFor="is_active">Status *</Label>
               <Select value={formData.is_active.toString()} onValueChange={(value) => setFormData(prev => ({ ...prev, is_active: value === 'true' }))}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -250,14 +262,17 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              {/* Empty space for alignment */}
+            </div>
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
             Cancel
           </Button>
-          <Button type="button" onClick={handleSave}>
+          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
             Save Changes
           </Button>
         </DialogFooter>
@@ -314,10 +329,9 @@ const columns: ColumnDef<User>[] = [
       const user = row.original
       return (
         <div className="flex items-center gap-3 py-2">
-          <Avatar className="h-8 w-8">
-            <AvatarFallback className="text-xs bg-muted-foreground/10 text-foreground font-medium">
-              {getInitials(user.full_name)}
-            </AvatarFallback>
+          <Avatar>
+            <AvatarImage src={user.avatar_url} alt="@shadcn" />
+            <AvatarFallback>CN</AvatarFallback>
           </Avatar>
           <div className="flex flex-col min-w-0">
             <span className="font-medium text-foreground truncate">{user.full_name}</span>
@@ -401,15 +415,15 @@ const columns: ColumnDef<User>[] = [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
             <DropdownMenuItem asChild>
-              <UserEditModal 
-                user={user} 
+              <UserEditModal
+                user={user}
                 onSave={(updatedUser) => {
                   console.log("Updated user:", updatedUser)
-                }} 
+                }}
               />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem 
+            <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onClick={() => {
                 toast.promise(
@@ -442,7 +456,7 @@ function DraggableRow({ row }: { row: Row<User> }) {
       data-state={row.getIsSelected() && "selected"}
       data-dragging={isDragging}
       ref={setNodeRef}
-      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 hover:bg-muted/50 border-border/50"
+      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 hover:bg-muted/50 border-gray-400/50"
       style={{
         transform: CSS.Transform.toString(transform),
         transition: transition,
@@ -471,7 +485,7 @@ export function UsersDataTable({
     pageIndex: 0,
     pageSize: 10,
   })
-  
+
   const sortableId = React.useId()
   const sensors = useSensors(
     useSensor(MouseSensor, {}),
@@ -521,7 +535,7 @@ export function UsersDataTable({
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-4 ">
       {/* Header Controls */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-2">
@@ -582,7 +596,7 @@ export function UsersDataTable({
       </div>
 
       {/* Table */}
-      <div className="border border-border/50 rounded-lg overflow-hidden bg-card/50">
+      <div className="border border-gray-400/50 rounded-lg overflow-hidden bg-sidebar">
         <DndContext
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis]}
@@ -593,16 +607,16 @@ export function UsersDataTable({
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="border-border/50 hover:bg-transparent">
+                <TableRow key={headerGroup.id} className="border-gray-400/50 hover:bg-transparent">
                   {headerGroup.headers.map((header) => {
                     return (
                       <TableHead key={header.id} className="px-4 py-3 text-xs font-medium text-muted-foreground">
                         {header.isPlaceholder
                           ? null
                           : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
                       </TableHead>
                     )
                   })}
