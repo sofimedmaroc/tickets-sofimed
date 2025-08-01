@@ -1,141 +1,140 @@
 "use client"
 
-import type React from "react"
-
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Paperclip, Smile, Camera, Download } from "lucide-react"
-import { StatusBadge, PriorityBadge, DepartmentBadge } from "@/lib/ticket-badges"
-import { Separator } from "@/components/ui/separator"
-// import { AIInput, AIInputToolbar, AIInputTools, AIInputButton, AIInputSubmit } from "./ai-input"
-import { AtSign, Send } from "lucide-react"
-import { RichTextEditor } from "./rich-text-editor"
-import { AIInput, AIInputToolbar, AIInputTools, AIInputButton, AIInputSubmit } from "./ai-input"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
+import type { Participant, Message } from "@/components/ticketui/types"
 
-export default function TicketDetail() {
+export default function TicketDetail({ data }: { data: any }) {
   const [editorContent, setEditorContent] = useState("")
   const [plainTextContent, setPlainTextContent] = useState("")
 
-  const handleEditorChange = (htmlContent: string, plainText: string) => {
-    setEditorContent(htmlContent)
-    setPlainTextContent(plainText)
-    console.log("HTML Content:", htmlContent)
-    console.log("Plain Text:", plainText)
+  // Mock data - in a real app, this would come from props or API
+  const participants: Participant[] = [
+    {
+      id: "1",
+      name: "Dean Taylor",
+      initials: "DT",
+      role: "Creator",
+      color: "bg-pink-500",
+      canRemove: false
+    },
+    {
+      id: "2", 
+      name: "Lisa Smith",
+      initials: "LS",
+      role: "Support Agent",
+      color: "bg-blue-500",
+      canRemove: true
+    },
+    {
+      id: "323",
+      name: "John Martinez", 
+      initials: "JM",
+      role: "Manager",
+      color: "bg-green-500",
+      canRemove: true
+    },
+    {
+      id: "4",
+      name: "Anna Johnson",
+      initials: "AJ", 
+      role: "Sales Team",
+      color: "bg-orange-500",
+      canRemove: true
+    },
+    {
+      id: "5",
+      name: "Mike Wilson",
+      initials: "MW",
+      role: "Technical Lead", 
+      color: "bg-red-500",
+      canRemove: true
+    }
+  ]
+
+  const messages: Message[] = [
+    {
+      id: "1",
+      author: {
+        name: "Dean Taylor",
+        initials: "DT",
+        color: "bg-pink-500",
+        profile: {
+          name: "Dean Taylor",
+          email: "dean.taylor@gmail.com",
+          role: "Customer",
+          department: "External",
+          joinedDate: "January 2024",
+          ticketsCreated: 3
+        }
+      },
+      timestamp: "23rd of June at 8 am",
+      content: `Hi,
+
+I need help to process the payment via my VISA card.
+
+Its returning failed payment after the checkout. I need to send out this campaign within today. can you please help ASAP.
+
+Thanks`,
+      attachments: [
+        {
+          id: "1",
+          name: "doc.pdf",
+          size: "29 KB",
+          type: "pdf"
+        },
+        {
+          id: "2", 
+          name: "image.jpg",
+          size: "30 KB",
+          type: "image"
+        }
+      ]
+    },
+
+  ]
+
+  const handleRemoveParticipant = (participantId: string) => {
+    console.log('Remove participant:', participantId)
+    // In a real app, this would call an API to remove the participant
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    console.log("Submitting content:")
-    console.log("HTML:", editorContent)
-    console.log("Plain Text:", plainTextContent)
+  const handleSubmitMessage = (content: { html: string; plainText: string }) => {
+    console.log("Submitting content:", content)
+    // In a real app, this would send the message to the API
+  }
 
-    // Here you would typically send the HTML content to your backend
-    // The HTML is ready to be stored in a database
+  const handleTagSomeone = () => {
+    console.log("Tag someone clicked")
+    // In a real app, this would open a user picker
   }
 
   return (
-    <div className="flex-1 bg-white">
-      {/* Ticket Header */}
-      <div className="border-b p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <StatusBadge status="open" />
-          <PriorityBadge priority="high" />
-          <DepartmentBadge department="sales" />
-        </div>
-        <h1 className="text-xl font-semibold text-gray-900">Help needed for payment failure</h1>
-      </div>
+    <TooltipProvider>
+      <div className="flex-1 bg-white relative">
+        {/* Ticket Header */}
+        <TicketHeader
+          title="Help needed for payment failure"
+          createdAt="Created 2 hours ago"
+          status="open"
+          priority="high"
+          department="sales"
+          participants={participants}
+          onRemoveParticipant={handleRemoveParticipant}
+        />
 
-      {/* Conversation Thread */}
-      <div className="p-6 space-y-6">
-        {/* Original Message */}
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Avatar className="w-10 h-10">
-              <AvatarFallback className="bg-pink-100 text-pink-600 font-medium">DT</AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-medium text-gray-900">Dean Taylor</span>
-                <span className="text-sm text-gray-500">23rd of June at 8 am</span>
-              </div>
-              <div className="space-y-3 text-gray-700">
-                <p>Hi,</p>
-                <p>I need help to process the payment via my VISA card.</p>
-                <p>
-                  Its returning failed payment after the checkout. I need to send out this campaign within today. can
-                  you please help ASAP.
-                </p>
-                <p>Thanks</p>
-              </div>
-            </div>
-          </div>
+        {/* Conversation Thread */}
+        <MessageList messages={messages} />
 
-          {/* Attachments */}
-          <div className="ml-13">
-            <p className="text-sm font-medium text-gray-900 mb-3">2 Attachments</p>
-            <div className="flex gap-3">
-              <div className="bg-blue-50 border border-blue-200 rounded-md p-2  w-56 ">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-red-500 rounded-sm flex items-center justify-center flex-shrink-0">
-                    <span className="text-white text-sm font-bold">PDF</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">doc.pdf</p>
-                    <p className="text-xs text-gray-600">29 KB</p>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-10 w-10 p-0 cursor-pointer text-blue-600 hover:text-blue-700 hover:bg-blue-100">
-                    <Download className="h-6 w-6" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-md p-2 w-56">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-white border border-gray-200 rounded-sm flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    {/* <div className="w-8 h-8 bg-gradient-to-br from-red-400 to-orange-400 rounded-sm flex items-center justify-center">
-                      <span className="text-white text-xs font-medium">Payment Failed</span>
-                    </div> */}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 truncate">image.jpg</p>
-                    <p className="text-xs text-gray-600">30 KB</p>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-10 w-10 p-0 cursor-pointer text-blue-600 hover:text-blue-700 hover:bg-blue-100">
-                    <Download className="h-6 w-6" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Separator />
-
-        {/* Reply Section */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <Avatar className="w-6 h-6">
-              <AvatarImage src="/placeholder.svg?height=24&width=24" />
-              <AvatarFallback className="text-xs">L</AvatarFallback>
-            </Avatar>
-            <span>Reply to:</span>
-            <span className="font-medium">Dean Taylor (dean.taylor@gmail.com)</span>
-            <Button variant="ghost" size="sm" className="h-6 w-6 p-0 ml-1">
-              <span className="text-gray-400">×</span>
-            </Button>
-            <Button variant="ghost" size="sm" className="h-6 px-2 ml-2 text-blue-600 hover:text-blue-700">
-              <AtSign className="h-3 w-3 mr-1" />
-              <span className="text-xs">Tag someone</span>
-            </Button>
-          </div>
-
-          {/* Enhanced Reply Composer */}
-          <AIInput className="space-y-0" onSubmit={handleSubmit}>
-            <RichTextEditor
-              placeholder="Hi Dean,
+        {/* Fixed Editor */}
+        <TicketEditor
+          replyTo={{
+            name: "Dean Taylor",
+            email: "dean.taylor@gmail.com",
+            initials: "L"
+          }}
+          placeholder="Hi Dean,
 
 Thank you for contacting us. We sure can help you. Shall we schedule a call tomorrow around 12.00pm. We can help you better if we are on a call.
 
@@ -143,46 +142,17 @@ Please let us know your availability.
 
 Thanks
 Lisa"
-              minHeight={150}
-              maxHeight={600}
-              onChange={handleEditorChange}
-            />
-
-            <AIInputToolbar className="rounded-t-none rounded-b-xl bg-white border-t-0 border-gray-200 border shadow-sm">
-              <AIInputTools>
-                <AIInputButton>
-                  <Paperclip className="h-4 w-4" />
-                  Attach
-                </AIInputButton>
-                <AIInputButton>
-                  <Camera className="h-4 w-4" />
-                  Image
-                </AIInputButton>
-                <AIInputButton>
-                  <Smile className="h-4 w-4" />
-                  Emoji
-                </AIInputButton>
-              </AIInputTools>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-500">Cmd+Enter to send</span>
-                <AIInputSubmit className="bg-blue-600 hover:bg-blue-700">
-                  <Send className="h-4 w-4" />
-                  Send
-                </AIInputSubmit>
-              </div>
-            </AIInputToolbar>
-          </AIInput>
-
-          {/* Debug Output */}
-          <div className="mt-4 p-4 bg-gray-50 rounded-lg text-xs">
-            <h4 className="font-semibold mb-2">HTML Output (for storage):</h4>
-            <pre className="whitespace-pre-wrap text-gray-600 mb-4">{editorContent}</pre>
-            <h4 className="font-semibold mb-2">Plain Text:</h4>
-            <pre className="whitespace-pre-wrap text-gray-600">{plainTextContent}</pre>
-          </div>
-        </div>
+          onSubmit={handleSubmitMessage}
+          onTagSomeone={handleTagSomeone}
+        />
       </div>
-    </div>
+    </TooltipProvider>
   )
 }
+{/* Debug Output */ }
+{/* <div className="mt-4 p-4 bg-gray-50 rounded-lg text-xs">
+                <h4 className="font-semibold mb-2">HTML Output (for storage):</h4>
+                <pre className="whitespace-pre-wrap text-gray-600 mb-4">{editorContent}</pre>
+                <h4 className="font-semibold mb-2">Plain Text:</h4>
+                <pre className="whitespace-pre-wrap text-gray-600">{plainTextContent}</pre>
+              </div> */}

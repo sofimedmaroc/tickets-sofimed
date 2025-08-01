@@ -81,7 +81,7 @@ export function TicketsLayoutClient({
         </div>
         
         <SidebarInset>
-          <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
+          {/* <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
@@ -93,7 +93,7 @@ export function TicketsLayoutClient({
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
-          </header>
+          </header> */}
           <div className="flex flex-1 flex-col gap-4 p-4 container mx-auto">
             {children}
           </div>
