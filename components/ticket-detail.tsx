@@ -3,106 +3,128 @@
 import { useState } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
-import type { Participant, Message } from "@/components/ticketui/types"
+import type { Message } from "@/components/ticketui/types"
+import { sendTicketMessage } from "@/app/dashboard/tickets/_actions"
+import { useRouter } from "next/navigation"
+import { Loader } from "lucide-react"
 
-export default function TicketDetail({ data }: { data: any }) {
+interface TicketDetailProps {
+  ticketId: string
+  ticketData: any // The ticket data from the server
+}
+
+export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps) {
   const [editorContent, setEditorContent] = useState("")
   const [plainTextContent, setPlainTextContent] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const router = useRouter()
 
-  // Mock data - in a real app, this would come from props or API
-  const participants: Participant[] = [
-    {
-      id: "1",
-      name: "Dean Taylor",
-      initials: "DT",
-      role: "Creator",
-      color: "bg-pink-500",
-      canRemove: false
-    },
-    {
-      id: "2", 
-      name: "Lisa Smith",
-      initials: "LS",
-      role: "Support Agent",
-      color: "bg-blue-500",
-      canRemove: true
-    },
-    {
-      id: "323",
-      name: "John Martinez", 
-      initials: "JM",
-      role: "Manager",
-      color: "bg-green-500",
-      canRemove: true
-    },
-    {
-      id: "4",
-      name: "Anna Johnson",
-      initials: "AJ", 
-      role: "Sales Team",
-      color: "bg-orange-500",
-      canRemove: true
-    },
-    {
-      id: "5",
-      name: "Mike Wilson",
-      initials: "MW",
-      role: "Technical Lead", 
-      color: "bg-red-500",
-      canRemove: true
+  // Debug: Log the raw message data
+  console.log("🔍 Raw ticketData.messages:", ticketData.messages)
+
+  // Transform server messages to UI format
+  const messages: Message[] = ticketData.messages?.map((msg: any) => {
+    // Parse attachments if they come as a string
+    let attachments = []
+    try {
+      if (typeof msg.attachments === 'string') {
+        attachments = JSON.parse(msg.attachments)
+      } else if (Array.isArray(msg.attachments)) {
+        attachments = msg.attachments
+      }
+    } catch (error) {
+      console.warn('Failed to parse attachments:', msg.attachments)
+      attachments = []
     }
-  ]
 
-  const messages: Message[] = [
-    {
-      id: "1",
+    return {
+      id: msg.id,
       author: {
-        name: "Dean Taylor",
-        initials: "DT",
-        color: "bg-pink-500",
+        name: msg.sender?.full_name || "Unknown User",
+        initials: msg.sender?.full_name ? 
+          msg.sender.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 
+          "?",
+        color: "bg-blue-500", // You can enhance this with dynamic colors
         profile: {
-          name: "Dean Taylor",
-          email: "dean.taylor@gmail.com",
-          role: "Customer",
-          department: "External",
-          joinedDate: "January 2024",
-          ticketsCreated: 3
+          name: msg.sender?.full_name || "Unknown User",
+          email: msg.sender?.email || "",
+          role: msg.sender?.role || "User",
+          department: msg.sender?.department || "Unknown",
+          joinedDate: "N/A", // Can be calculated from user creation date if available
+          ticketsCreated: 0 // Would need separate query
         }
       },
-      timestamp: "23rd of June at 8 am",
-      content: `Hi,
+      timestamp: new Date(msg.created_at).toLocaleString(),
+      content: msg.content,
+      contentHtml: msg.content_html,
+      attachments: attachments
+    }
+  }) || []
 
-I need help to process the payment via my VISA card.
+  // Get the ticket creator for reply-to
+  const ticketCreator = ticketData.creator ? {
+    name: ticketData.creator.full_name || "Unknown User",
+    email: ticketData.creator.email || "",
+    initials: ticketData.creator.full_name ? 
+      ticketData.creator.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 
+      "?"
+  } : null
 
-Its returning failed payment after the checkout. I need to send out this campaign within today. can you please help ASAP.
-
-Thanks`,
-      attachments: [
-        {
-          id: "1",
-          name: "doc.pdf",
-          size: "29 KB",
-          type: "pdf"
-        },
-        {
-          id: "2", 
-          name: "image.jpg",
-          size: "30 KB",
-          type: "image"
+  const handleSubmitMessage = async (content: { html: string; plainText: string; attachments?: any[] }) => {
+    if (isSubmitting || !content.plainText.trim()) return
+    
+    setIsSubmitting(true)
+    try {
+      console.log("📤 Submitting message:", content)
+      
+      // Upload attachments to Supabase Storage if any
+      let attachmentData: any[] = []
+      if (content.attachments && content.attachments.length > 0) {
+        console.log("📁 Uploading attachments...")
+        
+        // Import the upload function dynamically
+        const { uploadTicketAttachments } = await import("@/app/dashboard/tickets/_actions")
+        
+        // Extract File objects from the attachments
+        const files = content.attachments.map(att => att.file).filter(Boolean)
+        
+        if (files.length > 0) {
+          const uploadResult = await uploadTicketAttachments(ticketId, files)
+          
+          if (uploadResult.success) {
+            attachmentData = uploadResult.attachments || []
+            console.log("✅ Attachments uploaded successfully")
+          } else {
+            console.error("❌ Failed to upload attachments:", uploadResult.error)
+            // You might want to show an error message to the user here
+            throw new Error(uploadResult.error || "Failed to upload attachments")
+          }
         }
-      ]
-    },
-
-  ]
-
-  const handleRemoveParticipant = (participantId: string) => {
-    console.log('Remove participant:', participantId)
-    // In a real app, this would call an API to remove the participant
-  }
-
-  const handleSubmitMessage = (content: { html: string; plainText: string }) => {
-    console.log("Submitting content:", content)
-    // In a real app, this would send the message to the API
+      }
+      
+      const result = await sendTicketMessage(
+        ticketId, 
+        content.plainText.trim(), 
+        content.html,
+        attachmentData
+      )
+      
+      if (result.success) {
+        // Clear the editor
+        setEditorContent("")
+        setPlainTextContent("")
+        
+        // Refresh the page to show the new message
+        router.refresh()
+      } else {
+        console.error("Failed to send message:", result.error)
+        // You could show a toast notification here
+      }
+    } catch (error) {
+      console.error("Error sending message:", error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleTagSomeone = () => {
@@ -115,13 +137,14 @@ Thanks`,
       <div className="flex-1 bg-white relative">
         {/* Ticket Header */}
         <TicketHeader
-          title="Help needed for payment failure"
-          createdAt="Created 2 hours ago"
-          status="open"
-          priority="high"
-          department="sales"
-          participants={participants}
-          onRemoveParticipant={handleRemoveParticipant}
+          ticketId={ticketId}
+          title={ticketData.title || "Untitled Ticket"}
+          createdAt={ticketData.created_at ? 
+            `Created ${new Date(ticketData.created_at).toLocaleDateString()}` : 
+            "Created recently"}
+          status={ticketData.status || "open"}
+          priority={ticketData.priority || "medium"}
+          department={ticketData.department || "general"}
         />
 
         {/* Conversation Thread */}
@@ -129,22 +152,16 @@ Thanks`,
 
         {/* Fixed Editor */}
         <TicketEditor
-          replyTo={{
-            name: "Dean Taylor",
-            email: "dean.taylor@gmail.com",
-            initials: "L"
-          }}
-          placeholder="Hi Dean,
-
-Thank you for contacting us. We sure can help you. Shall we schedule a call tomorrow around 12.00pm. We can help you better if we are on a call.
-
-Please let us know your availability.
-
-Thanks
-Lisa"
+          replyTo={ticketCreator || undefined}
+          placeholder={ticketCreator ? 
+            `Hi ${ticketCreator.name.split(' ')[0]},\n\nThank you for contacting us. How can we help you with this issue?\n\nBest regards` :
+            "Type your message here..."
+          }
           onSubmit={handleSubmitMessage}
+          loading={isSubmitting}
           onTagSomeone={handleTagSomeone}
         />
+
       </div>
     </TooltipProvider>
   )

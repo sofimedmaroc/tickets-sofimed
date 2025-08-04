@@ -9,6 +9,71 @@ type ActionState = {
   success?: boolean
 } | null
 
+/**
+ * Utility function to format file size
+ */
+function formatFileSize(bytes: number): string {
+  if (bytes === 0) return '0 Bytes'
+  const k = 1024
+  const sizes = ['Bytes', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+/**
+ * Helper function to upload ticket attachment files to Supabase storage
+ */
+async function uploadTicketAttachment(
+  file: File,
+  ticketId: string,
+  supabase: any
+): Promise<{ url: string; path: string } | null> {
+  try {
+    // Validate file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024 // 10MB
+    if (file.size > maxSize) {
+      throw new Error('File must be less than 10MB')
+    }
+
+    // Validate file name
+    if (!file.name || file.name.trim() === '') {
+      throw new Error('Invalid file name')
+    }
+
+    // Convert File to Buffer
+    const arrayBuffer = await file.arrayBuffer()
+    const buffer = Buffer.from(arrayBuffer)
+
+    // Create file path with original extension
+    const fileExtension = file.name.split('.').pop() || 'bin'
+    const fileName = `${uuidv4()}.${fileExtension}`
+    const filePath = `tickets/${ticketId}/${fileName}`
+
+    // Upload file to Supabase storage
+    const { data, error } = await supabase.storage
+      .from('assets')
+      .upload(filePath, buffer, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type || 'application/octet-stream'
+      })
+
+    if (error) {
+      throw error
+    }
+
+    // Get public URL
+    const { data: { publicUrl } } = supabase.storage
+      .from('assets')
+      .getPublicUrl(filePath)
+
+    return { url: publicUrl, path: filePath }
+  } catch (error) {
+    console.error('Error uploading ticket attachment:', error)
+    return null
+  }
+}
+
 export async function createTicket(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
     // Extract form data
@@ -69,6 +134,39 @@ export async function createTicketSimple(formData: FormData) {
   return result
 }
 
+/**
+ * Server action to upload attachments and return their URLs
+ */
+export async function uploadTicketAttachments(ticketId: string, files: File[]) {
+  try {
+    console.log(`📁 Uploading ${files.length} attachments for ticket ${ticketId}`)
+    
+    const uploadPromises = files.map(async (file) => {
+      const uploadResult = await uploadTicketAttachment(file, ticketId, supabaseAdmin)
+      if (!uploadResult) {
+        throw new Error(`Failed to upload file: ${file.name}`)
+      }
+      
+      return {
+        id: uuidv4(),
+        name: file.name,
+        size: formatFileSize(file.size),
+        type: file.type,
+        url: uploadResult.url,
+        path: uploadResult.path
+      }
+    })
+
+    const uploadedAttachments = await Promise.all(uploadPromises)
+    console.log('✅ All attachments uploaded successfully')
+    
+    return { success: true, attachments: uploadedAttachments }
+  } catch (error) {
+    console.error('❌ Error uploading attachments:', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Upload failed' }
+  }
+}
+
 // Function to get all tickets (with access control)
 export async function getTickets() {
   try {
@@ -77,8 +175,8 @@ export async function getTickets() {
 
     console.log("🔍 Fetching tickets for user:", currentUserId)
 
-    // Use the database function that handles access control
-    const { data: tickets, error } = await supabaseAdmin
+    // Try the database function, but be ready for fallback
+    let { data: tickets, error } = await supabaseAdmin
       .rpc('get_user_accessible_tickets', { p_user_id: currentUserId })
 
     if (error) {
@@ -88,17 +186,53 @@ export async function getTickets() {
       console.log("🔄 Trying fallback query...")
       const { data: fallbackTickets, error: fallbackError } = await supabaseAdmin
         .from('tickets')
-        .select('*')
+        .select(`
+          *,
+          creator:profiles!tickets_created_by_fkey(full_name, avatar_url)
+        `)
         .eq('created_by', currentUserId)
         .order('created_at', { ascending: false })
 
       if (fallbackError) {
         console.error("❌ Fallback query also failed:", fallbackError)
-        return []
+        
+        // Final fallback: Basic ticket query
+        console.log("🔄 Trying basic ticket query...")
+        const { data: basicTickets, error: basicError } = await supabaseAdmin
+          .from('tickets')
+          .select('*')
+          .eq('created_by', currentUserId)
+          .order('created_at', { ascending: false })
+
+        if (basicError) {
+          console.error("❌ Basic query also failed:", basicError)
+          return []
+        }
+
+        // Transform basic data
+        const basicTransformed = basicTickets?.map(ticket => ({
+          ...ticket,
+          creator_name: null,
+          creator_avatar: null,
+          last_message_preview: null,
+          participants: ticket.participants || []
+        })) || []
+
+        console.log("✅ Basic tickets found:", basicTransformed)
+        return basicTransformed
       }
 
-      console.log("✅ Fallback tickets found:", fallbackTickets)
-      return fallbackTickets || []
+      // Transform fallback data to match expected format
+      const transformedTickets = fallbackTickets?.map(ticket => ({
+        ...ticket,
+        creator_name: ticket.creator?.full_name || null,
+        creator_avatar: ticket.creator?.avatar_url || null,
+        last_message_preview: null,
+        participants: ticket.participants || []
+      })) || []
+
+      console.log("✅ Fallback tickets found:", transformedTickets)
+      return transformedTickets
     }
 
     console.log("✅ Fetched tickets via RPC:", tickets)
@@ -111,119 +245,248 @@ export async function getTickets() {
   }
 }
 
-// Function to get a single ticket with conversation
-export async function getTicketWithConversation(ticketId: string) {
+// Function to get a single ticket with messages
+export async function getTicketWithMessages(ticketId: string) {
   try {
     // TODO: Get actual user ID from session/auth and check access
     const currentUserId = "46461f6c-0807-4336-ba48-7724b9eb0cb3"
 
-    // Check if user can access this ticket
-    const { data: hasAccess, error: accessError } = await supabaseAdmin
-      .rpc('can_user_access_ticket', { 
+    console.log("🔍 Getting ticket with messages:", ticketId)
+
+    // Try the SQL function first
+    const { data: ticketData, error: rpcError } = await supabaseAdmin
+      .rpc('get_ticket_with_messages', { 
         p_ticket_id: ticketId, 
         p_user_id: currentUserId 
       })
 
-    if (accessError) {
-      console.error("Error checking ticket access:", accessError)
-      return null
+    if (rpcError) {
+      console.error("❌ RPC function failed:", rpcError)
+      
+      // Fallback: Get ticket and messages separately
+      console.log("🔄 Using fallback approach...")
+      
+      // Get ticket details
+      const { data: ticket, error: ticketError } = await supabaseAdmin
+        .from('tickets')
+        .select(`
+          *,
+          creator:profiles!tickets_created_by_fkey(
+            id, full_name, email, avatar_url, role
+          ),
+          assignee:profiles!tickets_assigned_to_fkey(
+            id, full_name, email, avatar_url, role
+          )
+        `)
+        .eq('id', ticketId)
+        .single()
+
+      if (ticketError) {
+        console.error("❌ Error fetching ticket:", ticketError)
+        return null
+      }
+
+      // Get messages with sender details
+      const { data: messages, error: messagesError } = await supabaseAdmin
+        .from('ticket_messages_view')
+        .select('*')
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true })
+
+      if (messagesError) {
+        console.error("❌ Error fetching messages from view:", messagesError)
+        
+        // Fallback: Get messages directly with manual join
+        console.log("🔄 Trying direct message query...")
+        const { data: directMessages, error: directError } = await supabaseAdmin
+          .from('ticket_messages')
+          .select(`
+            *,
+            sender:profiles!ticket_messages_sender_id_fkey(
+              id, full_name, email, avatar_url, role, department
+            )
+          `)
+          .eq('ticket_id', ticketId)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: true })
+
+        if (directError) {
+          console.error("❌ Direct message query also failed:", directError)
+          return { ...ticket, messages: [] }
+        }
+
+        // Transform direct messages to match expected format
+        const transformedDirectMessages = directMessages?.map(msg => ({
+          ...msg,
+          sender: msg.sender || {
+            id: msg.sender_id,
+            full_name: null,
+            email: null,
+            avatar_url: null,
+            role: null,
+            department: null
+          }
+        })) || []
+        
+        console.log("✅ Direct messages retrieved:", transformedDirectMessages)
+        return { ...ticket, messages: transformedDirectMessages }
+      }
+
+      console.log("✅ Fallback data retrieved:", { ticket, messages })
+      return { ...ticket, messages: messages || [] }
     }
 
-    if (!hasAccess) {
-      console.error("User does not have access to this ticket")
-      return null
+    // Process RPC data into structured format
+    if (ticketData && ticketData.length > 0) {
+      const firstRow = ticketData[0]
+      const ticket = {
+        id: firstRow.ticket_id,
+        ticket_number: firstRow.ticket_number,
+        title: firstRow.title,
+        description: firstRow.description,
+        status: firstRow.status,
+        priority: firstRow.priority,
+        department: firstRow.department,
+        subsidiary: firstRow.subsidiary,
+        category: firstRow.category,
+        created_by: firstRow.created_by,
+        assigned_to: firstRow.assigned_to,
+        created_at: firstRow.created_at,
+        updated_at: firstRow.updated_at,
+        participants: firstRow.participants,
+        creator: {
+          id: firstRow.created_by,
+          full_name: firstRow.creator_name,
+          email: firstRow.creator_email,
+          avatar_url: firstRow.creator_avatar
+        },
+        assignee: firstRow.assignee_name ? {
+          id: firstRow.assigned_to,
+          full_name: firstRow.assignee_name,
+          email: firstRow.assignee_email,
+          avatar_url: firstRow.assignee_avatar
+        } : null
+      }
+
+      const messages = ticketData
+        .filter((row: any) => row.message_id)
+        .map((row: any) => ({
+          id: row.message_id,
+          content: row.message_content,
+          content_html: row.message_content_html,
+          message_type: row.message_type,
+          created_at: row.message_created_at,
+          attachments: row.message_attachments,
+          reply_to_message_id: row.message_reply_to,
+          sender: {
+            id: row.sender_id,
+            full_name: row.sender_name,
+            email: row.sender_email,
+            avatar_url: row.sender_avatar,
+            role: row.sender_role
+          }
+        }))
+
+      console.log("✅ RPC data processed:", { ticket, messages })
+      return { ...ticket, messages }
     }
 
-    // Get ticket details
-    const { data: ticket, error: ticketError } = await supabaseAdmin
-      .from('tickets')
-      .select(`
-        *,
-        created_by_profile:profiles!tickets_created_by_fkey(
-          id, full_name, email, avatar_url, role
-        ),
-        assigned_to_profile:profiles!tickets_assigned_to_fkey(
-          id, full_name, email, avatar_url, role
-        )
-      `)
-      .eq('id', ticketId)
-      .single()
-
-    if (ticketError) {
-      console.error("Error fetching ticket:", ticketError)
-      return null
-    }
-
-    // Get conversation using the view
-    const { data: conversation, error: conversationError } = await supabaseAdmin
-      .from('ticket_conversation')
-      .select('*')
-      .eq('ticket_id', ticketId)
-      .order('message_created_at', { ascending: true })
-
-    if (conversationError) {
-      console.error("Error fetching conversation:", conversationError)
-      return { ...ticket, conversation: [] }
-    }
-
-    return { ...ticket, conversation: conversation || [] }
+    return null
   } catch (error) {
-    console.error("Error fetching ticket with conversation:", error)
+    console.error("💥 Error fetching ticket with messages:", error)
     return null
   }
 }
 
-// Function to add comment to ticket
+// Function to send a message to a ticket
+export async function sendTicketMessage(
+  ticketId: string,
+  content: string,
+  contentHtml?: string,
+  attachments?: any[],
+  replyToMessageId?: string
+) {
+  try {
+    // TODO: Get actual user ID from session/auth
+    const currentUserId = "46461f6c-0807-4336-ba48-7724b9eb0cb3"
+
+    console.log("📤 Sending message to ticket:", { ticketId, content: content.substring(0, 50) + "..." })
+
+    if (!ticketId || !content) {
+      return { success: false, error: "Ticket ID and content are required" }
+    }
+
+    // Try the SQL function first
+    const { data: messageId, error: rpcError } = await supabaseAdmin
+      .rpc('add_ticket_message', {
+        p_ticket_id: ticketId,
+        p_sender_id: currentUserId,
+        p_content: content.trim(),
+        p_content_html: contentHtml || `<p>${content.trim()}</p>`,
+        p_attachments: attachments ? JSON.stringify(attachments) : '[]',
+        p_message_type: 'message',
+        p_is_internal: false,
+        p_reply_to_message_id: replyToMessageId || null
+      })
+
+    if (rpcError) {
+      console.error("❌ RPC function failed:", rpcError)
+      
+      // Fallback: Direct insert
+      console.log("🔄 Using fallback insert...")
+      const { data: message, error: insertError } = await supabaseAdmin
+        .from('ticket_messages')
+        .insert({
+          ticket_id: ticketId,
+          sender_id: currentUserId,
+          content: content.trim(),
+          content_html: contentHtml || `<p>${content.trim()}</p>`,
+          attachments: attachments || [],
+          message_type: 'message',
+          is_internal: false,
+          reply_to_message_id: replyToMessageId || null
+        })
+        .select()
+        .single()
+
+      if (insertError) {
+        console.error("❌ Error adding message:", insertError)
+        return { success: false, error: insertError.message }
+      }
+
+      console.log("✅ Message added via fallback:", message)
+      revalidatePath(`/dashboard/tickets/${ticketId}`)
+      revalidatePath("/dashboard/tickets")
+      return { success: true, messageId: message.id }
+    }
+
+    console.log("✅ Message added via RPC:", messageId)
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    revalidatePath("/dashboard/tickets")
+    return { success: true, messageId }
+    
+  } catch (error) {
+    console.error("💥 Error sending message:", error)
+    return { success: false, error: "Failed to send message" }
+  }
+}
+
+// Legacy function for backward compatibility (updated to use messages)
 export async function addTicketComment(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const ticketId = formData.get("ticket_id") as string
     const content = formData.get("content") as string
     const contentHtml = formData.get("content_html") as string
-    const isInternal = formData.get("is_internal") === "true"
 
-    // TODO: Get actual user ID from session/auth
-    const currentUserId = "46461f6c-0807-4336-ba48-7724b9eb0cb3"
-
-    if (!ticketId || !content) {
-      return { error: "Ticket ID and content are required" }
-    }
-
-    // Check if user can access this ticket
-    const { data: hasAccess, error: accessError } = await supabaseAdmin
-      .rpc('can_user_access_ticket', { 
-        p_ticket_id: ticketId, 
-        p_user_id: currentUserId 
-      })
-
-    if (accessError || !hasAccess) {
-      return { error: "You don't have permission to comment on this ticket" }
-    }
-
-    // Insert comment
-    const { data: comment, error: commentError } = await supabaseAdmin
-      .from('ticket_comments')
-      .insert({
-        ticket_id: ticketId,
-        user_id: currentUserId,
-        content: content.trim(),
-        content_html: contentHtml || `<p>${content.trim()}</p>`,
-        is_internal: isInternal
-      })
-      .select()
-      .single()
-
-    if (commentError) {
-      console.error("Error adding comment:", commentError)
-      return { error: commentError.message }
-    }
-
-    console.log("Comment added successfully:", comment)
-    revalidatePath(`/dashboard/tickets/${ticketId}`)
-    revalidatePath("/dashboard/tickets")
-    return { success: true }
+    const result = await sendTicketMessage(ticketId, content, contentHtml)
     
+    if (result.success) {
+      return { success: true }
+    } else {
+      return { error: result.error || "Failed to add comment" }
+    }
   } catch (error) {
-    console.error("Error adding comment:", error)
+    console.error("Error in addTicketComment:", error)
     return { error: "Failed to add comment" }
   }
 }
@@ -300,5 +563,235 @@ export async function markTicketAsRead(ticketId: string) {
   } catch (error) {
     console.error("Error marking ticket as read:", error)
     return { error: "Failed to mark ticket as read" }
+  }
+}
+
+// ===================================================================
+// PARTICIPANT MANAGEMENT FUNCTIONS
+// ===================================================================
+
+// Add participant to ticket
+export async function addTicketParticipant(
+  ticketId: string,
+  type: 'user' | 'department' | 'subsidiary',
+  value: string
+) {
+  try {
+    console.log('➕ Adding participant:', { ticketId, type, value })
+    
+    // Try the RPC function first
+    const { data, error } = await supabaseAdmin.rpc('add_participant_simple', {
+      p_ticket_id: ticketId,
+      p_type: type,
+      p_value: value
+    })
+
+    if (error) {
+      console.error('❌ RPC function failed:', error)
+      
+      // Fallback: manually update the participants array
+      console.log('🔄 Using fallback approach...')
+      
+      // Get current participants
+      const { data: ticketData, error: getError } = await supabaseAdmin
+        .from('tickets')
+        .select('participants')
+        .eq('id', ticketId)
+        .single()
+      
+      if (getError) {
+        console.error('❌ Error getting current participants:', getError)
+        return { success: false, error: getError.message }
+      }
+      
+      const currentParticipants = ticketData?.participants || []
+      const newParticipant = { type, value }
+      
+      // Check if participant already exists
+      const exists = currentParticipants.some((p: any) => p.type === type && p.value === value)
+      if (exists) {
+        console.log('ℹ️ Participant already exists')
+        return { success: true }
+      }
+      
+      // Add new participant
+      const updatedParticipants = [...currentParticipants, newParticipant]
+      
+      const { error: updateError } = await supabaseAdmin
+        .from('tickets')
+        .update({ participants: updatedParticipants })
+        .eq('id', ticketId)
+      
+      if (updateError) {
+        console.error('❌ Error updating participants:', updateError)
+        return { success: false, error: updateError.message }
+      }
+      
+      console.log('✅ Participant added successfully via fallback')
+    } else {
+      console.log('✅ Participant added successfully via RPC')
+    }
+
+    revalidatePath('/dashboard/tickets')
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    return { success: true }
+  } catch (error) {
+    console.error('💥 Exception in addTicketParticipant:', error)
+    return { success: false, error: 'Failed to add participant' }
+  }
+}
+
+// Remove participant from ticket
+export async function removeTicketParticipant(
+  ticketId: string,
+  type: 'user' | 'department' | 'subsidiary',
+  value: string
+) {
+  try {
+    const { data, error } = await supabaseAdmin.rpc('remove_participant_simple', {
+      p_ticket_id: ticketId,
+      p_type: type,
+      p_value: value
+    })
+
+    if (error) {
+      console.error('Error removing participant:', error)
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath('/dashboard/tickets')
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    return { success: true }
+  } catch (error) {
+    console.error('Error in removeTicketParticipant:', error)
+    return { success: false, error: 'Failed to remove participant' }
+  }
+}
+
+// Get participant details for a ticket
+export async function getTicketParticipantDetails(ticketId: string) {
+  try {
+    console.log('🔍 Getting participant details for ticket:', ticketId)
+    
+    // First, let's try to get the raw participants from the tickets table
+    const { data: ticketData, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('participants')
+      .eq('id', ticketId)
+      .single()
+
+    if (ticketError) {
+      console.error('❌ Error getting ticket data:', ticketError)
+      return []
+    }
+
+    console.log('📋 Raw participants from ticket:', ticketData?.participants)
+
+    // Try the RPC function
+    const { data, error } = await supabaseAdmin.rpc('get_ticket_participant_details', {
+      p_ticket_id: ticketId
+    })
+
+    if (error) {
+      console.error('❌ Error with RPC function:', error)
+      
+      // Fallback: manually parse participants
+      if (ticketData?.participants && Array.isArray(ticketData.participants)) {
+        console.log('🔄 Using fallback participant parsing...')
+        const fallbackData = []
+        
+        for (const participant of ticketData.participants) {
+          const participantDetail = {
+            participant_type: participant.type,
+            participant_value: participant.value,
+            user_id: participant.type === 'user' ? participant.value : null,
+            user_name: null,
+            user_email: null,
+            user_avatar: null,
+            user_role: null,
+            department_name: participant.type === 'department' ? participant.value : null,
+            subsidiary_name: participant.type === 'subsidiary' ? participant.value : null
+          }
+          
+          // If it's a user, try to get user details
+          if (participant.type === 'user') {
+            try {
+              const { data: userData, error: userError } = await supabaseAdmin
+                .from('profiles')
+                .select('full_name, email, avatar_url, role')
+                .eq('id', participant.value)
+                .single()
+              
+              if (!userError && userData) {
+                participantDetail.user_name = userData.full_name
+                participantDetail.user_email = userData.email
+                participantDetail.user_avatar = userData.avatar_url
+                participantDetail.user_role = userData.role
+              }
+            } catch (userFetchError) {
+              console.warn('⚠️ Could not fetch user details for:', participant.value)
+            }
+          }
+          
+          fallbackData.push(participantDetail)
+        }
+        
+        console.log('✅ Fallback participants processed:', fallbackData)
+        return fallbackData
+      }
+      
+      return []
+    }
+
+    console.log('✅ RPC function returned:', data)
+    return data || []
+  } catch (error) {
+    console.error('💥 Exception in getTicketParticipantDetails:', error)
+    return []
+  }
+}
+
+// Search users for adding as participants
+export async function searchUsersForParticipants(query: string, limit: number = 10) {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, email, avatar_url, role, department, subsidiary')
+      .or(`full_name.ilike.%${query}%,email.ilike.%${query}%`)
+      .limit(limit)
+
+    if (error) {
+      console.error('Error searching users:', error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error('Error in searchUsersForParticipants:', error)
+    return []
+  }
+}
+
+// Get available departments and subsidiaries
+export async function getDepartmentsAndSubsidiaries() {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('department, subsidiary')
+      .not('department', 'is', null)
+      .not('subsidiary', 'is', null)
+
+    if (error) {
+      console.error('Error getting departments:', error)
+      return { departments: [], subsidiaries: [] }
+    }
+
+    const departments = [...new Set(data.map(item => item.department))].filter(Boolean)
+    const subsidiaries = [...new Set(data.map(item => item.subsidiary))].filter(Boolean)
+
+    return { departments, subsidiaries }
+  } catch (error) {
+    console.error('Error in getDepartmentsAndSubsidiaries:', error)
+    return { departments: [], subsidiaries: [] }
   }
 }

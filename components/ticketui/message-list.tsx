@@ -21,6 +21,7 @@ interface Message {
   }
   timestamp: string
   content: string | React.ReactNode
+  contentHtml: string
   attachments?: Array<{
     id: string
     name: string
@@ -41,6 +42,7 @@ export function MessageList({
   height = "h-[calc(100vh-450px)]",
   className = "" 
 }: MessageListProps) {
+  // console.log(messages)
   return (
     <ScrollArea className={`${height} rounded-md w-full ${className}`}>
       <div className="overflow-y-auto p-4 space-y-4">
@@ -50,7 +52,7 @@ export function MessageList({
               id={message.id}
               author={message.author}
               timestamp={message.timestamp}
-              content={message.content}
+              content={message.contentHtml}
               attachments={message.attachments}
             />
             {index < messages.length - 1 && <Separator className="my-4" />}

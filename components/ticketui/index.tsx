@@ -3,6 +3,7 @@ export { TicketHeader } from './ticket-header'
 export { MessageItem } from './message-item'
 export { MessageList } from './message-list'
 export { TicketEditor } from './ticket-editor'
+export { ParticipantSelector } from './participant-selector'
 
 // Export types
 export type { 

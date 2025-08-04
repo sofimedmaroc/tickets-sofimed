@@ -1,5 +1,7 @@
 import React from 'react'
 import TicketDetail from '@/components/ticket-detail'
+import { getTicketWithMessages } from '@/app/dashboard/tickets/_actions'
+import { notFound } from 'next/navigation'
 
 interface TicketPageProps {
   params: {
@@ -7,25 +9,19 @@ interface TicketPageProps {
   }
 }
 
-export default function TicketPage({ params }: TicketPageProps) {
-  // In a real app, you would fetch the ticket data based on params.id
-  // For now, we'll use the mock data from the TicketDetail component
-  {/* 
-    WAHT THE DATA SHOULD BE LIKE 
+export default async function TicketPage({ params }: TicketPageProps) {
+  const { id } = await params
+  
+  // Fetch the ticket with its messages
+  const ticketData = await getTicketWithMessages(id)
+  
+  if (!ticketData) {
+    notFound()
+  }
 
-    const data = {
-      id: "1",
-      title: "Help needed for payment failure",
-      description: "I'm having trouble with my payment. It's not going through.",
-      createdAt: "2021-01-01",
-      updatedAt: "2021-01-01",
-      status: "open",
-    }  
-  */}
-  const data = null  
   return (
     <div className="">
-      <TicketDetail data={data} />
+      <TicketDetail ticketId={id} ticketData={ticketData} />
     </div>
   )
 }
