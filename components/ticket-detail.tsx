@@ -3,8 +3,10 @@
 import { useState } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
-import type { Message } from "@/components/ticketui/types"
+import { TicketTimeline } from "@/components/ticketui/ticket-timeline"
+import type { Message as TicketMessage } from "@/components/ticketui/types"
 import { sendTicketMessage } from "@/app/dashboard/tickets/_actions"
+import { getTicketTimeline, type TimelineEvent } from "@/app/dashboard/tickets/_timeline-actions"
 import { useRouter } from "next/navigation"
 import { Loader } from "lucide-react"
 
@@ -17,13 +19,16 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
   const [editorContent, setEditorContent] = useState("")
   const [plainTextContent, setPlainTextContent] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [activeTab, setActiveTab] = useState("conversation")
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([])
+  const [timelineLoading, setTimelineLoading] = useState(false)
   const router = useRouter()
 
   // Debug: Log the raw message data
   console.log("🔍 Raw ticketData.messages:", ticketData.messages)
 
   // Transform server messages to UI format
-  const messages: Message[] = ticketData.messages?.map((msg: any) => {
+  const messages: TicketMessage[] = ticketData.messages?.map((msg: any) => {
     // Parse attachments if they come as a string
     let attachments = []
     try {
@@ -56,7 +61,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       },
       timestamp: new Date(msg.created_at).toLocaleString(),
       content: msg.content,
-      contentHtml: msg.content_html,
+      contentHtml: msg.content_html || msg.content,
       attachments: attachments
     }
   }) || []
@@ -132,6 +137,27 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
     // In a real app, this would open a user picker
   }
 
+  // Load timeline events when switching to timeline tab
+  const handleTabChange = async (tab: string) => {
+    setActiveTab(tab)
+    
+    if (tab === "timeline" && timelineEvents.length === 0 && !timelineLoading) {
+      setTimelineLoading(true)
+      try {
+        const result = await getTicketTimeline(ticketId)
+        if (result.success) {
+          setTimelineEvents(result.timeline)
+        } else {
+          console.error("Failed to fetch timeline:", result.error)
+        }
+      } catch (error) {
+        console.error("Error fetching timeline:", error)
+      } finally {
+        setTimelineLoading(false)
+      }
+    }
+  }
+
   return (
     <TooltipProvider>
       <div className="flex-1 bg-white relative">
@@ -145,22 +171,52 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
           status={ticketData.status || "open"}
           priority={ticketData.priority || "medium"}
           department={ticketData.department || "general"}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
         />
 
-        {/* Conversation Thread */}
-        <MessageList messages={messages} />
+        {/* Tab Content */}
+        {activeTab === "conversation" ? (
+          <>
+            {/* Conversation Thread */}
+            <MessageList messages={messages} />
 
-        {/* Fixed Editor */}
-        <TicketEditor
-          replyTo={ticketCreator || undefined}
-          placeholder={ticketCreator ? 
-            `Hi ${ticketCreator.name.split(' ')[0]},\n\nThank you for contacting us. How can we help you with this issue?\n\nBest regards` :
-            "Type your message here..."
-          }
-          onSubmit={handleSubmitMessage}
-          loading={isSubmitting}
-          onTagSomeone={handleTagSomeone}
-        />
+            {/* Fixed Editor */}
+            <TicketEditor
+              replyTo={ticketCreator || undefined}
+              placeholder={ticketCreator ? 
+                `Hi ${ticketCreator.name.split(' ')[0]},\n\nThank you for contacting us. How can we help you with this issue?\n\nBest regards` :
+                "Type your message here..."
+              }
+              onSubmit={handleSubmitMessage}
+              loading={isSubmitting}
+              onTagSomeone={handleTagSomeone}
+            />
+          </>
+        ) : (
+          /* Timeline View */
+          <div className="flex-1 h-[calc(100vh-200px)]">
+            {timelineLoading ? (
+              <div className="flex items-center justify-center h-full">
+                <Loader className="h-8 w-8 animate-spin text-gray-500" />
+                <span className="ml-2 text-gray-500">Loading timeline...</span>
+              </div>
+            ) : (
+              <TicketTimeline 
+                ticketData={ticketData}
+                messages={messages.map(msg => ({
+                  id: msg.id,
+                  timestamp: msg.timestamp,
+                  content: typeof msg.content === 'string' ? msg.content : '',
+                  author: {
+                    name: msg.author.name
+                  }
+                }))}
+                timelineEvents={timelineEvents}
+              />
+            )}
+          </div>
+        )}
 
       </div>
     </TooltipProvider>

@@ -3,33 +3,7 @@
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { MessageItem } from "./message-item"
-
-interface Message {
-  id: string
-  author: {
-    name: string
-    initials: string
-    color: string
-    profile?: {
-      name: string
-      email: string
-      role: string
-      department: string
-      joinedDate: string
-      ticketsCreated: number
-    }
-  }
-  timestamp: string
-  content: string | React.ReactNode
-  contentHtml: string
-  attachments?: Array<{
-    id: string
-    name: string
-    size: string
-    type: "pdf" | "image" | "document"
-    url?: string
-  }>
-}
+import { Message } from "./types"
 
 interface MessageListProps {
   messages: Message[]

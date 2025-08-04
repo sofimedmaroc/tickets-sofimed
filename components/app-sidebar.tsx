@@ -158,14 +158,22 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
   // IRL you should use the url/router.
   const [activeItem, setActiveItem] = React.useState(data.navMain[0])
   const [mails, setMails] = React.useState(data.mails)
+  const [hideResolved, setHideResolved] = React.useState(false)
   const { setOpen } = useSidebar()
   const pathname = usePathname()
   
   // Check if we're on tickets page
   const isTicketsPage = pathname.includes('/tickets')
   
+  // Filter tickets based on resolved status
+  const filteredTickets = React.useMemo(() => {
+    if (!hideResolved) return tickets
+    return tickets.filter(ticket => ticket.status !== 'resolved' && ticket.status !== 'closed')
+  }, [tickets, hideResolved])
+  
   console.log("🔧 AppSidebar - isTicketsPage:", isTicketsPage)
   console.log("🔧 AppSidebar - tickets received:", tickets.length)
+  console.log("🔧 AppSidebar - filtered tickets:", filteredTickets.length, "hideResolved:", hideResolved)
  
   
   return (
@@ -252,8 +260,12 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
               {activeItem?.title}
             </div>
             <Label className="flex items-center gap-2 text-sm">
-              <span>Unreads</span>
-              <Switch className="shadow-none" />
+              <span>Hide Resolved</span>
+              <Switch 
+                className="shadow-none" 
+                checked={hideResolved}
+                onCheckedChange={setHideResolved}
+              />
             </Label>
           </div>
           <SidebarInput placeholder="Type to search..." />
@@ -263,8 +275,8 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
             <SidebarGroupContent>
               {isTicketsPage ? (
                 // Show tickets if on tickets page
-                tickets.length > 0 ? (
-                  tickets.map((ticket) => (
+                filteredTickets.length > 0 ? (
+                  filteredTickets.map((ticket) => (
                     <Link
                       href={`/dashboard/tickets/${ticket.id}`}
                       key={ticket.id}

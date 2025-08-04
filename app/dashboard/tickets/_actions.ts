@@ -539,6 +539,54 @@ export async function updateTicketStatus(ticketId: string, status: string) {
   }
 }
 
+// Function to resolve ticket with optional resolution notes
+export async function resolveTicket(ticketId: string, resolutionNotes?: string) {
+  try {
+    // TODO: Get actual user ID from session/auth
+    const currentUserId = "46461f6c-0807-4336-ba48-7724b9eb0cb3"
+
+    // Check if user can edit this ticket
+    const { data: hasAccess, error: accessError } = await supabaseAdmin
+      .rpc('can_user_access_ticket', { 
+        p_ticket_id: ticketId, 
+        p_user_id: currentUserId 
+      })
+
+    if (accessError || !hasAccess) {
+      return { error: "You don't have permission to resolve this ticket" }
+    }
+
+    const updateData: any = { 
+      status: 'resolved',
+      resolved_at: new Date().toISOString()
+    }
+    
+    if (resolutionNotes && resolutionNotes.trim()) {
+      updateData.resolution_notes = resolutionNotes.trim()
+    }
+
+    const { data: ticket, error } = await supabaseAdmin
+      .from('tickets')
+      .update(updateData)
+      .eq('id', ticketId)
+      .select()
+      .single()
+
+    if (error) {
+      console.error("Error resolving ticket:", error)
+      return { error: error.message }
+    }
+
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    revalidatePath("/dashboard/tickets")
+    return { success: true, data: ticket }
+    
+  } catch (error) {
+    console.error("Error resolving ticket:", error)
+    return { error: "Failed to resolve ticket" }
+  }
+}
+
 // Function to mark ticket as read
 export async function markTicketAsRead(ticketId: string) {
   try {

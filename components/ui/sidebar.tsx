@@ -165,7 +165,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
-  const pathname = usePathname()
+  // const pathname = usePathname()
   // console.log(pathname , pathname.includes("tickets"))
   if (collapsible === "none") {
     return (
@@ -175,9 +175,9 @@ function Sidebar({
           "bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col",
           className
         )}
-        style={{
-          "--sidebar-width": `${pathname.includes("tickets") ? "550px" : "50px"}`,
-        } as React.CSSProperties}
+        // style={{
+        //   "--sidebar-width": `${pathname.includes("tickets") ? "550px" : "50px"}`,
+        // } as React.CSSProperties}
         {...props}
       >
         {children}

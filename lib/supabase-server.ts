@@ -33,7 +33,7 @@ export const getUsers = cache(async () => {
     console.error('Error fetching users:', error)
     throw new Error('Failed to fetch users')
   }
-  console.log("users", users)
+  // console.log("users", users)
   return users || []
 })
 

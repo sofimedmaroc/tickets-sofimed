@@ -60,6 +60,7 @@ export interface Message {
   }
   timestamp: string
   content: string | React.ReactNode
+  contentHtml?: string
   attachments?: Attachment[]
 }
 

@@ -6,12 +6,26 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { X, Plus, Users, Building, Globe } from "lucide-react"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { 
+  X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
+  RotateCcw, Play, CheckCircle, XCircle, Clock, Pause
+} from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
+import { ResolutionControls } from "./resolution-controls"
 import { 
   getTicketParticipantDetails, 
   removeTicketParticipant 
 } from "@/app/dashboard/tickets/_actions"
+import {
+  reopenTicket,
+  markInProgress,
+  resolveTicket,
+  cancelTicket,
+  setPending,
+  closeTicket
+} from "@/app/dashboard/tickets/_timeline-actions"
+import { useRouter } from "next/navigation"
 
 interface ParticipantDetail {
   participant_type: 'user' | 'department' | 'subsidiary'
@@ -29,9 +43,11 @@ interface TicketHeaderProps {
   ticketId: string
   title: string
   createdAt: string
-  status: "open" | "closed" | "pending" | "resolved"
+  status: "open" | "closed" | "pending" | "resolved" | "in_progress" | "cancelled"
   priority: "low" | "medium" | "high" | "urgent"
   department: "support" | "sales" | "hr" | "marketing" | "engineering" | "finance" | "security" | "general"
+  activeTab: string
+  onTabChange: (tab: string) => void
 }
 
 export function TicketHeader({
@@ -40,11 +56,15 @@ export function TicketHeader({
   createdAt,
   status,
   priority,
-  department
+  department,
+  activeTab,
+  onTabChange
 }: TicketHeaderProps) {
   const [participants, setParticipants] = useState<ParticipantDetail[]>([])
   const [isParticipantSelectorOpen, setIsParticipantSelectorOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const router = useRouter()
 
   const loadParticipants = async () => {
     setIsLoading(true)
@@ -73,6 +93,48 @@ export function TicketHeader({
     }
   }
 
+  const handleStatusChange = async (newStatus: string, actionName: string) => {
+    if (isUpdatingStatus) return
+    
+    setIsUpdatingStatus(true)
+    try {
+      let result
+      switch (newStatus) {
+        case 'open':
+          result = await reopenTicket(ticketId, `Ticket reopened via ${actionName}`)
+          break
+        case 'in_progress':
+          result = await markInProgress(ticketId, `Ticket marked as in progress via ${actionName}`)
+          break
+        case 'resolved':
+          result = await resolveTicket(ticketId, `Ticket resolved via ${actionName}`)
+          break
+        case 'cancelled':
+          result = await cancelTicket(ticketId, `Ticket cancelled via ${actionName}`)
+          break
+        case 'pending':
+          result = await setPending(ticketId, `Ticket marked as pending via ${actionName}`)
+          break
+        case 'closed':
+          result = await closeTicket(ticketId, `Ticket closed via ${actionName}`)
+          break
+        default:
+          return
+      }
+
+      if (result.success) {
+        router.refresh() // Refresh the page to show updated status
+      } else {
+        console.error('Failed to update status:', result.error)
+        // You could show a toast notification here
+      }
+    } catch (error) {
+      console.error('Error updating status:', error)
+    } finally {
+      setIsUpdatingStatus(false)
+    }
+  }
+
   const getParticipantIcon = (type: 'user' | 'department' | 'subsidiary') => {
     switch (type) {
       case 'user': return <Users className="h-3 w-3" />
@@ -93,6 +155,53 @@ export function TicketHeader({
   const displayParticipants = participants.slice(0, 4)
   const remainingCount = participants.length - 4
 
+  // Get available status actions based on current status
+  const getStatusActions = () => {
+    const actions = []
+    
+    switch (status) {
+      case 'open':
+        actions.push(
+          { status: 'in_progress', label: 'Start Work', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
+          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+        )
+        break
+      case 'in_progress':
+        actions.push(
+          { status: 'pending', label: 'Mark Pending', icon: Clock, color: 'text-orange-600 hover:text-orange-700' },
+          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+        )
+        break
+      case 'pending':
+        actions.push(
+          { status: 'in_progress', label: 'Resume', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
+          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+        )
+        break
+      case 'resolved':
+        actions.push(
+          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' },
+          { status: 'closed', label: 'Close', icon: Pause, color: 'text-gray-600 hover:text-gray-700' }
+        )
+        break
+      case 'closed':
+        actions.push(
+          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+        )
+        break
+      case 'cancelled':
+        actions.push(
+          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+        )
+        break
+    }
+    
+    return actions
+  }
+
   return (
     <div className="border-b p-4 bg-sidebar rounded-lg border border-gray-400/50">
       <div className="flex items-start gap-4">
@@ -104,15 +213,62 @@ export function TicketHeader({
           </div>
 
           <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-2">
-              <StatusBadge status={status} />
-              <PriorityBadge priority={priority} />
-              <DepartmentBadge department={department} />
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <StatusBadge status={status} />
+                <PriorityBadge priority={priority} />
+                <DepartmentBadge department={department} />
+              </div>
+
+              {/* View Tabs */}
+              <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
+                <TabsList className="grid w-fit grid-cols-2 h-8">
+                  <TabsTrigger value="conversation" className="h-6 px-2 text-xs">
+                    <MessageSquare className="h-3 w-3" />
+                  </TabsTrigger>
+                  <TabsTrigger value="timeline" className="h-6 px-2 text-xs">
+                    <GitBranch className="h-3 w-3" />
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             </div>
 
-            {/* Ticket Participants */}
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600 font-medium">Participants:</span>
+            <div className="flex items-center gap-4">
+              {/* Status Management Buttons */}
+              <div className="flex items-center gap-1">
+                {getStatusActions().map((action) => {
+                  const Icon = action.icon
+                  return (
+                    <Tooltip key={action.status}>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={`h-8 px-2 ${action.color} transition-colors ${
+                            isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
+                          }`}
+                          onClick={() => handleStatusChange(action.status, action.label)}
+                          disabled={isUpdatingStatus}
+                          title={action.label}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span className="ml-1 text-xs hidden sm:inline">{action.label}</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{action.label}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  )
+                })}
+              </div>
+
+              {/* Resolution Controls */}
+              <ResolutionControls ticketId={ticketId} status={status} />
+
+              {/* Ticket Participants */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600 font-medium">Participants:</span>
               
               {isLoading ? (
                 <div className="flex gap-1">
@@ -225,6 +381,7 @@ export function TicketHeader({
                   </Button>
                 </>
               )}
+              </div>
             </div>
           </div>
         </div>
