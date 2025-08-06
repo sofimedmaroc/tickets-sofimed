@@ -18,11 +18,12 @@ export async function login(formData: FormData) {
 
   if (error) {
     console.error('Login error:', error)
-    redirect('/auth/login?error=Invalid login credentials')
+    return { error: 'Invalid login credentials' }
   }
 
   revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  
+  return { success: true, message: 'Welcome back!', shouldRedirect: true }
 }
 
 export async function signup(formData: FormData) {

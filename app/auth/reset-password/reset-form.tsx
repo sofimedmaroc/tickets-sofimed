@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useState } from 'react';
-import { Eye, EyeOff, Mail, Lock, ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, Loader } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { requestPasswordReset, updatePassword } from './actions';
 import Link from 'next/link';
 
@@ -18,6 +19,90 @@ interface ResetFormProps {
 export default function ResetForm({ step }: ResetFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Handle any URL error messages on initial load by showing a toast
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const error = urlParams.get('error');
+      const message = urlParams.get('message');
+      
+      if (error) {
+        toast.error(error);
+        // Clean the URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('error');
+        window.history.replaceState({}, '', url.toString());
+      }
+      
+      if (message) {
+        toast.success(message);
+        // Clean the URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('message');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
+  }, []);
+
+  const handlePasswordReset = async (formData: FormData) => {
+    if (isLoading) return;
+    
+    const loadingToast = toast.loading('Sending reset link...');
+    setIsLoading(true);
+    
+    try {
+      const result = await requestPasswordReset(formData);
+      
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast });
+        setIsLoading(false);
+        return;
+      }
+      
+      if (result?.success) {
+        toast.success('Reset link sent! Check your email 📧', { id: loadingToast });
+        // Form will stay on the same page - user needs to check email
+      }
+    } catch (error) {
+      console.error('Password reset error:', error);
+      toast.error('Could not send reset email. Please try again.', { id: loadingToast });
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordUpdate = async (formData: FormData) => {
+    if (isLoading) return;
+    
+    const loadingToast = toast.loading('Updating password...');
+    setIsLoading(true);
+    
+    try {
+      const result = await updatePassword(formData);
+      
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast });
+        setIsLoading(false);
+        return;
+      }
+      
+      if (result?.success) {
+        toast.success('Password updated successfully! 🎉', { id: loadingToast });
+        
+        // If the action indicates we should redirect, wait for the toast to show
+        if (result.shouldRedirect) {
+          setTimeout(() => {
+            window.location.href = '/auth/login';
+          }, 2000);
+        }
+      }
+    } catch (error) {
+      console.error('Password update error:', error);
+      toast.error('Could not update password. Please try again.', { id: loadingToast });
+      setIsLoading(false);
+    }
+  };
 
   if (step === 'request') {
     return (
@@ -32,7 +117,11 @@ export default function ResetForm({ step }: ResetFormProps) {
           </p>
         </div>
 
-        <form className="space-y-4">
+        <form onSubmit={(e) => {
+          e.preventDefault()
+          const formData = new FormData(e.currentTarget)
+          handlePasswordReset(formData)
+        }} className="space-y-4">
           <div>
             <label className="text-sm font-medium text-muted-foreground">Email Address</label>
             <GlassInputWrapper>
@@ -48,10 +137,11 @@ export default function ResetForm({ step }: ResetFormProps) {
 
           <button
             type="submit"
-            formAction={requestPasswordReset}
-            className="w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            disabled={isLoading}
+            className="w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
-            Send Reset Link
+            {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+            {isLoading ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>
 
@@ -80,7 +170,11 @@ export default function ResetForm({ step }: ResetFormProps) {
         </p>
       </div>
 
-      <form className="space-y-4">
+      <form onSubmit={(e) => {
+        e.preventDefault()
+        const formData = new FormData(e.currentTarget)
+        handlePasswordUpdate(formData)
+      }} className="space-y-4">
         <div>
           <label className="text-sm font-medium text-muted-foreground">New Password</label>
           <GlassInputWrapper>
@@ -146,10 +240,11 @@ export default function ResetForm({ step }: ResetFormProps) {
 
         <button
           type="submit"
-          formAction={updatePassword}
-          className="w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+          disabled={isLoading}
+          className="w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
-          Update Password
+          {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+          {isLoading ? 'Updating...' : 'Update Password'}
         </button>
       </form>
 

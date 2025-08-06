@@ -10,7 +10,7 @@ export async function requestPasswordReset(formData: FormData) {
   const email = formData.get('email') as string
 
   if (!email) {
-    redirect('/auth/login?error=Email is required')
+    return { error: 'Email is required' }
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -19,10 +19,10 @@ export async function requestPasswordReset(formData: FormData) {
 
   if (error) {
     console.error('Password reset request error:', error)
-    redirect('/auth/login?error=Could not send reset email. Please try again.')
+    return { error: 'Could not send reset email. Please try again.' }
   }
 
-  redirect('/auth/login?message=Check your email for password reset instructions')
+  return { success: true, message: 'Check your email for password reset instructions' }
 }
 
 export async function updatePassword(formData: FormData) {
@@ -32,15 +32,15 @@ export async function updatePassword(formData: FormData) {
   const confirmPassword = formData.get('confirmPassword') as string
 
   if (!password || !confirmPassword) {
-    redirect('/auth/reset-password?step=update&error=All fields are required')
+    return { error: 'All fields are required' }
   }
 
   if (password !== confirmPassword) {
-    redirect('/auth/reset-password?step=update&error=Passwords do not match')
+    return { error: 'Passwords do not match' }
   }
 
   if (password.length < 6) {
-    redirect('/auth/reset-password?step=update&error=Password must be at least 6 characters')
+    return { error: 'Password must be at least 6 characters' }
   }
 
   const { error } = await supabase.auth.updateUser({
@@ -49,9 +49,10 @@ export async function updatePassword(formData: FormData) {
 
   if (error) {
     console.error('Password update error:', error)
-    redirect('/auth/reset-password?step=update&error=Could not update password. Please try again.')
+    return { error: 'Could not update password. Please try again.' }
   }
 
   revalidatePath('/', 'layout')
-  redirect('/auth/login?message=Password updated successfully. You can now sign in with your new password.')
+  
+  return { success: true, message: 'Password updated successfully. You can now sign in with your new password.', shouldRedirect: true }
 }

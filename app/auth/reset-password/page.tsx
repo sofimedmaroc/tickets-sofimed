@@ -14,18 +14,6 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
   
   return (
     <div className="min-h-screen bg-background">
-      {/* Error/Success Messages */}
-      {error && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm p-4 bg-red-50 border border-red-200 rounded-lg shadow-lg">
-          <p className="text-sm text-red-800">{error}</p>
-        </div>
-      )}
-      {message && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm p-4 bg-green-50 border border-green-200 rounded-lg shadow-lg">
-          <p className="text-sm text-green-800">{message}</p>
-        </div>
-      )}
-
       {/* Main Content */}
       <div className="flex min-h-screen">
         {/* Left side - Form */}

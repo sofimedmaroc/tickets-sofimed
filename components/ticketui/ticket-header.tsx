@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import toast from "react-hot-toast"
 import { StatusBadge, PriorityBadge, DepartmentBadge } from "@/lib/ticket-badges"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -9,7 +10,8 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { 
   X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
-  RotateCcw, Play, CheckCircle, XCircle, Clock, Pause
+  RotateCcw, Play, CheckCircle, XCircle, Clock, Pause,
+  Crown, Loader
 } from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
 import { ResolutionControls } from "./resolution-controls"
@@ -66,6 +68,7 @@ export function TicketHeader({
   const [isParticipantSelectorOpen, setIsParticipantSelectorOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [removingParticipant, setRemovingParticipant] = useState<string | null>(null)
   const router = useRouter()
 
   const loadParticipants = async () => {
@@ -85,18 +88,33 @@ export function TicketHeader({
   }, [ticketId])
 
   const handleRemoveParticipant = async (type: 'user' | 'department' | 'subsidiary', value: string) => {
+    const participantKey = `${type}:${value}`
+    if (removingParticipant === participantKey) return
+    
+    setRemovingParticipant(participantKey)
+    const loadingToast = toast.loading('Removing participant...')
+    
     try {
       const result = await removeTicketParticipant(ticketId, type, value)
       if (result.success) {
+        toast.success('Participant removed successfully! 👥', { id: loadingToast })
         loadParticipants() // Reload participants
+      } else {
+        toast.error(result.error || 'Failed to remove participant', { id: loadingToast })
       }
     } catch (error) {
       console.error('Error removing participant:', error)
+      toast.error('Failed to remove participant. Please try again.', { id: loadingToast })
+    } finally {
+      setRemovingParticipant(null)
     }
   }
 
   const handleStatusChange = async (newStatus: string, actionName: string) => {
     if (isUpdatingStatus) return
+    
+    // Show loading toast
+    const loadingToast = toast.loading(`Updating ticket status to ${actionName.toLowerCase()}...`)
     
     setIsUpdatingStatus(true)
     try {
@@ -121,17 +139,20 @@ export function TicketHeader({
           result = await closeTicket(ticketId, `Ticket closed via ${actionName}`)
           break
         default:
+          toast.dismiss(loadingToast)
           return
       }
 
       if (result.success) {
+        toast.success(`Ticket ${actionName.toLowerCase()} successfully! ✅`, { id: loadingToast })
         router.refresh() // Refresh the page to show updated status
       } else {
         console.error('Failed to update status:', result.error)
-        // You could show a toast notification here
+        toast.error(result.error || 'Failed to update ticket status', { id: loadingToast })
       }
     } catch (error) {
       console.error('Error updating status:', error)
+      toast.error('Failed to update ticket status. Please try again.', { id: loadingToast })
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -231,11 +252,11 @@ export function TicketHeader({
               {/* View Tabs */}
               <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
                 <TabsList className="grid w-fit grid-cols-2 h-8">
-                  <TabsTrigger value="conversation" className="h-6 px-2 text-xs">
-                    <MessageSquare className="h-3 w-3" />
+                  <TabsTrigger value="conversation" className="h-6 px-2 text-xs cursor-pointer">
+                    <MessageSquare className="h-3 w-3" /> Messages
                   </TabsTrigger>
-                  <TabsTrigger value="timeline" className="h-6 px-2 text-xs">
-                    <GitBranch className="h-3 w-3" />
+                  <TabsTrigger value="timeline" className="h-6 px-2 text-xs cursor-pointer">
+                    <GitBranch className="h-3 w-3" /> Timeline
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -254,12 +275,16 @@ export function TicketHeader({
                           size="sm"
                           className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${
                             isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
-                          }`}
+                          } flex items-center gap-1`}
                           onClick={() => handleStatusChange(action.status, action.label)}
                           disabled={isUpdatingStatus}
                           title={action.label}
                         >
-                          <Icon className="h-4 w-4" />
+                          {isUpdatingStatus ? (
+                            <Loader className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Icon className="h-4 w-4" />
+                          )}
                           <span className="ml-1 text-xs hidden sm:inline">{action.label}</span>
                         </Button>
                       </TooltipTrigger>
@@ -336,7 +361,7 @@ export function TicketHeader({
                               </Avatar>
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
-                                  {getParticipantIcon(participant.participant_type)}
+                                  {/* {getParticipantIcon(participant.participant_type)} */}
                                   <span className="text-gray-300 font-medium">
                                     {participant.participant_type === 'user' 
                                       ? participant.user_name || 'Unknown User'
@@ -368,16 +393,22 @@ export function TicketHeader({
                                   size="sm"
                                   className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
                                   onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
+                                  disabled={removingParticipant === `${participant.participant_type}:${participant.participant_value}`}
                                   title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
                                 >
-                                  <X className="h-3 w-3" />
+                                  {removingParticipant === `${participant.participant_type}:${participant.participant_value}` ? (
+                                    <Loader className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <X className="h-3 w-3" />
+                                  )}
                                 </Button>
                               )}
                               {isCreator(participant) && (
                                 <div className="h-6 w-6 flex items-center justify-center">
-                                  <Badge variant="secondary" className="text-xs px-1 py-0 h-4 bg-blue-100 text-blue-700 border-blue-200">
+                                  {/* <Badge variant="secondary" className="text-xs px-1 py-0 h-4 bg-blue-100 text-blue-700 border-blue-200">
                                     Creator
-                                  </Badge>
+                                  </Badge> */}
+                                  <Crown className="h-3 w-3 text-yellow-500" />
                                 </div>
                               )}
                             </div>
@@ -390,7 +421,7 @@ export function TicketHeader({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 w-6 p-0 text-gray-500 hover:text-blue-600 hover:bg-blue-50"
+                    className="h-6 w-6 p-0 text-gray-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
                     onClick={() => setIsParticipantSelectorOpen(true)}
                     title="Add participant"
                   >

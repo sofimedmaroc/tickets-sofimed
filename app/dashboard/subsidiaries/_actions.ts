@@ -137,4 +137,5 @@ export async function createSubsidiary(state: ActionState, formData: FormData): 
 export async function createSubsidiarySimple(formData: FormData) {
   const result = await createSubsidiary(null, formData)
   revalidatePath("/dashboard/subsidiaries")
+  return result
 }

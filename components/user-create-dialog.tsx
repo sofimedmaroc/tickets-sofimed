@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -27,7 +28,7 @@ import {
   DropzoneContent,
   DropzoneEmptyState,
 } from "@/components/ui/dropzone"
-import { Plus, User } from "lucide-react"
+import { Plus, User, Loader } from "lucide-react"
 import { createUserSimple } from "@/app/dashboard/users/_actions"
 
 export function UserCreateDialog() {
@@ -37,6 +38,7 @@ export function UserCreateDialog() {
   const [department, setDepartment] = useState<string>("")
   const [subsidiary, setSubsidiary] = useState<string>("")
   const [role, setRole] = useState<string>("user")
+  const [isLoading, setIsLoading] = useState(false)
 
   const handleImageDrop = (files: File[]) => {
     console.log('Files dropped:', files)
@@ -53,21 +55,54 @@ export function UserCreateDialog() {
   }
 
   const handleSubmit = async (formData: FormData) => {
-    if (selectedFiles && selectedFiles[0]) {
-      formData.append('profile_image', selectedFiles[0])
-    }
-    // Append select values to form data
-    formData.append('department', department)
-    formData.append('subsidiary', subsidiary)
-    formData.append('role', role)
+    if (isLoading) return
     
-    await createUserSimple(formData)
-    setIsDialogOpen(false)
-    setSelectedFiles(undefined)
-    setImagePreview(null)
-    setDepartment("")
-    setSubsidiary("")
-    setRole("user")
+    console.log('🔄 Starting user creation, setting loading to true')
+    setIsLoading(true)
+    
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Show loading toast
+    const loadingToast = toast.loading('Creating user account...')
+    
+    try {
+      if (selectedFiles && selectedFiles[0]) {
+        formData.append('profile_image', selectedFiles[0])
+      }
+      // Append select values to form data
+      formData.append('department', department)
+      formData.append('subsidiary', subsidiary)
+      formData.append('role', role)
+      
+      console.log('📤 Calling createUserSimple...')
+      const result = await createUserSimple(formData)
+      console.log('📥 Result received:', result)
+      
+      // Check if the action returned an error
+      if (result && result.error) {
+        toast.error(result.error, { id: loadingToast })
+        setIsLoading(false)
+        return
+      }
+      
+      // Success!
+      toast.success('User created successfully! 🎉', { id: loadingToast })
+      
+      // Reset form and close dialog
+      setIsDialogOpen(false)
+      setSelectedFiles(undefined)
+      setImagePreview(null)
+      setDepartment("")
+      setSubsidiary("")
+      setRole("user")
+      setIsLoading(false)
+      
+    } catch (error) {
+      console.error('Error creating user:', error)
+      toast.error('Failed to create user. Please try again.', { id: loadingToast })
+      setIsLoading(false)
+    }
   }
 
   const resetDialog = () => {
@@ -95,7 +130,11 @@ export function UserCreateDialog() {
           </DialogDescription>
         </DialogHeader>
         
-        <form action={handleSubmit} className="space-y-0">
+        <form onSubmit={(e) => {
+          e.preventDefault()
+          const formData = new FormData(e.currentTarget)
+          handleSubmit(formData)
+        }} className="space-y-0">
           <DialogBody>
             {/* Profile Image Upload */}
             <div className="w-full mb-6">
@@ -250,8 +289,13 @@ export function UserCreateDialog() {
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 b cursor-pointer w-36 rounded-sm">
-              Create User
+            <Button 
+              type="submit" 
+              disabled={isLoading}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+              {isLoading ? 'Creating...' : 'Create User'}
             </Button>
           </DialogFooter>
         </form>

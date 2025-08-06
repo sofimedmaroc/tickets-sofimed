@@ -115,7 +115,7 @@ function QuickActions() {
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Button asChild className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/tickets/new">
+          <Link href="/dashboard/tickets">
             <Ticket className="h-6 w-6" />
             <span>New Ticket</span>
           </Link>

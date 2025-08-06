@@ -45,6 +45,7 @@
     "react-dom": "19.1.0",
     "react-dropzone": "^14.3.8",
     "react-hook-form": "^7.61.1",
+    "react-hot-toast": "^2.5.2",
     "reactflow": "^11.11.4",
     "recharts": "^2.15.4",
     "server-only": "^0.0.1",

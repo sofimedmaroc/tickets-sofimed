@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,15 +15,42 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus } from "lucide-react"
+import { Plus, Loader } from "lucide-react"
 
 export function DepartmentCreateDialog() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
 
   const handleCreateDepartment = async (formData: FormData) => {
-    // TODO: Implement department creation
-    console.log("Creating department:", formData.get("name"))
-    setIsDialogOpen(false)
+    if (isLoading) return
+    
+    console.log('🔄 Starting department creation, setting loading to true')
+    setIsLoading(true)
+    
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Show loading toast
+    const loadingToast = toast.loading('Creating department...')
+    
+    try {
+      // TODO: Implement department creation backend
+      const departmentName = formData.get("name") as string
+      console.log("📤 Creating department:", departmentName)
+      
+      // Simulate API call with longer delay to see loading state
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      
+      // For now, show success (will be replaced with actual API call)
+      toast.success('Department created successfully! 🏢', { id: loadingToast })
+      
+      setIsDialogOpen(false)
+      setIsLoading(false)
+    } catch (error) {
+      console.error('Error creating department:', error)
+      toast.error('Failed to create department. Please try again.', { id: loadingToast })
+      setIsLoading(false)
+    }
   }
 
   const resetDialog = () => {
@@ -45,7 +73,11 @@ export function DepartmentCreateDialog() {
           </DialogDescription>
         </DialogHeader>
         
-        <form action={handleCreateDepartment} className="space-y-0">
+        <form onSubmit={(e) => {
+          e.preventDefault()
+          const formData = new FormData(e.currentTarget)
+          handleCreateDepartment(formData)
+        }} className="space-y-0">
           <DialogBody>
             <div className="space-y-2">
               <Label htmlFor="name">Department Name *</Label>
@@ -63,8 +95,13 @@ export function DepartmentCreateDialog() {
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-              Create Department
+            <Button 
+              type="submit" 
+              disabled={isLoading}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+              {isLoading ? 'Creating...' : 'Create Department'}
             </Button>
           </DialogFooter>
         </form>

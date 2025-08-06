@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import toast from "react-hot-toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
 import { TicketTimeline } from "@/components/ticketui/ticket-timeline"
@@ -106,6 +107,9 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
   const handleSubmitMessage = async (content: { html: string; plainText: string; attachments?: any[] }) => {
     if (isSubmitting || !content.plainText.trim()) return
     
+    // Show loading toast
+    const loadingToast = toast.loading('Sending message...')
+    
     setIsSubmitting(true)
     try {
       console.log("📤 Submitting message:", content)
@@ -114,6 +118,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       let attachmentData: any[] = []
       if (content.attachments && content.attachments.length > 0) {
         console.log("📁 Uploading attachments...")
+        toast.loading('Uploading attachments...', { id: loadingToast })
         
         // Import the upload function dynamically
         const { uploadTicketAttachments } = await import("@/app/dashboard/tickets/_actions")
@@ -129,8 +134,8 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
             console.log("✅ Attachments uploaded successfully")
           } else {
             console.error("❌ Failed to upload attachments:", uploadResult.error)
-            // You might want to show an error message to the user here
-            throw new Error(uploadResult.error || "Failed to upload attachments")
+            toast.error(uploadResult.error || "Failed to upload attachments", { id: loadingToast })
+            return
           }
         }
       }
@@ -143,6 +148,8 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       )
       
       if (result.success) {
+        toast.success('Message sent successfully! 💬', { id: loadingToast })
+        
         // Clear the editor
         setEditorContent("")
         setPlainTextContent("")
@@ -151,10 +158,11 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
         router.refresh()
       } else {
         console.error("Failed to send message:", result.error)
-        // You could show a toast notification here
+        toast.error(result.error || 'Failed to send message', { id: loadingToast })
       }
     } catch (error) {
       console.error("Error sending message:", error)
+      toast.error('Failed to send message. Please try again.', { id: loadingToast })
     } finally {
       setIsSubmitting(false)
     }

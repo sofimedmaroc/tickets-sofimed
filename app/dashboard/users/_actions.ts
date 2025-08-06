@@ -143,4 +143,5 @@ export async function createUser(state: ActionState, formData: FormData): Promis
 export async function createUserSimple(formData: FormData) {
   const result = await createUser(null, formData)
   revalidatePath("/dashboard/users")
+  return result
 } 

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import toast from "react-hot-toast"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DialogBody } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Search, Users, Building, Globe } from "lucide-react"
+import { Plus, Search, Users, Building, Globe, Loader } from "lucide-react"
 import { 
   addTicketParticipant, 
   searchUsersForParticipants, 
@@ -74,6 +75,9 @@ export function ParticipantSelector({
   }, [searchQuery, participantType])
 
   const handleAddParticipant = async (type: 'user' | 'department' | 'subsidiary', value: string) => {
+    // Show loading toast
+    const loadingToast = toast.loading('Adding participant...')
+    
     setIsLoading(true)
     try {
       console.log('🔄 Adding participant:', { ticketId, type, value })
@@ -82,6 +86,7 @@ export function ParticipantSelector({
       
       if (result?.success) {
         console.log('✅ Participant added successfully, closing dialog')
+        toast.success('Participant added successfully! 👥', { id: loadingToast })
         onParticipantAdded?.()
         onClose()
         // Reset form
@@ -91,12 +96,11 @@ export function ParticipantSelector({
         setSearchResults([])
       } else {
         console.error('❌ Failed to add participant:', result?.error)
-        // TODO: Show error message to user
-        alert(`Failed to add participant: ${result?.error || 'Unknown error'}`)
+        toast.error(result?.error || 'Failed to add participant', { id: loadingToast })
       }
     } catch (error) {
       console.error('💥 Exception adding participant:', error)
-      alert(`Error adding participant: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      toast.error(`Error adding participant: ${error instanceof Error ? error.message : 'Unknown error'}`, { id: loadingToast })
     } finally {
       setIsLoading(false)
     }
@@ -309,7 +313,7 @@ export function ParticipantSelector({
                     disabled={!selectedDepartment || isLoading}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
-                    <Plus className="h-4 w-4" />
+                    {isLoading ? <Loader className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                   </Button>
                 </div>
               </div>
@@ -337,7 +341,7 @@ export function ParticipantSelector({
                     disabled={!selectedSubsidiary || isLoading}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
-                    <Plus className="h-4 w-4" />
+                    {isLoading ? <Loader className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                   </Button>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,18 +20,22 @@ import {
   DropzoneContent,
   DropzoneEmptyState,
 } from "@/components/ui/dropzone"
-import { Plus, Building } from "lucide-react"
+import { Plus, Building, Loader } from "lucide-react"
 import { createSubsidiarySimple } from "@/app/dashboard/subsidiaries/_actions"
 
 export function SubsidiaryCreateDialog() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [selectedFiles, setSelectedFiles] = useState<File[] | undefined>()
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  
+  // Debug: Log state changes
+  console.log('🔍 Component render - isLoading:', isLoading)
 
   const handleImageDrop = (files: File[]) => {
     console.log('Files dropped:', files)
     setSelectedFiles(files)
-    
+
     // Create preview URL for the first file
     if (files[0]) {
       const reader = new FileReader()
@@ -42,14 +47,51 @@ export function SubsidiaryCreateDialog() {
   }
 
   const handleSubmit = async (formData: FormData) => {
-    if (selectedFiles && selectedFiles[0]) {
-      formData.append('subsidiary_image', selectedFiles[0])
+    if (isLoading) return
+
+    console.log('🔄 Starting subsidiary creation, setting loading to true')
+    console.log('🔍 Before setIsLoading - isLoading:', isLoading)
+    setIsLoading(true)
+    console.log('🔍 After setIsLoading - isLoading should be true')
+
+    // Give React time to render the loading state
+    console.log('⏳ Waiting for React to render loading state...')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    console.log('✅ Loading state should now be visible')
+
+    // Show loading toast
+    const loadingToast = toast.loading('Creating subsidiary...')
+
+    try {
+      if (selectedFiles && selectedFiles[0]) {
+        formData.append('subsidiary_image', selectedFiles[0])
+      }
+
+      console.log('📤 Calling createSubsidiarySimple...')
+      const result = await createSubsidiarySimple(formData)
+      console.log('📥 Result received:', result)
+
+      // Check if the action returned an error
+      if (result && result.error) {
+        toast.error(result.error, { id: loadingToast })
+        setIsLoading(false)
+        return
+      }
+
+      // Success!
+      toast.success('Subsidiary created successfully! 🏢', { id: loadingToast })
+
+      // Reset form and close dialog
+      setIsDialogOpen(false)
+      setSelectedFiles(undefined)
+      setImagePreview(null)
+      setIsLoading(false)
+
+    } catch (error) {
+      console.error('Error creating subsidiary:', error)
+      toast.error('Failed to create subsidiary. Please try again.', { id: loadingToast })
+      setIsLoading(false)
     }
-    
-    await createSubsidiarySimple(formData)
-    setIsDialogOpen(false)
-    setSelectedFiles(undefined)
-    setImagePreview(null)
   }
 
   const resetDialog = () => {
@@ -73,8 +115,12 @@ export function SubsidiaryCreateDialog() {
             Create a new subsidiary or location for your organization.
           </DialogDescription>
         </DialogHeader>
-        
-        <form action={handleSubmit} className="space-y-0">
+
+        <form onSubmit={(e) => {
+          e.preventDefault()
+          const formData = new FormData(e.currentTarget)
+          handleSubmit(formData)
+        }} className="space-y-0">
           <DialogBody>
             {/* Logo Image Upload */}
             <div className="w-full mb-6">
@@ -102,9 +148,9 @@ export function SubsidiaryCreateDialog() {
                 <DropzoneContent>
                   {imagePreview ? (
                     <div className="flex flex-col items-center space-y-2 relative">
-                      <img 
-                        src={imagePreview} 
-                        alt="Logo preview" 
+                      <img
+                        src={imagePreview}
+                        alt="Logo preview"
                         className="h-16 w-16 rounded-lg object-cover"
                       />
                       <div className="text-center">
@@ -144,9 +190,16 @@ export function SubsidiaryCreateDialog() {
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-              Create Subsidiary
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+              {isLoading ? 'Creating...' : 'Create Subsidiary'}
+              {/* {isLoading && <span className="ml-1 text-xs">[LOADING]</span>} */}
             </Button>
+
           </DialogFooter>
         </form>
       </DialogContent>

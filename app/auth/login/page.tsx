@@ -146,23 +146,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { error, message } = await searchParams
   
   return (
-    <div>
-      {error && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm p-4 bg-red-50 border border-red-200 rounded-lg shadow-lg">
-          <p className="text-sm text-red-800">{error}</p>
-        </div>
-      )}
-      {message && (
-        <div className="fixed top-4 right-4 z-50 max-w-sm p-4 bg-green-50 border border-green-200 rounded-lg shadow-lg">
-          <p className="text-sm text-green-800">{message}</p>
-        </div>
-      )}
-      <SignInPage 
-        title="Welcome" 
-        description="Access your account and continue your journey with us" 
-        heroImageSrc="/banner.png" 
-        testimonials={[]} 
-      />
-    </div>
+    <SignInPage 
+      title="Welcome" 
+      description="Access your account and continue your journey with us" 
+      heroImageSrc="/banner.png" 
+      testimonials={[]} 
+    />
   )
 }

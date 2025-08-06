@@ -1,6 +1,8 @@
 "use client"
 
 import React, { useState } from "react"
+import { useRouter } from "next/navigation"
+import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -22,29 +24,65 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Plus } from "lucide-react"
+import { Plus, Loader } from "lucide-react"
 import { createTicketSimple } from "@/app/dashboard/tickets/_actions"
 
 export function TicketCreateDialog() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [category, setCategory] = useState<string>("")
   const [priority, setPriority] = useState<string>("medium")
+  const [isLoading, setIsLoading] = useState(false)
+  const router = useRouter()
 
   const handleSubmit = async (formData: FormData) => {
-    // Append select values to form data
-    formData.append('category', category)
-    formData.append('priority', priority)
+    if (isLoading) return
     
-    const result = await createTicketSimple(formData)
+    console.log('🔄 Starting ticket creation, setting loading to true')
+    setIsLoading(true)
     
-    if (result?.error) {
-      console.error("Error creating ticket:", result.error)
-      // TODO: Show error toast/notification
-    } else {
-      console.log("Ticket created successfully!")
-      setIsDialogOpen(false)
-      setCategory("")
-      setPriority("medium")
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Show loading toast
+    const loadingToast = toast.loading('Creating ticket...')
+    
+    try {
+      // Append select values to form data
+      formData.append('category', category)
+      formData.append('priority', priority)
+      
+      console.log('📤 Calling createTicketSimple...')
+      const result = await createTicketSimple(formData)
+      console.log('📥 Result received:', result)
+      
+      if (result?.error) {
+        console.error("Error creating ticket:", result.error)
+        toast.error(result.error, { id: loadingToast })
+        setIsLoading(false)
+        return
+      }
+      
+      // Success! Navigate to the new ticket
+      if (result?.success && result?.ticket?.id) {
+        toast.success('Ticket created successfully! Redirecting... 🎫', { id: loadingToast })
+        
+        // Reset form and close dialog
+        setIsDialogOpen(false)
+        setCategory("")
+        setPriority("medium")
+        setIsLoading(false)
+        
+        // Navigate to the new ticket page
+        router.push(`/dashboard/tickets/${result.ticket.id}`)
+      } else {
+        toast.error('Ticket created but unable to navigate. Please check the tickets list.', { id: loadingToast })
+        setIsLoading(false)
+      }
+      
+    } catch (error) {
+      console.error('Error creating ticket:', error)
+      toast.error('Failed to create ticket. Please try again.', { id: loadingToast })
+      setIsLoading(false)
     }
   }
 
@@ -70,7 +108,11 @@ export function TicketCreateDialog() {
           </DialogDescription>
         </DialogHeader>
         
-        <form action={handleSubmit} className="space-y-0">
+        <form onSubmit={(e) => {
+          e.preventDefault()
+          const formData = new FormData(e.currentTarget)
+          handleSubmit(formData)
+        }} className="space-y-0">
           <DialogBody>
             {/* Ticket Title */}
             <div className="space-y-2">
@@ -125,8 +167,13 @@ export function TicketCreateDialog() {
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
               Cancel
             </Button>
-            <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-              Create Ticket
+            <Button 
+              type="submit" 
+              disabled={isLoading}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+              {isLoading ? 'Creating...' : 'Create Ticket'}
             </Button>
           </DialogFooter>
         </form>

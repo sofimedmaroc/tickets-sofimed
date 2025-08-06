@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, Loader } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { login, signup } from './actions';
 import Link from 'next/link';
 
@@ -17,9 +18,78 @@ interface LoginFormProps {
 
 export default function LoginForm({ onResetPassword }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Handle any URL error messages on initial load by showing a toast
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const error = urlParams.get('error');
+      const message = urlParams.get('message');
+      
+      if (error) {
+        toast.error(error);
+        // Clean the URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('error');
+        window.history.replaceState({}, '', url.toString());
+      }
+      
+      if (message) {
+        toast.success(message);
+        // Clean the URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('message');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
+  }, []);
+
+  const handleLogin = async (formData: FormData) => {
+    if (isLoading) return;
+    
+    console.log('🔄 Starting login, setting loading to true');
+    setIsLoading(true);
+    
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    const loadingToast = toast.loading('Signing in...');
+    
+    try {
+      console.log('📤 Calling login...');
+      const result = await login(formData);
+      console.log('📥 Login result received:', result);
+      
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast });
+        setIsLoading(false);
+        return;
+      }
+      
+      if (result?.success) {
+        toast.success('Welcome back! 👋', { id: loadingToast });
+        
+        // If the action indicates we should redirect, wait for the toast to show
+        if (result.shouldRedirect) {
+          setTimeout(() => {
+            window.location.href = '/dashboard';
+          }, 1500);
+        }
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      toast.error('Invalid login credentials. Please try again.', { id: loadingToast });
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <form className="space-y-5">
+    <form onSubmit={(e) => {
+      e.preventDefault()
+      const formData = new FormData(e.currentTarget)
+      handleLogin(formData)
+    }} className="space-y-5">
       <div className="animate-element animate-delay-300">
         <label className="text-sm font-medium text-muted-foreground">Email Address</label>
         <GlassInputWrapper>
@@ -70,10 +140,11 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
 
       <button
         type="submit"
-        formAction={login}
-        className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+        disabled={isLoading}
+        className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
       >
-        Sign In
+        {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+        {isLoading ? 'Signing In...' : 'Sign In'}
       </button>
 
       {/* Optional signup button - can be uncommented if needed */}

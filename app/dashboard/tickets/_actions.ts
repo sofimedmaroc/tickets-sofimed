@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid'
 type ActionState = {
   error?: string
   success?: boolean
+  ticket?: any
 } | null
 
 /**
@@ -221,7 +222,9 @@ export async function createTicket(state: ActionState, formData: FormData): Prom
 
     console.log("Ticket created successfully:", ticket)
     revalidatePath("/dashboard/tickets")
-    return { success: true }
+    revalidatePath(`/dashboard/tickets/${ticket.id}`)
+    
+    return { success: true, ticket: ticket }
     
   } catch (error) {
     console.error("Error creating ticket:", error)
@@ -231,9 +234,8 @@ export async function createTicket(state: ActionState, formData: FormData): Prom
 
 // Simple wrapper for direct form submission
 export async function createTicketSimple(formData: FormData) {
-  const result = await createTicket(null, formData)
-  revalidatePath("/dashboard/tickets")
-  return result
+  // Note: createTicket will handle redirect, so this function may not return normally
+  return await createTicket(null, formData)
 }
 
 /**
