@@ -139,19 +139,23 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
 
   // Load timeline events when switching to timeline tab
   const handleTabChange = async (tab: string) => {
+    console.log('🔄 Tab changed to:', tab)
     setActiveTab(tab)
     
     if (tab === "timeline" && timelineEvents.length === 0 && !timelineLoading) {
+      console.log('📡 Fetching timeline events for ticket:', ticketId)
       setTimelineLoading(true)
       try {
         const result = await getTicketTimeline(ticketId)
+        console.log('📊 Timeline result:', result)
         if (result.success) {
+          console.log('✅ Timeline events loaded:', result.timeline.length)
           setTimelineEvents(result.timeline)
         } else {
-          console.error("Failed to fetch timeline:", result.error)
+          console.error("❌ Failed to fetch timeline:", result.error)
         }
       } catch (error) {
-        console.error("Error fetching timeline:", error)
+        console.error("💥 Error fetching timeline:", error)
       } finally {
         setTimelineLoading(false)
       }
@@ -201,7 +205,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
                 <Loader className="h-8 w-8 animate-spin text-gray-500" />
                 <span className="ml-2 text-gray-500">Loading timeline...</span>
               </div>
-            ) : (
+            ) : ( 
               <TicketTimeline 
                 ticketData={ticketData}
                 messages={messages.map(msg => ({

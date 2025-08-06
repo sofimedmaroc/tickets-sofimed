@@ -622,7 +622,8 @@ export async function markTicketAsRead(ticketId: string) {
 export async function addTicketParticipant(
   ticketId: string,
   type: 'user' | 'department' | 'subsidiary',
-  value: string
+  value: string,
+  actionUserId?: string // User who performed the action
 ) {
   try {
     console.log('➕ Adding participant:', { ticketId, type, value })
@@ -680,6 +681,43 @@ export async function addTicketParticipant(
       console.log('✅ Participant added successfully via RPC')
     }
 
+    // Log the participant addition
+    try {
+      // Get action user info if provided
+      let actionUserEmail = 'system@internal.com'
+      if (actionUserId) {
+        const { data: userProfile } = await supabaseAdmin
+          .from('profiles')
+          .select('email')
+          .eq('id', actionUserId)
+          .single()
+        if (userProfile?.email) {
+          actionUserEmail = userProfile.email
+        }
+      }
+
+      await supabaseAdmin
+        .from('logs')
+        .insert({
+          action: 'participant_added',
+          entity_type: 'ticket',
+          entity_id: ticketId,
+          user_email: actionUserEmail,
+          user_id: actionUserId || null,
+          description: `Participant added: ${type} - ${value}`,
+          category: 'tickets',
+          metadata: {
+            participant_type: type,
+            participant_value: value,
+            ticket_id: ticketId
+          }
+        })
+      console.log('✅ Participant addition logged')
+    } catch (logError) {
+      console.warn('⚠️ Failed to log participant addition:', logError)
+      // Don't fail the main operation if logging fails
+    }
+
     revalidatePath('/dashboard/tickets')
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     return { success: true }
@@ -693,7 +731,8 @@ export async function addTicketParticipant(
 export async function removeTicketParticipant(
   ticketId: string,
   type: 'user' | 'department' | 'subsidiary',
-  value: string
+  value: string,
+  actionUserId?: string // User who performed the action
 ) {
   try {
     const { data, error } = await supabaseAdmin.rpc('remove_participant_simple', {
@@ -705,6 +744,43 @@ export async function removeTicketParticipant(
     if (error) {
       console.error('Error removing participant:', error)
       return { success: false, error: error.message }
+    }
+
+    // Log the participant removal
+    try {
+      // Get action user info if provided
+      let actionUserEmail = 'system@internal.com'
+      if (actionUserId) {
+        const { data: userProfile } = await supabaseAdmin
+          .from('profiles')
+          .select('email')
+          .eq('id', actionUserId)
+          .single()
+        if (userProfile?.email) {
+          actionUserEmail = userProfile.email
+        }
+      }
+
+      await supabaseAdmin
+        .from('logs')
+        .insert({
+          action: 'participant_removed',
+          entity_type: 'ticket',
+          entity_id: ticketId,
+          user_email: actionUserEmail,
+          user_id: actionUserId || null,
+          description: `Participant removed: ${type} - ${value}`,
+          category: 'tickets',
+          metadata: {
+            participant_type: type,
+            participant_value: value,
+            ticket_id: ticketId
+          }
+        })
+      console.log('✅ Participant removal logged')
+    } catch (logError) {
+      console.warn('⚠️ Failed to log participant removal:', logError)
+      // Don't fail the main operation if logging fails
     }
 
     revalidatePath('/dashboard/tickets')
