@@ -1,6 +1,6 @@
 "use server"
 
-import { createServerSupabaseClient } from "@/lib/supabase-server"
+import { createClient } from "@/utils/supabase/server"
 
 // import { createClient } from "@/lib/supabase-server"
 
@@ -19,7 +19,7 @@ export interface TimelineEvent {
 
 export async function getTicketTimeline(ticketId: string) {
   try {
-    const supabase = await createServerSupabaseClient()
+    const supabase = await createClient()
     
     // Get all timeline events from multiple sources in parallel
     const [logsResult, messagesResult, ticketResult] = await Promise.all([
@@ -308,7 +308,7 @@ export async function updateTicketStatus(
   reason?: string
 ) {
   try {
-    const supabase = await createServerSupabaseClient()
+    const supabase = await createClient()
     
     // Get current ticket data
     const { data: currentTicket, error: fetchError } = await supabase
