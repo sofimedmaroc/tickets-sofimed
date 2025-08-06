@@ -397,6 +397,18 @@ const columns: ColumnDef<User>[] = [
     },
   },
   {
+    accessorKey: "created_at",
+    header: "Created At",
+    cell: ({ row }) => {
+      const date = new Date(row.original.created_at)
+      return (
+        <span className="text-xs text-muted-foreground">
+          {date.toLocaleDateString()}
+        </span>
+      )
+    },
+  },
+  {
     id: "actions",
     header: "Actions",
     cell: ({ row }) => {

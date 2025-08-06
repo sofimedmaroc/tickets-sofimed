@@ -48,6 +48,7 @@ interface TicketHeaderProps {
   department: "support" | "sales" | "hr" | "marketing" | "engineering" | "finance" | "security" | "general"
   activeTab: string
   onTabChange: (tab: string) => void
+  createdBy?: string // Add creator ID to identify who created the ticket
 }
 
 export function TicketHeader({
@@ -58,7 +59,8 @@ export function TicketHeader({
   priority,
   department,
   activeTab,
-  onTabChange
+  onTabChange,
+  createdBy
 }: TicketHeaderProps) {
   const [participants, setParticipants] = useState<ParticipantDetail[]>([])
   const [isParticipantSelectorOpen, setIsParticipantSelectorOpen] = useState(false)
@@ -150,6 +152,12 @@ export function TicketHeader({
       subsidiary: ['bg-teal-500', 'bg-emerald-500', 'bg-lime-500']
     }
     return colors[type][index % colors[type].length]
+  }
+
+  // Check if a participant is the ticket creator
+  const isCreator = (participant: ParticipantDetail) => {
+    return participant.participant_type === 'user' && 
+           participant.participant_value === createdBy
   }
 
   const displayParticipants = participants.slice(0, 4)
@@ -244,7 +252,7 @@ export function TicketHeader({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className={`h-8 px-2 ${action.color} transition-colors ${
+                          className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${
                             isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
                           }`}
                           onClick={() => handleStatusChange(action.status, action.label)}
@@ -264,7 +272,7 @@ export function TicketHeader({
               </div>
 
               {/* Resolution Controls */}
-              <ResolutionControls ticketId={ticketId} status={status} />
+              {/* <ResolutionControls ticketId={ticketId} status={status} /> */}
 
               {/* Ticket Participants */}
               <div className="flex items-center gap-2">
@@ -354,15 +362,24 @@ export function TicketHeader({
                                   )}
                                 </div>
                               </div>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
-                                onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
-                                title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
+                              {!isCreator(participant) && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
+                                  onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
+                                  title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              )}
+                              {isCreator(participant) && (
+                                <div className="h-6 w-6 flex items-center justify-center">
+                                  <Badge variant="secondary" className="text-xs px-1 py-0 h-4 bg-blue-100 text-blue-700 border-blue-200">
+                                    Creator
+                                  </Badge>
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>

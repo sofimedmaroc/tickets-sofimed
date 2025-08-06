@@ -1,6 +1,6 @@
 "use client"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { User, Clock, Paperclip, Download, Mail, UserCircle, Building, Calendar, TicketIcon, FileText, Image, Music, Video, Archive, File } from "lucide-react"
@@ -28,6 +28,7 @@ interface MessageItemProps {
     name: string
     initials: string
     color: string
+    avatar?: string | null
     profile?: UserProfile
   }
   timestamp: string
@@ -132,6 +133,9 @@ export function MessageItem({
       {/* Message Header */}
       <div className="flex items-center gap-3">
         <Avatar className="w-10 h-10 ring-2 ring-gray-200 ring-offset-1">
+          {author.avatar && (
+            <AvatarImage src={author.avatar} alt={author.name} />
+          )}
           <AvatarFallback className={`${author.color} text-white font-semibold`}>
             {author.initials}
           </AvatarFallback>
@@ -142,7 +146,7 @@ export function MessageItem({
             {author.profile ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="font-semibold text-gray-900 cursor-pointer px-2 rounded-md hover:bg-gray-100">
+                  <span className="font-semibold text-gray-900 cursor-pointer  rounded-md ">
                     {author.name}
                   </span>
                 </TooltipTrigger>
@@ -151,6 +155,9 @@ export function MessageItem({
                     {/* Header */}
                     <div className="flex items-center gap-2 pb-2 border-b border-gray-700">
                       <Avatar className="w-8 h-8">
+                        {author.avatar && (
+                          <AvatarImage src={author.avatar} alt={author.name} />
+                        )}
                         <AvatarFallback className={`${author.color} text-white font-semibold text-sm`}>
                           {author.initials}
                         </AvatarFallback>

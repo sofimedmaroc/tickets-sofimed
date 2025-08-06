@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import { TicketBadges } from "@/lib/ticket-badges"
+// import { getUserDisplayName, getUserInitials } from "@/app/dashboard/_actions"
 
 // This is sample data
 const data = {
@@ -151,9 +152,10 @@ const data = {
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   tickets?: Ticket[]
+  userProfile?: any
 }
 
-export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
+export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarProps) {
   // Note: I'm using state to show active item.
   // IRL you should use the url/router.
   const [activeItem, setActiveItem] = React.useState(data.navMain[0])
@@ -246,7 +248,11 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
-          <NavUser user={data.user} />
+          <NavUser user={{
+            name: userProfile ? userProfile.full_name : data.user.name,
+            email: userProfile?.email || data.user.email,
+            avatar: userProfile?.avatar_url || data.user.avatar,
+          }} />
         </SidebarFooter>
       </Sidebar>
 
@@ -329,7 +335,7 @@ export function AppSidebar({ tickets = [], ...props }: AppSidebarProps) {
                       <p className="text-xs">Create your first ticket to get started</p>
                     </div>
                   </div>
-                )
+                )   
               ) : (
                 // Show mails for other pages (existing behavior)
                 mails.map((mail) => (

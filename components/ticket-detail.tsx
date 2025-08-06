@@ -27,6 +27,31 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
   // Debug: Log the raw message data
   console.log("🔍 Raw ticketData.messages:", ticketData.messages)
 
+  // Helper function to generate user initials
+  const generateInitials = (fullName: string) => {
+    if (!fullName) return "?"
+    return fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+  }
+
+  // Helper function to generate user color based on name
+  const generateUserColor = (fullName: string, userId: string) => {
+    const colors = [
+      "bg-blue-500", "bg-green-500", "bg-purple-500", "bg-red-500", 
+      "bg-yellow-500", "bg-indigo-500", "bg-pink-500", "bg-teal-500"
+    ]
+    const hash = (fullName + userId).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+    return colors[hash % colors.length]
+  }
+
+  // Helper function to format joined date
+  const formatJoinedDate = (createdAt: string) => {
+    if (!createdAt) return "Unknown"
+    return new Date(createdAt).toLocaleDateString('en-US', { 
+      year: 'numeric', 
+      month: 'short' 
+    })
+  }
+
   // Transform server messages to UI format
   const messages: TicketMessage[] = ticketData.messages?.map((msg: any) => {
     // Parse attachments if they come as a string
@@ -42,21 +67,24 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       attachments = []
     }
 
+    const senderName = msg.sender?.full_name || "Unknown User"
+    const senderEmail = msg.sender?.email || ""
+    const senderId = msg.sender?.id || msg.sender_id || ""
+    // console.log("this is sample of sender", msg.sender)
     return {
       id: msg.id,
       author: {
-        name: msg.sender?.full_name || "Unknown User",
-        initials: msg.sender?.full_name ? 
-          msg.sender.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 
-          "?",
-        color: "bg-blue-500", // You can enhance this with dynamic colors
+        name: senderName,
+        initials: generateInitials(senderName),
+        color: generateUserColor(senderName, senderId),
+        avatar: msg.sender?.avatar_url || null,
         profile: {
-          name: msg.sender?.full_name || "Unknown User",
-          email: msg.sender?.email || "",
+          name: senderName,
+          email: senderEmail,
           role: msg.sender?.role || "User",
           department: msg.sender?.department || "Unknown",
-          joinedDate: "N/A", // Can be calculated from user creation date if available
-          ticketsCreated: 0 // Would need separate query
+          joinedDate: formatJoinedDate(msg.sender?.created_at),
+          ticketsCreated: msg.sender?.tickets_created || 0
         }
       },
       timestamp: new Date(msg.created_at).toLocaleString(),
@@ -177,6 +205,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
           department={ticketData.department || "general"}
           activeTab={activeTab}
           onTabChange={handleTabChange}
+          createdBy={ticketData.created_by}
         />
 
         {/* Tab Content */}

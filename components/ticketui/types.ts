@@ -56,6 +56,7 @@ export interface Message {
     name: string
     initials: string
     color: string
+    avatar?: string | null
     profile?: UserProfile
   }
   timestamp: string
