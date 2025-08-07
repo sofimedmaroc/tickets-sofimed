@@ -1,0 +1,493 @@
+"use client"
+
+import React, { useState, useEffect } from "react"
+import toast from "react-hot-toast"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogBody,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Plus, Package, Loader, Calendar, Hash, User, Building, Smartphone, Monitor, Wifi, Shield, Search, X } from "lucide-react"
+import { createStockAssignment, getStockModels, searchUsersForAssignment } from "../_actions"
+
+interface StockModel {
+  id: string
+  name: string
+  model_number: string
+  brand: string
+  model: string
+  category_name: string
+  category_icon: string
+}
+
+interface User {
+  id: string
+  full_name: string
+  email: string
+  avatar_url: string
+  role: string
+  department: string
+  subsidiary: string
+}
+
+export function AssignmentCreateDialog() {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [stockModels, setStockModels] = useState<StockModel[]>([])
+  const [selectedStockModel, setSelectedStockModel] = useState<string>("")
+  const [selectedUser, setSelectedUser] = useState<string>("")
+  const [userDepartment, setUserDepartment] = useState<string>("")
+  const [userSubsidiary, setUserSubsidiary] = useState<string>("")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchResults, setSearchResults] = useState<User[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [formData, setFormData] = useState({
+    serial_number: '',
+    imei_1: '',
+    imei_2: '',
+    ip_address: '',
+    condition: 'good',
+    notes: ''
+  })
+
+  // Load stock models on dialog open
+  useEffect(() => {
+    if (isDialogOpen) {
+      loadStockModels()
+    }
+  }, [isDialogOpen])
+
+  // Search users when query changes
+  useEffect(() => {
+    if (searchQuery.length >= 2) {
+      const timeoutId = setTimeout(() => {
+        searchUsers()
+      }, 300)
+      return () => clearTimeout(timeoutId)
+    } else {
+      setSearchResults([])
+    }
+  }, [searchQuery])
+
+  const loadStockModels = async () => {
+    try {
+      const models = await getStockModels()
+      setStockModels(models)
+    } catch (error) {
+      console.error('Error loading stock models:', error)
+    }
+  }
+
+  const searchUsers = async () => {
+    if (searchQuery.length < 2) return
+    
+    setIsSearching(true)
+    try {
+      const users = await searchUsersForAssignment(searchQuery, 10)
+      setSearchResults(users)
+    } catch (error) {
+      console.error('Error searching users:', error)
+    } finally {
+      setIsSearching(false)
+    }
+  }
+
+  const handleUserSelect = (user: User) => {
+    setSelectedUser(user.id)
+    setUserDepartment(user.department)
+    setUserSubsidiary(user.subsidiary)
+    setSearchQuery(user.full_name)
+    setSearchResults([])
+  }
+
+  const handleSubmit = async () => {
+    if (isLoading) return
+    
+         if (!selectedStockModel || !selectedUser) {
+       toast.error("Veuillez sélectionner à la fois un modèle de stock et un utilisateur")
+       return
+     }
+    
+    console.log('🔄 Starting stock assignment creation')
+    setIsLoading(true)
+    
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+         // Show loading toast
+     const loadingToast = toast.loading('Création de l\'attribution de stock...')
+    
+    try {
+      // Create FormData from state
+      const formDataObj = new FormData()
+      formDataObj.append('stock_model_id', selectedStockModel)
+      formDataObj.append('user_id', selectedUser)
+      formDataObj.append('serial_number', formData.serial_number)
+      formDataObj.append('imei_1', formData.imei_1)
+      formDataObj.append('imei_2', formData.imei_2)
+      formDataObj.append('ip_address', formData.ip_address)
+      formDataObj.append('condition', formData.condition)
+      formDataObj.append('notes', formData.notes)
+      
+      console.log('📤 Calling createStockAssignment...')
+      const result = await createStockAssignment({}, formDataObj)
+      console.log('📥 Result received:', result)
+      
+      // Check if the action returned an error
+      if (result && result.error) {
+        toast.error(result.error, { id: loadingToast })
+        setIsLoading(false)
+        return
+      }
+      
+             // Success!
+       toast.success('Attribution de stock créée avec succès! 🎉', { id: loadingToast })
+      
+      // Reset form and close dialog
+      resetDialog()
+      setIsLoading(false)
+      
+    } catch (error) {
+      console.error('Error creating stock assignment:', error)
+             toast.error('Échec de la création de l\'attribution de stock. Veuillez réessayer.', { id: loadingToast })
+      setIsLoading(false)
+    }
+  }
+
+  const resetDialog = () => {
+    setIsDialogOpen(false)
+    setSelectedStockModel("")
+    setSelectedUser("")
+    setUserDepartment("")
+    setUserSubsidiary("")
+    setSearchQuery("")
+    setSearchResults([])
+    setFormData({
+      serial_number: '',
+      imei_1: '',
+      imei_2: '',
+      ip_address: '',
+      condition: 'good',
+      notes: ''
+    })
+  }
+
+  const updateFormData = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  const selectedModel = stockModels.find(model => model.id === selectedStockModel)
+  const isPhoneCategory = selectedModel?.category_name.toLowerCase().includes('phone')
+  const isComputerCategory = selectedModel?.category_name.toLowerCase().includes('computer')
+
+  return (
+    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+             <DialogTrigger asChild>
+         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-46 rounded-sm h-8 text-sm">
+           <Plus className="h-3 w-3" />
+           Attribuer Article
+         </Button>
+       </DialogTrigger>
+             <DialogContent className="sm:max-w-[900px] max-h-[80vh] overflow-y-auto">
+         <DialogHeader>
+           <DialogTitle className="text-xl">Créer une Attribution de Stock</DialogTitle>
+           <DialogDescription className="text-sm">
+             Attribuer un article de stock à un utilisateur avec des détails spécifiques et des informations de suivi.
+           </DialogDescription>
+         </DialogHeader>
+         
+         <DialogBody className="space-y-4">
+           {/* Equipment and User Selection */}
+           <div className="grid grid-cols-2 gap-6">
+             {/* Stock Model Selection */}
+             <div className="space-y-3">
+               <div className="text-center">
+                 <h3 className="text-base font-semibold">Sélectionner l'Équipement</h3>
+                 <p className="text-xs text-muted-foreground">Choisir le modèle de stock à attribuer</p>
+               </div>
+               
+               <div className="space-y-2">
+                 <Label htmlFor="stock_model" className="flex items-center gap-2">
+                   <Package className="h-4 w-4" />
+                   Modèle de Stock *
+                 </Label>
+                 <Select 
+                   value={selectedStockModel}
+                   onValueChange={setSelectedStockModel}
+                 >
+                   <SelectTrigger className="w-full border-gray-400 rounded-sm">
+                     <SelectValue placeholder="Sélectionner un modèle de stock" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {stockModels.map((model) => (
+                       <SelectItem key={model.id} value={model.id}>
+                         <span className="flex items-center gap-2">
+                           <span>{model.category_icon}</span>
+                           <span>{model.name}</span>
+                           <span className="text-muted-foreground">({model.brand} {model.model})</span>
+                         </span>
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
+
+               {selectedModel && (
+                 <div className="p-3 border rounded-lg bg-gray-50">
+                   <div className="flex items-center gap-2">
+                     <span className="text-lg">{selectedModel.category_icon}</span>
+                     <div>
+                       <div className="font-semibold text-sm">{selectedModel.name}</div>
+                       <div className="text-xs text-muted-foreground">
+                         {selectedModel.brand} {selectedModel.model} • {selectedModel.model_number}
+                       </div>
+                                                <div className="text-xs text-muted-foreground">
+                           Catégorie: {selectedModel.category_name}
+                         </div>
+                     </div>
+                   </div>
+                 </div>
+               )}
+             </div>
+
+             {/* User Selection */}
+             <div className="space-y-3">
+               <div className="text-center">
+                 <h3 className="text-base font-semibold">Sélectionner l'Utilisateur</h3>
+                 <p className="text-xs text-muted-foreground">Choisir l'utilisateur à qui attribuer l'équipement</p>
+               </div>
+               
+               <div className="space-y-2">
+                 <Label htmlFor="user_search" className="flex items-center gap-2">
+                   <User className="h-4 w-4" />
+                   Rechercher Utilisateur *
+                 </Label>
+                 <div className="relative">
+                   <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                   <Input
+                     placeholder="Rechercher par nom ou email..."
+                     value={searchQuery}
+                     onChange={(e) => setSearchQuery(e.target.value)}
+                     className="pl-10 border-gray-400 rounded-sm"
+                   />
+                   {isSearching && (
+                     <div className="absolute right-3 top-3">
+                       <Loader className="h-4 w-4 animate-spin" />
+                     </div>
+                   )}
+                 </div>
+                 
+                 {/* Search Results */}
+                 {searchResults.length > 0 && (
+                   <div className="border rounded-lg max-h-36 overflow-y-auto">
+                     {searchResults.map((user) => (
+                       <div
+                         key={user.id}
+                         onClick={() => handleUserSelect(user)}
+                         className="flex items-center space-x-2 p-2 hover:bg-gray-50 cursor-pointer border-b last:border-b-0"
+                       >
+                         <Avatar className="h-6 w-6">
+                           <AvatarImage src={user.avatar_url} alt={user.full_name} />
+                           <AvatarFallback className="text-xs">
+                             {user.full_name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                           </AvatarFallback>
+                         </Avatar>
+                         <div className="flex-1">
+                           <div className="font-medium text-sm">{user.full_name}</div>
+                           <div className="text-xs text-muted-foreground">{user.email}</div>
+                           <div className="text-xs text-muted-foreground">
+                             {user.department} • {user.subsidiary} • {user.role}
+                           </div>
+                         </div>
+                       </div>
+                     ))}
+                   </div>
+                 )}
+               </div>
+
+               {/* Selected User Info */}
+               {selectedUser && (
+                 <div className="p-3 border rounded-lg bg-blue-50">
+                   <div className="flex items-center justify-between">
+                     <div className="flex items-center gap-2">
+                       <User className="h-4 w-4 text-blue-600" />
+                       <div>
+                                                <div className="font-semibold text-blue-900 text-sm">Utilisateur Sélectionné</div>
+                       <div className="text-xs text-blue-700">
+                         Département: {userDepartment} • Filiale: {userSubsidiary}
+                       </div>
+                       </div>
+                     </div>
+                     <Button
+                       variant="ghost"
+                       size="sm"
+                       onClick={() => {
+                         setSelectedUser("")
+                         setUserDepartment("")
+                         setUserSubsidiary("")
+                         setSearchQuery("")
+                       }}
+                     >
+                       <X className="h-3 w-3" />
+                     </Button>
+                   </div>
+                 </div>
+               )}
+             </div>
+           </div>
+
+          {/* Step 3: Assignment Details */}
+          <div className="space-y-3">
+                         <div className="text-center">
+               <h3 className="text-base font-semibold">Détails de l'Attribution</h3>
+               <p className="text-xs text-muted-foreground">Fournir des détails spécifiques pour cette attribution</p>
+             </div>
+            
+                         <div className="grid grid-cols-2 gap-3">
+               <div className="space-y-1">
+                 <Label htmlFor="serial_number" className="flex items-center gap-1 text-sm">
+                   <Hash className="h-3 w-3" />
+                   Numéro de Série
+                 </Label>
+                                    <Input
+                     id="serial_number"
+                     value={formData.serial_number}
+                     onChange={(e) => updateFormData('serial_number', e.target.value)}
+                     placeholder="ex: 3942991443"
+                     className="border-gray-400 rounded-sm h-8 text-sm"
+                   />
+               </div>
+               
+               <div className="space-y-1">
+                 <Label htmlFor="condition" className="flex items-center gap-1 text-sm">
+                   <Shield className="h-3 w-3" />
+                   État
+                 </Label>
+                 <Select 
+                   value={formData.condition}
+                   onValueChange={(value) => updateFormData('condition', value)}
+                 >
+                   <SelectTrigger className="w-full border-gray-400 rounded-sm h-8 text-sm">
+                     <SelectValue />
+                   </SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="new">Neuf</SelectItem>
+                     <SelectItem value="excellent">Excellent</SelectItem>
+                     <SelectItem value="good">Bon</SelectItem>
+                     <SelectItem value="fair">Correct</SelectItem>
+                     <SelectItem value="poor">Mauvais</SelectItem>
+                     <SelectItem value="broken">Cassé</SelectItem>
+                   </SelectContent>
+                 </Select>
+               </div>
+             </div>
+
+                         {/* Phone-specific fields */}
+             {isPhoneCategory && (
+               <div className="grid grid-cols-2 gap-3">
+                 <div className="space-y-1">
+                   <Label htmlFor="imei_1" className="flex items-center gap-1 text-sm">
+                     <Smartphone className="h-3 w-3" />
+                     IMEI 1
+                   </Label>
+                   <Input
+                     id="imei_1"
+                     value={formData.imei_1}
+                     onChange={(e) => updateFormData('imei_1', e.target.value)}
+                     placeholder="Numéro IMEI principal"
+                     className="border-gray-400 rounded-sm h-8 text-sm"
+                   />
+                 </div>
+                 <div className="space-y-1">
+                   <Label htmlFor="imei_2" className="flex items-center gap-1 text-sm">
+                     <Smartphone className="h-3 w-3" />
+                     IMEI 2
+                   </Label>
+                   <Input
+                     id="imei_2"
+                     value={formData.imei_2}
+                     onChange={(e) => updateFormData('imei_2', e.target.value)}
+                     placeholder="Numéro IMEI secondaire"
+                     className="border-gray-400 rounded-sm h-8 text-sm"
+                   />
+                 </div>
+               </div>
+             )}
+
+                         {/* Computer-specific fields */}
+             {isComputerCategory && (
+               <div className="space-y-1">
+                 <Label htmlFor="ip_address" className="flex items-center gap-1 text-sm">
+                   <Wifi className="h-3 w-3" />
+                   Adresse IP
+                 </Label>
+                                    <Input
+                     id="ip_address"
+                     value={formData.ip_address}
+                     onChange={(e) => updateFormData('ip_address', e.target.value)}
+                     placeholder="ex: 192.168.1.50"
+                     className="border-gray-400 rounded-sm h-8 text-sm"
+                   />
+               </div>
+             )}
+
+                         <div className="space-y-1">
+               <Label htmlFor="notes" className="flex items-center gap-1 text-sm">
+                 <Package className="h-3 w-3" />
+                 Notes
+               </Label>
+               <Textarea
+                 id="notes"
+                 value={formData.notes}
+                 onChange={(e) => updateFormData('notes', e.target.value)}
+                 placeholder="Notes supplémentaires sur cette attribution..."
+                 rows={2}
+                 className="border-gray-400 rounded-sm resize-none text-sm"
+               />
+             </div>
+          </div>
+        </DialogBody>
+
+        <DialogFooter>
+          <div className="flex items-center justify-between w-full">
+                         <Button 
+               type="button" 
+               variant="outline" 
+               onClick={resetDialog} 
+               className="rounded-sm"
+             >
+               Annuler
+             </Button>
+            
+                         <Button 
+               type="button" 
+               onClick={handleSubmit}
+               disabled={isLoading || !selectedStockModel || !selectedUser}
+               className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+             >
+               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
+               {isLoading ? 'Création...' : 'Créer Attribution'}
+             </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+} 

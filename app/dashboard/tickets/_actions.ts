@@ -14,7 +14,7 @@ type ActionState = {
 /**
  * Helper function to get current authenticated user ID
  */
-async function getCurrentUserId(): Promise<string | null> {
+export async function getCurrentUserId(): Promise<string | null> {
   try {
     const supabase = await createClient()
     const { data: { user }, error } = await supabase.auth.getUser()
