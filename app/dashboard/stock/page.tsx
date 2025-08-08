@@ -2,10 +2,10 @@ import React, { Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
+import { Plus, Package, Users, DollarSign, Smartphone, Tag, ClipboardList, ArrowRight, FileText } from "lucide-react"
 import { getStockModels, getStockStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
-import { StockDataTable } from "./_components/stock-table"
+import Link from "next/link"
 
 // Loading components
 function StatsCardsSkeleton() {
@@ -24,33 +24,23 @@ function StatsCardsSkeleton() {
   )
 }
 
-function StockTableSkeleton() {
+function RouteBlocksSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-10 w-[250px]" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-[100px]" />
-          <Skeleton className="h-9 w-[100px]" />
-        </div>
-      </div>
-      <div className="rounded-lg border">
-        <div className="p-4">
-          <div className="space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <Skeleton className="h-8 w-8 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-[200px]" />
-                  <Skeleton className="h-3 w-[150px]" />
-                </div>
-                <Skeleton className="h-6 w-[80px]" />
-                <Skeleton className="h-6 w-[80px]" />
-              </div>
-            ))}
+    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div key={i} className="rounded-lg border bg-card p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-[120px]" />
+              <Skeleton className="h-4 w-[80px]" />
+            </div>
           </div>
+          <Skeleton className="h-4 w-full mb-2" />
+          <Skeleton className="h-4 w-3/4 mb-4" />
+          <Skeleton className="h-9 w-[120px]" />
         </div>
-      </div>
+      ))}
     </div>
   )
 }
@@ -122,32 +112,86 @@ async function StockStats() {
   )
 }
 
-// Simple stock table component
-async function StockTable() {
-  const models = await getStockModels()
-  console.log(models)
-  if (models.length === 0) {
-    return (
-      <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <Package className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">No stock models</h3>
-        <p className="mt-1 text-sm text-gray-500">
-          Get started by creating your first stock model.
-        </p>
-        <div className="mt-6">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Stock Model
-          </Button>
-        </div>
-      </div>
-    )
-  }
+// Route blocks component
+function StockRouteBlocks() {
+  const routes = [
+    {
+      title: "Stock Models",
+      description: "Manage phones, computers, and other equipment models",
+      icon: Package,
+      href: "/dashboard/stock/models",
+      color: "text-blue-600",
+      bgColor: "bg-blue-50",
+      stats: "6 models",
+      action: "View Models"
+    },
+    {
+      title: "Categories",
+      description: "Organize equipment by categories and types",
+      icon: Tag,
+      href: "/dashboard/stock/categories",
+      color: "text-green-600",
+      bgColor: "bg-green-50",
+      stats: "4 categories",
+      action: "Manage Categories"
+    },
+    {
+      title: "Assignments",
+      description: "Track equipment assignments to users and departments",
+      icon: ClipboardList,
+      href: "/dashboard/stock/assignments",
+      color: "text-orange-600",
+      bgColor: "bg-orange-50",
+      stats: "12 assignments",
+      action: "View Assignments"
+    },
+    {
+      title: "Reports",
+      description: "View and manage equipment problem reports",
+      icon: FileText,
+      href: "/dashboard/stock/assignments/reports",
+      color: "text-purple-600",
+      bgColor: "bg-purple-50",
+      stats: "5 reports",
+      action: "View Reports"
+    }
+  ]
 
   return (
-
-      <StockDataTable data={models} />
-
+    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {routes.map((route) => (
+        <Link key={route.href} href={route.href}>
+          <div className="group rounded-lg border border-gray-200 bg-white p-6 shadow-sm hover:shadow-md transition-all duration-200 hover:border-gray-300">
+            <div className="flex items-center gap-3 mb-4">
+              <div className={`p-2 rounded-lg ${route.bgColor}`}>
+                <route.icon className={`h-6 w-6 ${route.color}`} />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 group-hover:text-gray-700">
+                  {route.title}
+                </h3>
+                <p className="text-sm text-gray-500">{route.stats}</p>
+              </div>
+            </div>
+            
+            <p className="text-sm text-gray-600 mb-4 line-clamp-2">
+              {route.description}
+            </p>
+            
+            <div className="flex items-center justify-between">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="group-hover:bg-gray-50"
+              >
+                {route.action}
+                <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+              </Button>
+            </div>
+          </div>
+        </Link>
+      ))}
+    </div>
   )
 }
 
@@ -167,14 +211,23 @@ export default async function StockPage() {
       <Separator className="my-4" />
       
       {/* Stats Cards with Suspense */}
-      {/* <Suspense fallback={<StatsCardsSkeleton />}>
+      <Suspense fallback={<StatsCardsSkeleton />}>
         <StockStats />
-      </Suspense> */}
-      
-      {/* Stock Table with Suspense */}
-      <Suspense fallback={<StockTableSkeleton />}>
-        <StockTable />
       </Suspense>
+      
+      {/* Route Blocks */}
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Stock Management Sections</h2>
+          <p className="text-gray-600 mb-6">
+            Navigate to different sections of the stock management system
+          </p>
+        </div>
+        
+        <Suspense fallback={<RouteBlocksSkeleton />}>
+          <StockRouteBlocks />
+        </Suspense>
+      </div>
     </div>
   )
 } 

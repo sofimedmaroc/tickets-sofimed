@@ -339,7 +339,7 @@ export async function getTickets() {
         participants: ticket.participants || []
       })) || []
 
-      console.log("✅ Fallback tickets found:", transformedTickets)
+      // console.log("✅ Fallback tickets found:", transformedTickets)
       return transformedTickets
     }
 

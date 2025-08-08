@@ -1,0 +1,71 @@
+"use client"
+
+import * as React from "react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Filter, Package } from "lucide-react"
+import { CategorySelectorTooltip } from "@/components/ui/category-selector-tooltip"
+import { getStockCategories } from "../../_actions"
+// import { getStockCategories } from "../categories/_actions"
+
+interface CategoryFilterDemoProps {
+  onCategoryChange?: (categoryId: string | null) => void
+  selectedCategoryId?: string
+}
+
+export function CategoryFilterDemo({ onCategoryChange, selectedCategoryId }: CategoryFilterDemoProps) {
+  const [categories, setCategories] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(true)
+
+  React.useEffect(() => {
+    async function loadCategories() {
+      try {
+        const cats = await getStockCategories()
+        setCategories(cats)
+      } catch (error) {
+        console.error("Failed to load categories:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadCategories()
+  }, [])
+
+  const handleCategorySelect = (categoryId: string) => {
+    onCategoryChange?.(categoryId)
+  }
+
+  const selectedCategory = categories.find(cat => cat.id === selectedCategoryId)
+
+  if (loading) {
+    return (
+      <Button variant="outline" size="sm" disabled className="h-9">
+        <Filter className="h-4 w-4 mr-2" />
+        Loading categories...
+      </Button>
+    )
+  }
+
+  return (
+    <CategorySelectorTooltip
+      categories={categories}
+      selectedCategoryId={selectedCategoryId}
+      onCategorySelect={handleCategorySelect}
+      trigger={
+        <Button variant="outline" size="sm" className="h-9">
+          <Filter className="h-4 w-4 mr-2" />
+          {selectedCategory ? (
+            <div className="flex items-center gap-2">
+              <span>Category</span>
+              <Badge variant="secondary" className="text-xs">
+                {selectedCategory.name}
+              </Badge>
+            </div>
+          ) : (
+            "All Categories"
+          )}
+        </Button>
+      }
+    />
+  )
+}

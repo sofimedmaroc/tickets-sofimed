@@ -40,20 +40,54 @@ async function optimizeAndUploadSubsidiaryImage(
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 
-    // Optimize image using sharp (good size for logos)
-    const optimizedBuffer = await sharp(buffer)
-      .resize(200, 200, { 
-        fit: 'inside', 
-        withoutEnlargement: true 
-      })
-      .jpeg({ 
-        quality: 90,
-        progressive: true 
-      })
-      .toBuffer()
+    // Determine file extension and content type based on original file
+    let fileExtension: string
+    let contentType: string
+    let optimizedBuffer: Buffer
 
-    // Create file path (always use .jpg for optimized images)
-    const fileName = `${subsidiaryId}.jpg`
+    if (file.type === 'image/png') {
+      fileExtension = 'png'
+      contentType = 'image/png'
+      optimizedBuffer = await sharp(buffer)
+        .resize(200, 200, { 
+          fit: 'inside', 
+          withoutEnlargement: true 
+        })
+        .png({ 
+          quality: 90,
+          progressive: true 
+        })
+        .toBuffer()
+    } else if (file.type === 'image/webp') {
+      fileExtension = 'webp'
+      contentType = 'image/webp'
+      optimizedBuffer = await sharp(buffer)
+        .resize(200, 200, { 
+          fit: 'inside', 
+          withoutEnlargement: true 
+        })
+        .webp({ 
+          quality: 90
+        })
+        .toBuffer()
+    } else {
+      // Default to JPEG for jpg/jpeg files
+      fileExtension = 'jpg'
+      contentType = 'image/jpeg'
+      optimizedBuffer = await sharp(buffer)
+        .resize(200, 200, { 
+          fit: 'inside', 
+          withoutEnlargement: true 
+        })
+        .jpeg({ 
+          quality: 90,
+          progressive: true 
+        })
+        .toBuffer()
+    }
+
+    // Create file path with original format
+    const fileName = `${subsidiaryId}.${fileExtension}`
     const filePath = `subsidiaries/${fileName}`
 
     // Upload optimized image to Supabase storage
@@ -62,7 +96,7 @@ async function optimizeAndUploadSubsidiaryImage(
       .upload(filePath, optimizedBuffer, {
         cacheControl: '3600',
         upsert: true,
-        contentType: 'image/jpeg'
+        contentType: contentType
       })
 
     if (error) {

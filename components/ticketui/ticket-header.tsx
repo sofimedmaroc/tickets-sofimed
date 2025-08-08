@@ -393,7 +393,7 @@ export function TicketHeader({
                                   size="sm"
                                   className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
                                   onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
-                                  disabled={removingParticipant === `${participant.participant_type}:${participant.participant_value}`}
+                                    disabled={removingParticipant === `${participant.participant_type}:${participant.participant_value}`}
                                   title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
                                 >
                                   {removingParticipant === `${participant.participant_type}:${participant.participant_value}` ? (

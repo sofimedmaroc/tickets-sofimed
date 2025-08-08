@@ -71,7 +71,8 @@ import {
     IconEye,
 } from "@tabler/icons-react"
 import { AssignmentCreateDialog } from "./assignment-create-dialog"
-import { EquipmentReportForm } from "./equipment-report-form"
+import EquipmentReportForm from "./equipment-report-form"
+import { CategoryFilterDemo } from "./category-filter-demo"
 
 export interface StockAssignment {
   id: string
@@ -339,9 +340,17 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
         pageIndex: 0,
         pageSize: 10,
     })
+    const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null)
+
+    // Filter data based on selected category
+    const filteredData = React.useMemo(() => {
+        if (!selectedCategoryId) return data
+        return data.filter(item => item.category_name && 
+            data.find(cat => cat.id === selectedCategoryId)?.category_name === item.category_name)
+    }, [data, selectedCategoryId])
 
     const table = useReactTable({
-        data,
+        data: filteredData,
         columns,
         state: {
             sorting,
@@ -391,6 +400,10 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                             <SelectItem value="stolen">Stolen</SelectItem>
                         </SelectContent>
                     </Select>
+                    <CategoryFilterDemo 
+                        selectedCategoryId={selectedCategoryId || undefined}
+                        onCategoryChange={setSelectedCategoryId}
+                    />
                 </div>
                 <div className="flex items-center gap-2">
                     <DropdownMenu>

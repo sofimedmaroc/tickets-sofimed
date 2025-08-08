@@ -1,0 +1,14 @@
+[phases.setup]
+nixPkgs = ["libreoffice", "nodejs", "npm"]
+
+[phases.install]
+cmds = ["npm install"]
+
+[phases.build]
+cmds = ["npm run build"]
+
+[start]
+cmd = "npm start"
+
+[variables]
+PATH = "/usr/bin:/usr/local/bin:/opt/libreoffice/program:$PATH"

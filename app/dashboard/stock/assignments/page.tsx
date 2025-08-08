@@ -1,10 +1,11 @@
 import React, { Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Package, Users, Calendar, Building } from "lucide-react"
+import { Plus, Package, Users, Calendar, Building, FileText } from "lucide-react"
 import { getStockAssignments, getStockStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import { AssignmentsDataTable } from "./_components/assignments-table"
+import Link from "next/link"
 
 // Loading skeleton for stats cards
 function StatsCardsSkeleton() {
@@ -124,7 +125,7 @@ async function AssignmentStats() {
 // Assignments table component
 async function AssignmentsTable() {
   const assignments = await getStockAssignments()
-  console.log('asignmensts' , assignments)
+  // console.log('asignmensts' , assignments)
   // if (assignments.length === 0) {
   //   return (
   //     <div className="flex flex-col items-center justify-center space-y-4 py-12">
@@ -152,6 +153,14 @@ export default async function AssignmentsPage() {
           <p className="text-muted-foreground">
             Manage equipment assignments to users
           </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard/stock/assignments/reports">
+            <Button variant="outline" size="sm">
+              <FileText className="h-4 w-4 mr-2" />
+              View Reports
+            </Button>
+          </Link>
         </div>
       </div>
 

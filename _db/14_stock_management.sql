@@ -322,7 +322,6 @@ SELECT
   sm.sell_price,
   sc.name as category_name,
   sc.icon as category_icon,
-  sm.is_active,
   
   -- Assignment counts
   COUNT(sa.id) as total_assignments,
@@ -349,9 +348,10 @@ SELECT
 FROM stock_models sm
 LEFT JOIN stock_categories sc ON sm.category_id = sc.id
 LEFT JOIN stock_assignments sa ON sm.id = sa.stock_model_id
+WHERE sm.is_active = true
 GROUP BY sm.id, sm.model_number, sm.name, sm.description, sm.brand, sm.model, 
-         sm.purchase_price, sm.sell_price, sc.name, sc.icon, sm.is_active, sm.created_at, sm.updated_at
-ORDER BY sm.is_active DESC, active_assignments DESC, sm.name;
+         sm.purchase_price, sm.sell_price, sc.name, sc.icon, sm.created_at, sm.updated_at
+ORDER BY active_assignments DESC, sm.name;
 
 -- View for users assigned to specific stock models
 CREATE OR REPLACE VIEW stock_model_users AS
@@ -518,28 +518,28 @@ $$ LANGUAGE plpgsql;
 
 -- Uncomment the following section if you want sample data for testing
 
-/*
--- Sample stock models
-INSERT INTO stock_models (name, description, category_id, brand, model, purchase_price, sell_price) VALUES
-('iPhone 15 Pro', 'Latest iPhone with advanced features', (SELECT id FROM stock_categories WHERE name = 'Phones'), 'Apple', 'iPhone 15 Pro', 999.00, 899.00),
-('MacBook Pro 16"', 'Professional development laptop', (SELECT id FROM stock_categories WHERE name = 'Computers'), 'Apple', 'MacBook Pro 16" M3', 2499.00, 2249.00),
-('Samsung Galaxy S24', 'Android flagship smartphone', (SELECT id FROM stock_categories WHERE name = 'Phones'), 'Samsung', 'Galaxy S24', 799.00, 699.00),
-('Dell XPS 15', 'Windows development laptop', (SELECT id FROM stock_categories WHERE name = 'Computers'), 'Dell', 'XPS 15', 1899.00, 1699.00);
+-- /*
+-- -- Sample stock models
+-- INSERT INTO stock_models (name, description, category_id, brand, model, purchase_price, sell_price) VALUES
+-- ('iPhone 15 Pro', 'Latest iPhone with advanced features', (SELECT id FROM stock_categories WHERE name = 'Phones'), 'Apple', 'iPhone 15 Pro', 999.00, 899.00),
+-- ('MacBook Pro 16"', 'Professional development laptop', (SELECT id FROM stock_categories WHERE name = 'Computers'), 'Apple', 'MacBook Pro 16" M3', 2499.00, 2249.00),
+-- ('Samsung Galaxy S24', 'Android flagship smartphone', (SELECT id FROM stock_categories WHERE name = 'Phones'), 'Samsung', 'Galaxy S24', 799.00, 699.00),
+-- ('Dell XPS 15', 'Windows development laptop', (SELECT id FROM stock_categories WHERE name = 'Computers'), 'Dell', 'XPS 15', 1899.00, 1699.00);
 
--- Sample assignments (uncomment after creating some profiles)
--- INSERT INTO stock_assignments (stock_model_id, user_id, serial_number, condition, status, department, subsidiary) 
--- SELECT 
---   sm.id,
---   p.id,
---   'SN-' || sm.brand || '-' || sm.model || '-001',
---   'good',
---   'assigned',
---   p.department,
---   p.subsidiary
--- FROM stock_models sm, profiles p 
--- WHERE sm.name = 'iPhone 15 Pro' AND p.email = 'user@company.com'
--- LIMIT 1;
-*/
+-- -- Sample assignments (uncomment after creating some profiles)
+-- -- INSERT INTO stock_assignments (stock_model_id, user_id, serial_number, condition, status, department, subsidiary) 
+-- -- SELECT 
+-- --   sm.id,
+-- --   p.id,
+-- --   'SN-' || sm.brand || '-' || sm.model || '-001',
+-- --   'good',
+-- --   'assigned',
+-- --   p.department,
+-- --   p.subsidiary
+-- -- FROM stock_models sm, profiles p 
+-- -- WHERE sm.name = 'iPhone 15 Pro' AND p.email = 'user@company.com'
+-- -- LIMIT 1;
+-- */
 
 -- ===================================================================
 -- SCHEMA DEPLOYMENT COMPLETE

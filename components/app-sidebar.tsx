@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArchiveX, Command, File, Inbox, Send, Trash2, Users, MessageCircle, Clock, Paperclip } from "lucide-react"
+import { ArchiveX, Command, File, Inbox, Send, Trash2, Users, MessageCircle, Clock, Paperclip, Package } from "lucide-react"
 import Link from "next/link"
 
 import { NavUser } from "@/components/nav-user"
@@ -45,6 +45,12 @@ const data = {
       title: "Tickets",
       url: "/dashboard/tickets",
       icon: File,
+      isActive: false,
+    },
+    {
+      title: "Stock",
+      url: "/dashboard/stock",
+      icon: Package,
       isActive: false,
     },
     {
