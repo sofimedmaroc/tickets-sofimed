@@ -76,7 +76,15 @@ import {
 import { EquipmentReport } from "@/types/equipment-reports"
 import { updateEquipmentReportStatus, deleteEquipmentReport } from "../../_actions"
 
-const columns: ColumnDef<EquipmentReport>[] = [
+// Define the column handlers interface
+interface ColumnHandlers {
+  onDownload: (fileName: string) => void
+  onStatusUpdate: (reportId: string, status: 'approved' | 'rejected') => void
+  onDelete: (reportId: string) => void
+}
+
+// Create columns function that accepts handlers
+const createColumns = (handlers: ColumnHandlers): ColumnDef<EquipmentReport>[] => [
     {
         id: "select",
         header: ({ table }) => (
@@ -104,7 +112,7 @@ const columns: ColumnDef<EquipmentReport>[] = [
     },
     {
         accessorKey: "report_number",
-        header: "Report",
+        header: "Rapport",
         cell: ({ row }) => {
             const report = row.original
             return (
@@ -121,7 +129,7 @@ const columns: ColumnDef<EquipmentReport>[] = [
     },
     {
         accessorKey: "user_name",
-        header: "User",
+        header: "Utilisateur",
         cell: ({ row }) => {
             const report = row.original
             return (
@@ -137,7 +145,7 @@ const columns: ColumnDef<EquipmentReport>[] = [
     },
     {
         accessorKey: "user_subsidiary",
-        header: "Subsidiary",
+        header: "Filiale",
         cell: ({ row }) => {
             const report = row.original
             return (
@@ -150,7 +158,7 @@ const columns: ColumnDef<EquipmentReport>[] = [
     },
     {
         accessorKey: "report_status",
-        header: "Status",
+        header: "Statut",
         cell: ({ row }) => {
             const status = row.getValue("report_status") as string
             const getStatusColor = (status: string) => {
@@ -168,35 +176,50 @@ const columns: ColumnDef<EquipmentReport>[] = [
                 }
             }
             
+            const getStatusLabel = (status: string) => {
+                switch (status) {
+                    case 'submitted':
+                        return 'Soumis'
+                    case 'approved':
+                        return 'Approuvé'
+                    case 'rejected':
+                        return 'Rejeté'
+                    case 'draft':
+                        return 'Brouillon'
+                    default:
+                        return status.charAt(0).toUpperCase() + status.slice(1)
+                }
+            }
+            
             return (
                 <Badge variant="outline" className={getStatusColor(status)}>
-                    {status.charAt(0).toUpperCase() + status.slice(1)}
+                    {getStatusLabel(status)}
                 </Badge>
             )
         },
     },
     {
         accessorKey: "report_date",
-        header: "Report Date",
+        header: "Date du Rapport",
         cell: ({ row }) => {
             const date = new Date(row.getValue("report_date"))
             return (
                 <div className="flex flex-col">
                     <div className="font-medium">{date.toLocaleDateString()}</div>
-                    <div className="text-sm text-muted-foreground">{date.toLocaleDateString('en-US', { weekday: 'short' })}</div>
+                    <div className="text-sm text-muted-foreground">{date.toLocaleDateString('fr-FR', { weekday: 'short' })}</div>
                 </div>
             )
         },
     },
     {
         accessorKey: "comments",
-        header: "Comments",
+        header: "Commentaires",
         cell: ({ row }) => {
             const report = row.original
             return (
                 <div className="max-w-xs">
                     <span className="text-sm text-muted-foreground line-clamp-2">
-                        {report.comments || "No comments"}
+                        {report.comments || "Aucun commentaire"}
                     </span>
                 </div>
             )
@@ -216,21 +239,26 @@ const columns: ColumnDef<EquipmentReport>[] = [
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         >
                             <IconDotsVertical className="h-4 w-4" />
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only">Ouvrir le menu</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                         <DropdownMenuItem asChild>
                             <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
                                 <IconEye className="h-3 w-3 mr-1" />
-                                View Details
+                                Voir les Détails
                             </Button>
                         </DropdownMenuItem>
                         {report.pdf_file_path && (
                             <DropdownMenuItem asChild>
-                                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
+                                <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="h-8 px-2 text-xs w-full flex items-center justify-start"
+                                    onClick={() => handlers.onDownload(report.pdf_file_name || '')}
+                                >
                                     <IconDownload className="h-3 w-3 mr-1" />
-                                    Download PDF
+                                    Télécharger PDF
                                 </Button>
                             </DropdownMenuItem>
                         )}
@@ -241,10 +269,10 @@ const columns: ColumnDef<EquipmentReport>[] = [
                                         variant="ghost" 
                                         size="sm" 
                                         className="h-8 px-2 text-xs w-full flex items-center justify-start text-green-600"
-                                        onClick={() => handleStatusUpdate(report.id, 'approved')}
+                                        onClick={() => handlers.onStatusUpdate(report.id, 'approved')}
                                     >
                                         <IconCheck className="h-3 w-3 mr-1" />
-                                        Approve
+                                        Approuver
                                     </Button>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
@@ -252,10 +280,10 @@ const columns: ColumnDef<EquipmentReport>[] = [
                                         variant="ghost" 
                                         size="sm" 
                                         className="h-8 px-2 text-xs w-full flex items-center justify-start text-red-600"
-                                        onClick={() => handleStatusUpdate(report.id, 'rejected')}
+                                        onClick={() => handlers.onStatusUpdate(report.id, 'rejected')}
                                     >
                                         <IconX className="h-3 w-3 mr-1" />
-                                        Reject
+                                        Rejeter
                                     </Button>
                                 </DropdownMenuItem>
                             </>
@@ -263,10 +291,10 @@ const columns: ColumnDef<EquipmentReport>[] = [
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className="text-red-600 focus:text-red-600"
-                            onClick={() => handleDelete(report.id)}
+                            onClick={() => handlers.onDelete(report.id)}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
-                            Delete Report
+                            Supprimer le Rapport
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -290,33 +318,56 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
         try {
             const result = await updateEquipmentReportStatus(reportId, status)
             if (result.success) {
-                toast.success(`Report ${status} successfully`)
+                toast.success(`Rapport ${status} avec succès`)
                 // Refresh the data
                 window.location.reload()
             } else {
-                toast.error(result.error || 'Failed to update status')
+                toast.error(result.error || 'Échec de la mise à jour du statut')
             }
         } catch (error) {
-            toast.error('Failed to update status')
+            toast.error('Échec de la mise à jour du statut')
         }
     }
 
     const handleDelete = async (reportId: string) => {
-        if (confirm('Are you sure you want to delete this report?')) {
+        if (confirm('Êtes-vous sûr de vouloir supprimer ce rapport?')) {
             try {
                 const result = await deleteEquipmentReport(reportId)
                 if (result.success) {
-                    toast.success('Report deleted successfully')
+                    toast.success('Rapport supprimé avec succès')
                     // Refresh the data
                     window.location.reload()
                 } else {
-                    toast.error(result.error || 'Failed to delete report')
+                    toast.error(result.error || 'Échec de la suppression du rapport')
                 }
             } catch (error) {
-                toast.error('Failed to delete report')
+                toast.error('Échec de la suppression du rapport')
             }
         }
     }
+
+    const handleDownload = (fileName: string) => {
+        if (!fileName) {
+            toast.error('Aucun fichier PDF disponible pour le téléchargement')
+            return
+        }
+        
+        try {
+            // Use the download API endpoint
+            window.open(`/api/templates/download/${fileName}`, '_blank')
+            toast.success('Téléchargement démarré')
+        } catch (error) {
+            console.error('Download error:', error)
+            toast.error('Échec du téléchargement PDF')
+        }
+    }
+
+    // Create columns with handlers
+    const columns = createColumns({
+        onDownload: handleDownload,
+        onStatusUpdate: handleStatusUpdate,
+        onDelete: handleDelete
+    })
 
     const table = useReactTable({
         data,
@@ -349,7 +400,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">
                     <Input
-                        placeholder="Filter reports..."
+                        placeholder="Filtrer les rapports..."
                         value={(table.getColumn("report_number")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
                             table.getColumn("report_number")?.setFilterValue(event.target.value)
@@ -358,14 +409,14 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                     />
                     <Select defaultValue="all">
                         <SelectTrigger className="w-40 h-9">
-                            <SelectValue placeholder="All Status" />
+                            <SelectValue placeholder="Tous les statuts" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">All Status</SelectItem>
-                            <SelectItem value="draft">Draft</SelectItem>
-                            <SelectItem value="submitted">Submitted</SelectItem>
-                            <SelectItem value="approved">Approved</SelectItem>
-                            <SelectItem value="rejected">Rejected</SelectItem>
+                            <SelectItem value="all">Tous les statuts</SelectItem>
+                            <SelectItem value="draft">Brouillon</SelectItem>
+                            <SelectItem value="submitted">Soumis</SelectItem>
+                            <SelectItem value="approved">Approuvé</SelectItem>
+                            <SelectItem value="rejected">Rejeté</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -374,7 +425,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-9">
                                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                                Columns
+                                Colonnes
                                 <IconChevronDown className="h-4 w-4 ml-2" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -447,10 +498,10 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                         ) : (
                             <TableRow>
                                 <TableCell
-                                    colSpan={columns.length}
+                                    colSpan={table.getAllColumns().length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
-                                    No reports found.
+                                    Aucun rapport trouvé.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -461,12 +512,12 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
             {/* Pagination */}
             <div className="flex items-center justify-between">
                 <div className="text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} report(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} de{" "}
+                    {table.getFilteredRowModel().rows.length} rapport(s) sélectionné(s).
                 </div>
                 <div className="flex items-center gap-6">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Rows per page</span>
+                        <span className="text-sm text-muted-foreground">Lignes par page</span>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
                             onValueChange={(value) => {
@@ -486,7 +537,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                         </Select>
                     </div>
                     <div className="text-sm text-muted-foreground">
-                        Page {table.getState().pagination.pageIndex + 1} of{" "}
+                        Page {table.getState().pagination.pageIndex + 1} de{" "}
                         {table.getPageCount()}
                     </div>
                     <div className="flex items-center gap-2">

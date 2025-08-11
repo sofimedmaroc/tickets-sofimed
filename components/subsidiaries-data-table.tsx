@@ -129,7 +129,7 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
   const handleSave = () => {
     onSave(formData)
     setOpen(false)
-    toast.success("Subsidiary updated successfully")
+    toast.success("Filiale mise à jour avec succès")
   }
 
   return (
@@ -137,20 +137,20 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
           <IconEdit className="h-3 w-3 mr-1" />
-          Edit
+          Modifier
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>Edit Subsidiary</DialogTitle>
+          <DialogTitle>Modifier la Filiale</DialogTitle>
           <DialogDescription>
-            Update subsidiary information and logo.
+            Mettre à jour les informations et le logo de la filiale.
           </DialogDescription>
         </DialogHeader>
 
         <DialogBody>
           <div className="space-y-2">
-            <Label htmlFor="name">Subsidiary Name *</Label>
+            <Label htmlFor="name">Nom de la Filiale *</Label>
             <Input
               id="name"
               value={formData.name}
@@ -160,7 +160,7 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
           </div>
           
           <div className="space-y-2 pt-4">
-            <Label htmlFor="image">Logo/Image URL</Label>
+            <Label htmlFor="image">URL du Logo/Image</Label>
             <Input
               id="image"
               value={formData.image || ''}
@@ -173,10 +173,10 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
-            Cancel
+            Annuler
           </Button>
           <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-            Save Changes
+            Enregistrer
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -194,7 +194,7 @@ const columns: ColumnDef<Subsidiary>[] = [
           (table.getIsSomePageRowsSelected() && "indeterminate")
         }
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Sélectionner tout"
         className="border-muted-foreground/30"
       />
     ),
@@ -202,7 +202,7 @@ const columns: ColumnDef<Subsidiary>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label="Sélectionner la ligne"
         className="border-muted-foreground/30"
       />
     ),
@@ -212,7 +212,7 @@ const columns: ColumnDef<Subsidiary>[] = [
   },
   {
     accessorKey: "name",
-    header: "Name",
+    header: "Nom",
     cell: ({ row }) => {
       const subsidiary = row.original
       return (
@@ -235,7 +235,7 @@ const columns: ColumnDef<Subsidiary>[] = [
           <div className="flex flex-col min-w-0">
             <span className="font-medium text-foreground truncate">{subsidiary.name}</span>
             <span className="text-xs text-muted-foreground truncate">
-              Created {new Date(subsidiary.created_at).toLocaleDateString()}
+              Créé le {new Date(subsidiary.created_at).toLocaleDateString()}
             </span>
           </div>
         </div>
@@ -252,7 +252,7 @@ const columns: ColumnDef<Subsidiary>[] = [
         <div className="flex items-center gap-2">
           <div className={`h-2 w-2 rounded-full ${hasImage ? 'bg-green-500' : 'bg-gray-500'}`} />
           <span className={`text-xs ${hasImage ? 'text-green-500' : 'text-gray-500'}`}>
-            {hasImage ? "Has Logo" : "No Logo"}
+            {hasImage ? "A un Logo" : "Pas de Logo"}
           </span>
         </div>
       )
@@ -260,7 +260,7 @@ const columns: ColumnDef<Subsidiary>[] = [
   },
   {
     accessorKey: "created_at",
-    header: "Created",
+    header: "Créé le",
     cell: ({ row }) => {
       const date = new Date(row.original.created_at)
       return (
@@ -272,7 +272,7 @@ const columns: ColumnDef<Subsidiary>[] = [
   },
   {
     accessorKey: "updated_at", 
-    header: "Last Updated",
+    header: "Dernière Mise à Jour",
     cell: ({ row }) => {
       const date = new Date(row.original.updated_at)
       return (
@@ -296,7 +296,7 @@ const columns: ColumnDef<Subsidiary>[] = [
               className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
             >
               <IconDotsVertical className="h-4 w-4" />
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">Ouvrir le menu</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
@@ -315,15 +315,15 @@ const columns: ColumnDef<Subsidiary>[] = [
                 toast.promise(
                   new Promise((resolve) => setTimeout(resolve, 1000)),
                   {
-                    loading: `Deleting ${subsidiary.name}...`,
-                    success: "Subsidiary deleted successfully",
-                    error: "Failed to delete subsidiary",
+                    loading: `Suppression de ${subsidiary.name}...`,
+                    success: "Filiale supprimée avec succès",
+                    error: "Échec de la suppression de la filiale",
                   }
                 )
               }}
             >
               <IconTrash className="h-4 w-4 mr-2" />
-              Delete
+              Supprimer
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -426,7 +426,7 @@ export function SubsidiariesDataTable({
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-2">
           <Input
-            placeholder="Filter subsidiaries..."
+            placeholder="Filtrer les filiales..."
             value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
               table.getColumn("name")?.setFilterValue(event.target.value)
@@ -435,12 +435,12 @@ export function SubsidiariesDataTable({
           />
           <Select defaultValue="all">
             <SelectTrigger className="w-40 h-9">
-              <SelectValue placeholder="All Subsidiaries" />
+              <SelectValue placeholder="Toutes les Filiales" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Subsidiaries</SelectItem>
-              <SelectItem value="with-logo">With Logo</SelectItem>
-              <SelectItem value="no-logo">No Logo</SelectItem>
+              <SelectItem value="all">Toutes les Filiales</SelectItem>
+              <SelectItem value="with-logo">Avec Logo</SelectItem>
+              <SelectItem value="no-logo">Sans Logo</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -449,7 +449,7 @@ export function SubsidiariesDataTable({
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-9">
                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                Columns
+                Colonnes
                 <IconChevronDown className="h-4 w-4 ml-2" />
               </Button>
             </DropdownMenuTrigger>
@@ -525,7 +525,7 @@ export function SubsidiariesDataTable({
                     colSpan={columns.length}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    No subsidiaries found.
+                    Aucune filiale trouvée.
                   </TableCell>
                 </TableRow>
               )}
@@ -537,12 +537,12 @@ export function SubsidiariesDataTable({
       {/* Pagination */}
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} subsidiary(ies) selected.
+          {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+          {table.getFilteredRowModel().rows.length} filiale(s) sélectionnée(s).
         </div>
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Rows per page</span>
+            <span className="text-sm text-muted-foreground">Lignes par page</span>
             <Select
               value={`${table.getState().pagination.pageSize}`}
               onValueChange={(value) => {
@@ -562,7 +562,7 @@ export function SubsidiariesDataTable({
             </Select>
           </div>
           <div className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
+            Page {table.getState().pagination.pageIndex + 1} sur{" "}
             {table.getPageCount()}
           </div>
           <div className="flex items-center gap-2">

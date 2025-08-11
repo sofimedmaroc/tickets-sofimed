@@ -41,7 +41,7 @@ export function CategoryFilterDemo({ onCategoryChange, selectedCategoryId }: Cat
     return (
       <Button variant="outline" size="sm" disabled className="h-9">
         <Filter className="h-4 w-4 mr-2" />
-        Loading categories...
+        Chargement des catégories...
       </Button>
     )
   }
@@ -56,13 +56,13 @@ export function CategoryFilterDemo({ onCategoryChange, selectedCategoryId }: Cat
           <Filter className="h-4 w-4 mr-2" />
           {selectedCategory ? (
             <div className="flex items-center gap-2">
-              <span>Category</span>
+              <span>Catégorie</span>
               <Badge variant="secondary" className="text-xs">
                 {selectedCategory.name}
               </Badge>
             </div>
           ) : (
-            "All Categories"
+            "Toutes les Catégories"
           )}
         </Button>
       }

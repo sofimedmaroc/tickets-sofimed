@@ -40,7 +40,7 @@ interface TicketEditorProps {
 
 export function TicketEditor({
   replyTo,
-  placeholder = "Type your message...",
+  placeholder = "Tapez votre message...",
   onSubmit,
   onCancel,
   onTagSomeone,

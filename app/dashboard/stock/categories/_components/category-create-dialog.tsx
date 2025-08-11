@@ -41,7 +41,7 @@ export function CategoryCreateDialog() {
     await new Promise(resolve => setTimeout(resolve, 100))
     
     // Show loading toast
-    const loadingToast = toast.loading('Creating category...')
+    const loadingToast = toast.loading('Création de la catégorie...')
     
     try {
       // Append icon to form data
@@ -59,7 +59,7 @@ export function CategoryCreateDialog() {
       }
       
       // Success!
-      toast.success('Category created successfully! 🎉', { id: loadingToast })
+      toast.success('Catégorie créée avec succès! 🎉', { id: loadingToast })
       
       // Reset form and close dialog
       setIsDialogOpen(false)
@@ -68,7 +68,7 @@ export function CategoryCreateDialog() {
       
     } catch (error) {
       console.error('Error creating category:', error)
-      toast.error('Failed to create category. Please try again.', { id: loadingToast })
+      toast.error('Échec de la création de la catégorie. Veuillez réessayer.', { id: loadingToast })
       setIsLoading(false)
     }
   }
@@ -79,27 +79,24 @@ export function CategoryCreateDialog() {
   }
 
   const iconOptions = [
-    { value: "📱", label: "Phone" },
-    { value: "💻", label: "Computer" },
-    // { value: "📱", label: "Tablet" },
-    // { value: "🔌", label: "Accessories" },
-    { value: "📦", label: "Package" },
-    { value: "🖥️", label: "Monitor" },
-    { value: "⌨️", label: "Keyboard" },
-    { value: "🖱️", label: "Mouse" },
-    { value: "🎧", label: "Headphones" },
-    { value: "📷", label: "Camera" },
-    { value: "🔋", label: "Battery" },
-    { value: "💾", label: "Storage" },
-    { value: "🖨️", label: "Printer" },
+    { value: "📱", label: "Téléphone" },
+    { value: "💻", label: "Ordinateur" },
+    { value: "📦", label: "Emballage" },
+    { value: "🖥️", label: "Écran" },
+    { value: "⌨️", label: "Clavier" },
+    { value: "🖱️", label: "Souris" },
+    { value: "🎧", label: "Casque" },
+    { value: "📷", label: "Caméra" },
+    { value: "🔋", label: "Batterie" },
+    { value: "💾", label: "Stockage" },
+    { value: "🖨️", label: "Imprimante" },
     { value: "📠", label: "Scanner" },
-    { value: "🔌", label: "Cables" },
-    { value: "🔧", label: "Tools" },
+    { value: "🔌", label: "Câbles" },
+    { value: "🔧", label: "Outils" },
     { value: "📺", label: "TV" },
-    { value: "📹", label: "Video" },
+    { value: "📹", label: "Vidéo" },
     { value: "📶", label: "WiFi" },
-    // { value: "🔋", label: "Charger" },
-    { value: "💿", label: "Media" },
+    { value: "💿", label: "Média" },
   ]
 
   return (
@@ -107,14 +104,14 @@ export function CategoryCreateDialog() {
       <DialogTrigger asChild>
         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
-          Add Category
+          Ajouter Catégorie
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Add New Category</DialogTitle>
+          <DialogTitle>Ajouter une Nouvelle Catégorie</DialogTitle>
           <DialogDescription>
-            Create a new category for organizing stock items like phones, computers, and accessories.
+            Créer une nouvelle catégorie pour organiser les articles de stock comme téléphones, ordinateurs et accessoires.
           </DialogDescription>
         </DialogHeader>
         
@@ -126,14 +123,14 @@ export function CategoryCreateDialog() {
           <DialogBody>
             {/* Icon Selection */}
             <div className="w-full mb-6">
-              <Label htmlFor="icon">Category Icon</Label>
+              <Label htmlFor="icon">Icône de Catégorie</Label>
               <div className="mt-2 p-4 border border-gray-400/50 rounded-sm bg-gray-100/50">
                 <div className="flex items-center gap-3 mb-3">
                   <span className="text-2xl">{icon}</span>
                   <div>
-                    <p className="text-sm font-medium">Selected Icon</p>
+                    <p className="text-sm font-medium">Icône Sélectionnée</p>
                     <p className="text-xs text-muted-foreground">
-                      Choose an icon that represents this category
+                      Choisissez une icône qui représente cette catégorie
                     </p>
                   </div>
                 </div>
@@ -160,11 +157,11 @@ export function CategoryCreateDialog() {
             {/* Basic Information */}
             <div className="grid grid-cols-1 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Category Name *</Label>
+                <Label htmlFor="name">Nom de la Catégorie *</Label>
                 <Input
                   id="name"
                   name="name"
-                  placeholder="e.g., Phones, Computers, Accessories"
+                  placeholder="ex: Téléphones, Ordinateurs, Accessoires"
                   required
                   className="border-gray-400 rounded-sm"
                 />
@@ -177,7 +174,7 @@ export function CategoryCreateDialog() {
               <Textarea
                 id="description"
                 name="description"
-                placeholder="Describe what this category contains..."
+                placeholder="Décrivez ce que contient cette catégorie..."
                 rows={3}
                 className="border-gray-400 rounded-sm resize-none"
               />
@@ -186,7 +183,7 @@ export function CategoryCreateDialog() {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
-              Cancel
+              Annuler
             </Button>
             <Button 
               type="submit" 
@@ -194,7 +191,7 @@ export function CategoryCreateDialog() {
               className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Creating...' : 'Create Category'}
+              {isLoading ? 'Création...' : 'Créer Catégorie'}
             </Button>
           </DialogFooter>
         </form>

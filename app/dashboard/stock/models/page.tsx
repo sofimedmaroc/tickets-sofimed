@@ -72,29 +72,29 @@ async function StockStats() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Package className="h-5 w-5 text-blue-600" />
-          <p className="text-sm font-medium text-gray-600">Total Models</p>
+          <p className="text-sm font-medium text-gray-600">Total des Modèles</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalModels}</h3>
-          <span className="text-sm text-gray-500">models</span>
+          <span className="text-sm text-gray-500">modèles</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Users className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-gray-600">Active Assignments</p>
+          <p className="text-sm font-medium text-gray-600">Attributions Actives</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{activeAssignments}</h3>
-          <span className="text-sm text-gray-500">assigned</span>
+          <span className="text-sm text-gray-500">attribuées</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Smartphone className="h-5 w-5 text-orange-600" />
-          <p className="text-sm font-medium text-gray-600">Total Assignments</p>
+          <p className="text-sm font-medium text-gray-600">Total des Attributions</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalAssignments}</h3>
@@ -105,13 +105,13 @@ async function StockStats() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <DollarSign className="h-5 w-5 text-purple-600" />
-          <p className="text-sm font-medium text-gray-600">Total Value</p>
+          <p className="text-sm font-medium text-gray-600">Valeur Totale</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">
-            {new Intl.NumberFormat('en-US', {
+            {new Intl.NumberFormat('fr-FR', {
               style: 'currency',
-              currency: 'USD',
+              currency: 'EUR',
               minimumFractionDigits: 0,
               maximumFractionDigits: 0
             }).format(totalValue)}
@@ -130,14 +130,14 @@ async function StockTable() {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
         <Package className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">No stock models</h3>
+        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun modèle de stock</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Get started by creating your first stock model.
+          Commencez par créer votre premier modèle de stock.
         </p>
         <div className="mt-6">
           <Button>
             <Plus className="mr-2 h-4 w-4" />
-            Add Stock Model
+            Ajouter un Modèle
           </Button>
         </div>
       </div>
@@ -155,9 +155,9 @@ export default async function StockModelsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Stock Models</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Modèles de Stock</h1>
           <p className="text-muted-foreground">
-            Manage phones, computers, and other equipment models
+            Gérer les téléphones, ordinateurs et autres modèles d'équipements
           </p>
         </div>
       </div>

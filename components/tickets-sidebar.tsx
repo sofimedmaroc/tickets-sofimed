@@ -30,11 +30,11 @@ export function TicketsSidebar() {
             Tickets
           </div>
           <Label className="flex items-center gap-2 text-sm">
-            <span>Unreads</span>
+            <span>Non lus</span>
             <Switch className="shadow-none" />
           </Label>
         </div>
-        <SidebarInput placeholder="Search tickets..." />
+        <SidebarInput placeholder="Rechercher des tickets..." />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup className="px-0">
@@ -53,7 +53,7 @@ export function TicketsSidebar() {
                           {ticket.creator_name?.charAt(0) || 'U'}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="truncate">{ticket.creator_name || 'Unknown'}</span>
+                      <span className="truncate">{ticket.creator_name || 'Inconnu'}</span>
                     </div>
                     <span className="ml-auto text-xs text-gray-500">
                       {ticket.ticket_number}
@@ -90,8 +90,8 @@ export function TicketsSidebar() {
               <div className="p-4 text-center text-sm text-gray-500">
                 <div className="space-y-2">
                   <MessageCircle className="w-8 h-8 mx-auto text-gray-400" />
-                  <p>No tickets yet</p>
-                  <p className="text-xs">Create your first ticket to get started</p>
+                  <p>Aucun ticket pour le moment</p>
+                  <p className="text-xs">Créez votre premier ticket pour commencer</p>
                 </div>
               </div>
             )}

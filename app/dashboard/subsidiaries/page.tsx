@@ -76,34 +76,34 @@ async function SubsidiariesStats() {
   return (
     <div className="grid gap-4 md:grid-cols-4">
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Total Subsidiaries</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Total des Filiales</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalSubsidiaries}</h3>
-          <span className="text-sm text-gray-500">locations</span>
+          <span className="text-sm text-gray-500">localisations</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Logo Coverage</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Couverture des Logos</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{logoPercentage}%</h3>
-          <span className="text-sm text-gray-500">from {totalSubsidiaries} subs</span>
+          <span className="text-sm text-gray-500">sur {totalSubsidiaries} filiales</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">User Distribution</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Répartition des Utilisateurs</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{userDistribution}</h3>
-          <span className="text-sm text-gray-500">users per sub</span>
+          <span className="text-sm text-gray-500">utilisateurs par filiale</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Total Coverage</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Couverture Totale</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalUsers}</h3>
-          <span className="text-sm text-gray-500">users total</span>
+          <span className="text-sm text-gray-500">utilisateurs total</span>
         </div>
       </div>
     </div>
@@ -132,9 +132,9 @@ export default async function SubsidiariesPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Subsidiaries</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Filiales</h1>
           <p className="text-muted-foreground">
-            Manage your organization's subsidiaries and locations
+            Gérez les filiales et les localisations de votre organisation
           </p>
         </div>
       </div>

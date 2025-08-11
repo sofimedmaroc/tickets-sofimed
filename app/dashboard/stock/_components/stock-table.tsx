@@ -322,7 +322,7 @@ const columns: ColumnDef<StockModel>[] = [
                     (table.getIsSomePageRowsSelected() && "indeterminate")
                 }
                 onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                aria-label="Select all"
+                aria-label="Sélectionner tout"
                 className="border-muted-foreground/30"
             />
         ),
@@ -330,7 +330,7 @@ const columns: ColumnDef<StockModel>[] = [
             <Checkbox
                 checked={row.getIsSelected()}
                 onCheckedChange={(value) => row.toggleSelected(!!value)}
-                aria-label="Select row"
+                aria-label="Sélectionner la ligne"
                 className="border-muted-foreground/30"
             />
         ),
@@ -340,15 +340,11 @@ const columns: ColumnDef<StockModel>[] = [
     },
     {
         accessorKey: "full_name",
-        header: "Name",
+        header: "Nom",
         cell: ({ row }) => {
             const user = row.original
             return (
                 <div className={`flex items-center gap-3 py-2 ${user.is_active ? '' : 'grayscale-100'}`}>
-                    {/* <Avatar>
-            <AvatarImage src={user.avatar_url} alt="@shadcn" />
-            <AvatarFallback>CN</AvatarFallback>
-          </Avatar> */}
                     <span className="text-lg text-muted-foreground">{user.category_icon}</span>
 
                     <div className="flex flex-col min-w-0">
@@ -362,32 +358,32 @@ const columns: ColumnDef<StockModel>[] = [
     },
     {
         accessorKey: "brand",
-        header: "Brand",
+        header: "Marque",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.brand}</span>
         ),
     },
     {
         accessorKey: "model",
-        header: "Model",
+        header: "Modèle",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.model}</span>
         ),
     },
     {
         accessorKey: "model_number",
-        header: "Model Number",
+        header: "Numéro de Modèle",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.model_number || "—"}</span>
         ),
     },
     {
         accessorKey: "purchase_price",
-        header: "Purchase Price",
+        header: "Prix d'Achat",
         cell: ({ row }) => (
             <span className={`text-sm text-primary font-semibold ${row.original.is_active ? '' : 'grayscale-100'}`}>
                 {
-                    new Intl.NumberFormat("en-US", { style: "currency", currency: "MAD" }).format(
+                    new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
                         row.original.purchase_price,
                     )
             }
@@ -396,57 +392,39 @@ const columns: ColumnDef<StockModel>[] = [
     },
     {
         accessorKey: "is_active",
-        header: "Status",
+        header: "Statut",
         cell: ({ row }) => (
             <div className="flex items-center gap-2">
-                {/* <div className={`h-2 w-2 rounded-full ${row.original.sell_price ? 'bg-green-500' : 'bg-gray-500'}`} />
-                <span className={`text-xs ${row.original.sell_price ? 'text-green-500' : 'text-gray-500'}`}>
-                    {row.original.sell_price ? "Active" : "Inactive"}
-                </span> */}
-                {/* <span className={`text-sm text-primary font-semibold`}>
-                    {
-                        new Intl.NumberFormat("en-US", { style: "currency", currency: "MAD" }).format(
-                            row.original.sell_price,
-                        )
-                    }
-                </span> */}
                 <Badge variant="outline" className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-red-500 grayscale-100'}`}>
-                    {row.original.is_active ? "Active" : "Inactive"}
+                    {row.original.is_active ? "Actif" : "Inactif"}
                 </Badge>
             </div>
         ),
     },
     {
         accessorKey: "updated_at",
-        header: "Last Updated",
+        header: "Dernière Mise à Jour",
         cell: ({ row }) => {
             const date = new Date(row.original.updated_at)
             return (
                 <span className="text-xs text-muted-foreground">
-                    {date.toLocaleDateString()}
+                    {date.toLocaleDateString('fr-FR')}
                 </span>
             )
         },
     },
     {
         accessorKey: "created_at",
-        header: "Created At",
+        header: "Créé le",
         cell: ({ row }) => {
             const date = new Date(row.original.created_at)
             return (
                 <span className="text-xs text-muted-foreground">
-                    {date.toLocaleDateString()}
+                    {date.toLocaleDateString('fr-FR')}
                 </span>
             )
         },
     },
-    //   {
-    //     accessorKey: "category_name",
-    //     header: "Category",
-    //     cell: ({ row }) => (
-    //       <span className="text-sm text-muted-foreground">{row.original.category_name}</span>
-    //     ),
-    //   },
     {
         id: "actions",
         header: "Actions",
@@ -461,17 +439,11 @@ const columns: ColumnDef<StockModel>[] = [
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         >
                             <IconDotsVertical className="h-4 w-4" />
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only">Ouvrir le menu</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
                         <DropdownMenuItem asChild>
-                            {/* <UserEditModal
-                user={user}
-                onSave={(updatedUser) => {
-                  console.log("Updated user:", updatedUser)
-                }}
-              /> */}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -480,15 +452,15 @@ const columns: ColumnDef<StockModel>[] = [
                                 toast.promise(
                                     new Promise((resolve) => setTimeout(resolve, 1000)),
                                     {
-                                        loading: `Deleting ${user.brand}...`,
-                                        success: "User deleted successfully",
-                                        error: "Failed to delete user",
+                                        loading: `Suppression de ${user.brand}...`,
+                                        success: "Modèle supprimé avec succès",
+                                        error: "Échec de la suppression du modèle",
                                     }
                                 )
                             }}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
-                            Delete
+                            Supprimer
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -591,7 +563,7 @@ export function StockDataTable({
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">
                     <Input
-                        placeholder="Filter users..."
+                        placeholder="Filtrer les modèles..."
                         value={(table.getColumn("model")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
                             table.getColumn("model")?.setFilterValue(event.target.value)
@@ -600,14 +572,12 @@ export function StockDataTable({
                     />
                     <Select defaultValue="all">
                         <SelectTrigger className="w-40 h-9">
-                            <SelectValue placeholder="All Categories" />
+                            <SelectValue placeholder="Toutes les Catégories" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">All Categories</SelectItem>
-                            <SelectItem value="phones">Phones</SelectItem>
-                            <SelectItem value="computers">Computers</SelectItem>
-                            {/* <SelectItem value="inactive">Tablets</SelectItem>
-                            <SelectItem value="inactive">Other</SelectItem> */}
+                            <SelectItem value="all">Toutes les Catégories</SelectItem>
+                            <SelectItem value="phones">Téléphones</SelectItem>
+                            <SelectItem value="computers">Ordinateurs</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -616,7 +586,7 @@ export function StockDataTable({
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-9">
                                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                                Columns
+                                Colonnes
                                 <IconChevronDown className="h-4 w-4 ml-2" />
                             </Button>
                         </DropdownMenuTrigger>

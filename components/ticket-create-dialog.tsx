@@ -44,7 +44,7 @@ export function TicketCreateDialog() {
     await new Promise(resolve => setTimeout(resolve, 100))
     
     // Show loading toast
-    const loadingToast = toast.loading('Creating ticket...')
+    const loadingToast = toast.loading('Création du ticket...')
     
     try {
       // Append select values to form data
@@ -64,7 +64,7 @@ export function TicketCreateDialog() {
       
       // Success! Navigate to the new ticket
       if (result?.success && result?.ticket?.id) {
-        toast.success('Ticket created successfully! Redirecting... 🎫', { id: loadingToast })
+        toast.success('Ticket créé avec succès! Redirection... 🎫', { id: loadingToast })
         
         // Reset form and close dialog
         setIsDialogOpen(false)
@@ -75,13 +75,13 @@ export function TicketCreateDialog() {
         // Navigate to the new ticket page
         router.push(`/dashboard/tickets/${result.ticket.id}`)
       } else {
-        toast.error('Ticket created but unable to navigate. Please check the tickets list.', { id: loadingToast })
+        toast.error('Ticket créé mais impossible de naviguer. Veuillez vérifier la liste des tickets.', { id: loadingToast })
         setIsLoading(false)
       }
       
     } catch (error) {
       console.error('Error creating ticket:', error)
-      toast.error('Failed to create ticket. Please try again.', { id: loadingToast })
+      toast.error('Échec de la création du ticket. Veuillez réessayer.', { id: loadingToast })
       setIsLoading(false)
     }
   }
@@ -97,14 +97,14 @@ export function TicketCreateDialog() {
       <DialogTrigger asChild>
         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
-          New Ticket
+          Nouveau Ticket
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Create New Ticket</DialogTitle>
+          <DialogTitle>Créer un Nouveau Ticket</DialogTitle>
           <DialogDescription>
-            Create a new support ticket. You can provide details and attach files in the conversation.
+            Créer un nouveau ticket de support. Vous pouvez fournir des détails et joindre des fichiers dans la conversation.
           </DialogDescription>
         </DialogHeader>
         
@@ -116,11 +116,11 @@ export function TicketCreateDialog() {
           <DialogBody>
             {/* Ticket Title */}
             <div className="space-y-2">
-              <Label htmlFor="title">Title *</Label>
+              <Label htmlFor="title">Titre *</Label>
               <Input
                 id="title"
                 name="title"
-                placeholder="Brief description of your issue..."
+                placeholder="Brève description de votre problème..."
                 required
                 className="border-gray-400 rounded-sm"
               />
@@ -129,34 +129,34 @@ export function TicketCreateDialog() {
             {/* Category and Priority */}
             <div className="grid grid-cols-2 gap-4 pt-4">
               <div className="space-y-2">
-                <Label htmlFor="category">Category *</Label>
+                <Label htmlFor="category">Catégorie *</Label>
                 <Select value={category} onValueChange={setCategory} required>
                   <SelectTrigger className="w-full border-gray-400 rounded-sm">
-                    <SelectValue placeholder="Select category" />
+                    <SelectValue placeholder="Sélectionner une catégorie" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="IT Support">IT Support</SelectItem>
-                    <SelectItem value="HR">Human Resources</SelectItem>
+                    <SelectItem value="IT Support">Support IT</SelectItem>
+                    <SelectItem value="HR">Ressources Humaines</SelectItem>
                     <SelectItem value="Finance">Finance</SelectItem>
-                    <SelectItem value="Facilities">Facilities</SelectItem>
+                    <SelectItem value="Facilities">Installations</SelectItem>
                     <SelectItem value="Marketing">Marketing</SelectItem>
-                    <SelectItem value="Operations">Operations</SelectItem>
-                    <SelectItem value="General">General</SelectItem>
+                    <SelectItem value="Operations">Opérations</SelectItem>
+                    <SelectItem value="General">Général</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="priority">Priority</Label>
+                <Label htmlFor="priority">Priorité</Label>
                 <Select value={priority} onValueChange={setPriority}>
                   <SelectTrigger className="w-full border-gray-400 rounded-sm">
-                    <SelectValue placeholder="Select priority" />
+                    <SelectValue placeholder="Sélectionner une priorité" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="low">Low</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="urgent">Urgent</SelectItem>
+                    <SelectItem value="low">Faible</SelectItem>
+                    <SelectItem value="medium">Moyenne</SelectItem>
+                    <SelectItem value="high">Élevée</SelectItem>
+                    <SelectItem value="urgent">Urgente</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -165,7 +165,7 @@ export function TicketCreateDialog() {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
-              Cancel
+              Annuler
             </Button>
             <Button 
               type="submit" 
@@ -173,7 +173,7 @@ export function TicketCreateDialog() {
               className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Creating...' : 'Create Ticket'}
+              {isLoading ? 'Création...' : 'Créer Ticket'}
             </Button>
           </DialogFooter>
         </form>

@@ -72,46 +72,46 @@ async function CategoriesStats() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Package className="h-5 w-5 text-blue-600" />
-          <p className="text-sm font-medium text-gray-600">Total Categories</p>
+          <p className="text-sm font-medium text-gray-600">Total des Catégories</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalCategories}</h3>
-          <span className="text-sm text-gray-500">categories</span>
+          <span className="text-sm text-gray-500">catégories</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Users className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-gray-600">Active Categories</p>
+          <p className="text-sm font-medium text-gray-600">Catégories Actives</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{activeCategories}</h3>
-          <span className="text-sm text-gray-500">active</span>
+          <span className="text-sm text-gray-500">actives</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Smartphone className="h-5 w-5 text-orange-600" />
-          <p className="text-sm font-medium text-gray-600">Total Models</p>
+          <p className="text-sm font-medium text-gray-600">Total des Modèles</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalModels}</h3>
-          <span className="text-sm text-gray-500">models</span>
+          <span className="text-sm text-gray-500">modèles</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <DollarSign className="h-5 w-5 text-purple-600" />
-          <p className="text-sm font-medium text-gray-600">Total Value</p>
+          <p className="text-sm font-medium text-gray-600">Valeur Totale</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">
-            {new Intl.NumberFormat('en-US', {
+            {new Intl.NumberFormat('fr-FR', {
               style: 'currency',
-              currency: 'USD',
+              currency: 'EUR',
               minimumFractionDigits: 0,
               maximumFractionDigits: 0
             }).format(totalValue)}
@@ -131,14 +131,14 @@ async function CategoriesTable() {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
         <Package className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">No categories</h3>
+        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune catégorie</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Get started by creating your first category.
+          Commencez par créer votre première catégorie.
         </p>
         <div className="mt-6">
           <Button>
             <Plus className="mr-2 h-4 w-4" />
-            Add Category
+            Ajouter une Catégorie
           </Button>
         </div>
       </div>
@@ -156,9 +156,9 @@ export default async function CategoriesPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Stock Categories</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Catégories de Stock</h1>
           <p className="text-muted-foreground">
-            Manage categories for phones, computers, and other equipment
+            Gérer les catégories pour téléphones, ordinateurs et autres équipements
           </p>
         </div>
       </div>

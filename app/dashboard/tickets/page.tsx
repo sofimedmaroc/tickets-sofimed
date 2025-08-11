@@ -26,10 +26,10 @@ export default function TicketsPage() {
         {/* Content */}
         <div className="space-y-3">
           <h1 className="text-2xl font-semibold text-gray-900">
-            Welcome to Support
+            Bienvenue au Support
           </h1>
           <p className="text-gray-500 leading-relaxed">
-            Get help from our support team. Create a new ticket to report issues, request features, or ask questions.
+            Obtenez de l'aide de notre équipe de support. Créez un nouveau ticket pour signaler des problèmes, demander des fonctionnalités ou poser des questions.
           </p>
         </div>
 
@@ -37,7 +37,7 @@ export default function TicketsPage() {
         <div className="space-y-4">
           <TicketCreateDialog />
           <p className="text-xs text-gray-400">
-            Your tickets will appear in the sidebar once created
+            Vos tickets apparaîtront dans la barre latérale une fois créés
           </p>
         </div>
       </div>

@@ -68,52 +68,52 @@ async function ReportsStats() {
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Total Reports</h3>
+          <h3 className="tracking-tight text-sm font-medium">Total des Rapports</h3>
           <FileText className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{stats.total_reports}</div>
           <p className="text-xs text-muted-foreground">
-            All equipment reports
+            Tous les rapports d'équipement
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Submitted</h3>
+          <h3 className="tracking-tight text-sm font-medium">Soumis</h3>
           <Clock className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{stats.submitted_reports}</div>
           <p className="text-xs text-muted-foreground">
-            Pending review
+            En attente de révision
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Approved</h3>
+          <h3 className="tracking-tight text-sm font-medium">Approuvés</h3>
           <CheckCircle className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{stats.approved_reports}</div>
           <p className="text-xs text-muted-foreground">
-            Approved reports
+            Rapports approuvés
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Rejected</h3>
+          <h3 className="tracking-tight text-sm font-medium">Rejetés</h3>
           <XCircle className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{stats.rejected_reports}</div>
           <p className="text-xs text-muted-foreground">
-            Rejected reports
+            Rapports rejetés
           </p>
         </div>
       </div>
@@ -129,9 +129,9 @@ async function ReportsTable() {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
         <FileText className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">No equipment reports</h3>
+        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun rapport d'équipement</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Equipment reports will appear here when created.
+          Les rapports d'équipement apparaîtront ici lorsqu'ils seront créés.
         </p>
       </div>
     )
@@ -146,9 +146,9 @@ export default async function ReportsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Equipment Reports</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Rapports d'Équipement</h1>
           <p className="text-muted-foreground">
-            View and manage equipment problem reports
+            Consulter et gérer les rapports de problèmes d'équipement
           </p>
         </div>
       </div>

@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
         // Generate filename for both local and Supabase storage
         const date = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
         const fileName = uploadToSupabase && username && equipmentName 
-          ? `${username}-${equipmentName}-${date}.pdf`
+          ? `${username}-${equipmentName}-${date}-${uniqueId}.pdf`
           : `output-${timestamp}-${uniqueId}.pdf`
         
         const pdfOutputPath = path.join(outputsDir, fileName)

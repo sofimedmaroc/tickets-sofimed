@@ -131,7 +131,7 @@ const columns: ColumnDef<StockCategory>[] = [
                     (table.getIsSomePageRowsSelected() && "indeterminate")
                 }
                 onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                aria-label="Select all"
+                aria-label="Sélectionner tout"
                 className="border-muted-foreground/30"
             />
         ),
@@ -139,7 +139,7 @@ const columns: ColumnDef<StockCategory>[] = [
             <Checkbox
                 checked={row.getIsSelected()}
                 onCheckedChange={(value) => row.toggleSelected(!!value)}
-                aria-label="Select row"
+                aria-label="Sélectionner la ligne"
                 className="border-muted-foreground/30"
             />
         ),
@@ -149,7 +149,7 @@ const columns: ColumnDef<StockCategory>[] = [
     },
     {
         accessorKey: "name",
-        header: "Category",
+        header: "Catégorie",
         cell: ({ row }) => {
             const category = row.original
             return (
@@ -166,44 +166,44 @@ const columns: ColumnDef<StockCategory>[] = [
     },
     {
         accessorKey: "model_count",
-        header: "Models",
+        header: "Modèles",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">
-                {row.original.model_count || 0} models
+                {row.original.model_count || 0} modèles
             </span>
         ),
     },
     {
         accessorKey: "is_active",
-        header: "Status",
+        header: "Statut",
         cell: ({ row }) => (
             <div className="flex items-center gap-2">
                 <Badge variant="outline" className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-red-500'}`}>
-                    {row.original.is_active ? "Active" : "Inactive"}
+                    {row.original.is_active ? "Actif" : "Inactif"}
                 </Badge>
             </div>
         ),
     },
     {
         accessorKey: "updated_at",
-        header: "Last Updated",
+        header: "Dernière Mise à Jour",
         cell: ({ row }) => {
             const date = new Date(row.original.updated_at)
             return (
                 <span className="text-xs text-muted-foreground">
-                    {date.toLocaleDateString()}
+                    {date.toLocaleDateString('fr-FR')}
                 </span>
             )
         },
     },
     {
         accessorKey: "created_at",
-        header: "Created At",
+        header: "Créé le",
         cell: ({ row }) => {
             const date = new Date(row.original.created_at)
             return (
                 <span className="text-xs text-muted-foreground">
-                    {date.toLocaleDateString()}
+                    {date.toLocaleDateString('fr-FR')}
                 </span>
             )
         },
@@ -222,14 +222,14 @@ const columns: ColumnDef<StockCategory>[] = [
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         >
                             <IconDotsVertical className="h-4 w-4" />
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only">Ouvrir le menu</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
                         <DropdownMenuItem asChild>
                             <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
                                 <IconEdit className="h-3 w-3 mr-1" />
-                                Edit
+                                Modifier
                             </Button>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -239,15 +239,15 @@ const columns: ColumnDef<StockCategory>[] = [
                                 toast.promise(
                                     new Promise((resolve) => setTimeout(resolve, 1000)),
                                     {
-                                        loading: `Deleting ${category.name}...`,
-                                        success: "Category deleted successfully",
-                                        error: "Failed to delete category",
+                                        loading: `Suppression de ${category.name}...`,
+                                        success: "Catégorie supprimée avec succès",
+                                        error: "Échec de la suppression de la catégorie",
                                     }
                                 )
                             }}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
-                            Delete
+                            Supprimer
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -350,7 +350,7 @@ export function CategoriesDataTable({
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">
                     <Input
-                        placeholder="Filter categories..."
+                        placeholder="Filtrer les catégories..."
                         value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
                             table.getColumn("name")?.setFilterValue(event.target.value)
@@ -363,7 +363,7 @@ export function CategoriesDataTable({
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-9">
                                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                                Columns
+                                Colonnes
                                 <IconChevronDown className="h-4 w-4 ml-2" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -439,7 +439,7 @@ export function CategoriesDataTable({
                                         colSpan={columns.length}
                                         className="h-24 text-center text-muted-foreground"
                                     >
-                                        No categories found.
+                                        Aucune catégorie trouvée.
                                     </TableCell>
                                 </TableRow>
                             )}

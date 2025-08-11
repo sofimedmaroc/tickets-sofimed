@@ -69,10 +69,13 @@ import {
     IconEdit,
     IconTrash,
     IconEye,
+    IconFileDownload,
 } from "@tabler/icons-react"
 import { AssignmentCreateDialog } from "./assignment-create-dialog"
 import EquipmentReportForm from "./equipment-report-form"
 import { CategoryFilterDemo } from "./category-filter-demo"
+import { getSubsidiaryLogo } from "../_actions"
+import { getDispositionTemplateForSubsidiary, prepareDispositionData } from "./disposition-utils"
 
 export interface StockAssignment {
   id: string
@@ -134,7 +137,7 @@ const columns: ColumnDef<StockAssignment>[] = [
     },
     {
         accessorKey: "model_name",
-        header: "Equipment",
+        header: "Équipement",
         cell: ({ row }) => {
             const assignment = row.original
             return (
@@ -152,7 +155,7 @@ const columns: ColumnDef<StockAssignment>[] = [
     },
     {
         accessorKey: "user_name",
-        header: "User",
+        header: "Utilisateur",
         cell: ({ row }) => {
             const assignment = row.original
             return (
@@ -174,7 +177,7 @@ const columns: ColumnDef<StockAssignment>[] = [
     },
     {
         accessorKey: "serial_number",
-        header: "Serial Number",
+        header: "Numéro de Série",
         cell: ({ row }) => {
             const assignment = row.original
             return (
@@ -192,7 +195,7 @@ const columns: ColumnDef<StockAssignment>[] = [
     },
   {
     accessorKey: "department",
-    header: "Department",
+    header: "Département",
     cell: ({ row }) => {
       const assignment = row.original
       return (
@@ -205,7 +208,7 @@ const columns: ColumnDef<StockAssignment>[] = [
   },
   {
     accessorKey: "status",
-    header: "Status",
+    header: "Statut",
     cell: ({ row }) => {
       const status = row.getValue("status") as string
       const getStatusColor = (status: string) => {
@@ -225,16 +228,33 @@ const columns: ColumnDef<StockAssignment>[] = [
         }
       }
       
+      const getStatusLabel = (status: string) => {
+        switch (status) {
+          case 'assigned':
+            return 'Attribué'
+          case 'maintenance':
+            return 'Maintenance'
+          case 'returned':
+            return 'Retourné'
+          case 'lost':
+            return 'Perdu'
+          case 'stolen':
+            return 'Volé'
+          default:
+            return status.charAt(0).toUpperCase() + status.slice(1)
+        }
+      }
+      
       return (
         <Badge variant="outline" className={getStatusColor(status)}>
-          {status.charAt(0).toUpperCase() + status.slice(1)}
+          {getStatusLabel(status)}
         </Badge>
       )
     },
   },
   {
     accessorKey: "condition",
-    header: "Condition",
+    header: "État",
     cell: ({ row }) => {
       const condition = row.getValue("condition") as string
       const getConditionColor = (condition: string) => {
@@ -256,16 +276,35 @@ const columns: ColumnDef<StockAssignment>[] = [
         }
       }
       
+      const getConditionLabel = (condition: string) => {
+        switch (condition) {
+          case 'new':
+            return 'Neuf'
+          case 'excellent':
+            return 'Excellent'
+          case 'good':
+            return 'Bon'
+          case 'fair':
+            return 'Correct'
+          case 'poor':
+            return 'Mauvais'
+          case 'broken':
+            return 'Cassé'
+          default:
+            return condition.charAt(0).toUpperCase() + condition.slice(1)
+        }
+      }
+      
       return (
         <Badge variant="outline" className={getConditionColor(condition)}>
-          {condition.charAt(0).toUpperCase() + condition.slice(1)}
+          {getConditionLabel(condition)}
         </Badge>
       )
     },
   },
   {
     accessorKey: "assigned_date",
-    header: "Assigned Date",
+    header: "Date d'Attribution",
     cell: ({ row }) => {
       const date = new Date(row.getValue("assigned_date"))
       return (
@@ -281,6 +320,72 @@ const columns: ColumnDef<StockAssignment>[] = [
         header: "Actions",
         cell: ({ row }) => {
             const assignment = row.original
+            
+            const handleDownloadDisposition = async () => {
+                try {
+                    // Fetch subsidiary logo
+                    let subsidiaryLogo = ''
+                    try {
+                        subsidiaryLogo = await getSubsidiaryLogo(assignment.subsidiary)
+                    } catch (error) {
+                        console.error('Error fetching subsidiary logo:', error)
+                    }
+
+                    const templateName = getDispositionTemplateForSubsidiary(assignment.subsidiary)
+                    console.log(`Selected disposition template for ${assignment.subsidiary}: ${templateName}`)
+                    
+                    // Prepare data for the disposition template
+                    const dispositionData = prepareDispositionData(
+                        assignment.user_name,
+                        assignment.department,
+                        assignment.subsidiary,
+                        assignment.model_name,
+                        assignment.brand,
+                        assignment.serial_number || assignment.imei_1 || '',
+                        assignment.assigned_date,
+                        subsidiaryLogo
+                    )
+
+                    console.log('Sending disposition data to template:', dispositionData)
+                    
+                    const response = await fetch('/api/templates/process', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            templateName: templateName,
+                            data: dispositionData,
+                            outputFormat: 'pdf',
+                            uploadToSupabase: true,
+                            username: assignment.user_name,
+                            equipmentName: assignment.model_name
+                        }),
+                    })
+
+                    if (!response.ok) {
+                        const errorData = await response.json()
+                        console.error('Disposition template processing error:', errorData)
+                        throw new Error(`Failed to generate disposition PDF: ${errorData.error || 'Unknown error'}`)
+                    }
+
+                    const result = await response.json()
+                    console.log('Disposition template processing result:', result)
+                    
+                    if (result.files?.pdf) {
+                        // Download the generated PDF
+                        window.open(`/api/templates/download/${result.files.pdf.filename}`)
+                        toast.success('Disposition PDF généré avec succès!')
+                    } else {
+                        throw new Error('Disposition PDF generation failed')
+                    }
+                    
+                } catch (error) {
+                    console.error('Error generating disposition PDF:', error)
+                    toast.error('Erreur lors de la génération du PDF de disposition')
+                }
+            }
+
             return (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -293,35 +398,22 @@ const columns: ColumnDef<StockAssignment>[] = [
                             <span className="sr-only">Open menu</span>
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem asChild>
-                            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
-                                <IconEye className="h-3 w-3 mr-1" />
-                                View Details
-                            </Button>
+                    <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem className="flex items-center gap-2 cursor-pointer">
+                            <IconEye className="h-4 w-4" />
+                            <span>Voir les Détails</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
-                                <IconEdit className="h-3 w-3 mr-1" />
-                                Edit Assignment
-                            </Button>
+                        <DropdownMenuItem className="flex items-center gap-2 cursor-pointer">
+                            <IconEdit className="h-4 w-4" />
+                            <span>Modifier l'Attribution</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className="text-red-600 focus:text-red-600"
-                            onClick={() => {
-                                toast.promise(
-                                    new Promise((resolve) => setTimeout(resolve, 1000)),
-                                    {
-                                        loading: `Deleting assignment...`,
-                                        success: "Assignment deleted successfully",
-                                        error: "Failed to delete assignment",
-                                    }
-                                )
-                            }}
+                            onClick={handleDownloadDisposition}
+                            className="flex items-center gap-2 cursor-pointer text-blue-600 focus:text-blue-600 focus:bg-blue-50"
                         >
-                            <IconTrash className="h-4 w-4 mr-2" />
-                            Delete Assignment
+                            <IconFileDownload className="h-4 w-4" />
+                            <span>Télécharger Disposition</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -380,7 +472,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">
                     <Input
-                        placeholder="Filter equipment..."
+                        placeholder="Filtrer les équipements..."
                         value={(table.getColumn("model_name")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
                             table.getColumn("model_name")?.setFilterValue(event.target.value)
@@ -389,15 +481,15 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                     />
                     <Select defaultValue="all">
                         <SelectTrigger className="w-40 h-9">
-                            <SelectValue placeholder="All Status" />
+                            <SelectValue placeholder="Tous les Statuts" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">All Status</SelectItem>
-                            <SelectItem value="assigned">Assigned</SelectItem>
+                            <SelectItem value="all">Tous les Statuts</SelectItem>
+                            <SelectItem value="assigned">Attribué</SelectItem>
                             <SelectItem value="maintenance">Maintenance</SelectItem>
-                            <SelectItem value="returned">Returned</SelectItem>
-                            <SelectItem value="lost">Lost</SelectItem>
-                            <SelectItem value="stolen">Stolen</SelectItem>
+                            <SelectItem value="returned">Retourné</SelectItem>
+                            <SelectItem value="lost">Perdu</SelectItem>
+                            <SelectItem value="stolen">Volé</SelectItem>
                         </SelectContent>
                     </Select>
                     <CategoryFilterDemo 
@@ -410,7 +502,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-9">
                                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                                Columns
+                                Colonnes
                                 <IconChevronDown className="h-4 w-4 ml-2" />
                             </Button>
                         </DropdownMenuTrigger>
@@ -488,7 +580,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                                     colSpan={columns.length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
-                                    No assignments found.
+                                    Aucune attribution trouvée.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -499,12 +591,12 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
             {/* Pagination */}
             <div className="flex items-center justify-between">
                 <div className="text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} assignment(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+                    {table.getFilteredRowModel().rows.length} attribution(s) sélectionnée(s).
                 </div>
                 <div className="flex items-center gap-6">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Rows per page</span>
+                        <span className="text-sm text-muted-foreground">Lignes par page</span>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
                             onValueChange={(value) => {
@@ -524,7 +616,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                         </Select>
                     </div>
                     <div className="text-sm text-muted-foreground">
-                        Page {table.getState().pagination.pageIndex + 1} of{" "}
+                        Page {table.getState().pagination.pageIndex + 1} sur{" "}
                         {table.getPageCount()}
                     </div>
                     <div className="flex items-center gap-2">

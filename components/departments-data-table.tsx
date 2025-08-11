@@ -127,7 +127,7 @@ function DepartmentEditModal({ department, onSave }: { department: Department; o
   const handleSave = () => {
     onSave(formData)
     setOpen(false)
-    toast.success("Department updated successfully")
+    toast.success("Département mis à jour avec succès")
   }
 
   return (
@@ -135,20 +135,20 @@ function DepartmentEditModal({ department, onSave }: { department: Department; o
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
           <IconEdit className="h-3 w-3 mr-1" />
-          Edit
+          Modifier
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>Edit Department</DialogTitle>
+          <DialogTitle>Modifier le Département</DialogTitle>
           <DialogDescription>
-            Update department information.
+            Mettre à jour les informations du département.
           </DialogDescription>
         </DialogHeader>
 
         <DialogBody>
           <div className="space-y-2">
-            <Label htmlFor="name">Department Name *</Label>
+            <Label htmlFor="name">Nom du Département *</Label>
             <Input
               id="name"
               value={formData.name}
@@ -160,10 +160,10 @@ function DepartmentEditModal({ department, onSave }: { department: Department; o
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
-            Cancel
+            Annuler
           </Button>
           <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-            Save Changes
+            Enregistrer
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -181,7 +181,7 @@ const columns: ColumnDef<Department>[] = [
           (table.getIsSomePageRowsSelected() && "indeterminate")
         }
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Sélectionner tout"
         className="border-muted-foreground/30"
       />
     ),
@@ -189,7 +189,7 @@ const columns: ColumnDef<Department>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label="Sélectionner la ligne"
         className="border-muted-foreground/30"
       />
     ),
@@ -199,7 +199,7 @@ const columns: ColumnDef<Department>[] = [
   },
   {
     accessorKey: "name",
-    header: "Name",
+    header: "Nom",
     cell: ({ row }) => {
       const department = row.original
       return (
@@ -212,7 +212,7 @@ const columns: ColumnDef<Department>[] = [
           <div className="flex flex-col min-w-0">
             <span className="font-medium text-foreground truncate">{department.name}</span>
             <span className="text-xs text-muted-foreground truncate">
-              Created {new Date(department.created_at).toLocaleDateString()}
+              Créé le {new Date(department.created_at).toLocaleDateString()}
             </span>
           </div>
         </div>
@@ -222,7 +222,7 @@ const columns: ColumnDef<Department>[] = [
   },
   {
     accessorKey: "created_at",
-    header: "Created",
+    header: "Créé le",
     cell: ({ row }) => {
       const date = new Date(row.original.created_at)
       return (
@@ -234,7 +234,7 @@ const columns: ColumnDef<Department>[] = [
   },
   {
     accessorKey: "updated_at", 
-    header: "Last Updated",
+    header: "Dernière Mise à Jour",
     cell: ({ row }) => {
       const date = new Date(row.original.updated_at)
       return (
@@ -258,7 +258,7 @@ const columns: ColumnDef<Department>[] = [
               className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
             >
               <IconDotsVertical className="h-4 w-4" />
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">Ouvrir le menu</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
@@ -277,15 +277,15 @@ const columns: ColumnDef<Department>[] = [
                 toast.promise(
                   new Promise((resolve) => setTimeout(resolve, 1000)),
                   {
-                    loading: `Deleting ${department.name}...`,
-                    success: "Department deleted successfully",
-                    error: "Failed to delete department",
+                    loading: `Suppression de ${department.name}...`,
+                    success: "Département supprimé avec succès",
+                    error: "Échec de la suppression du département",
                   }
                 )
               }}
             >
               <IconTrash className="h-4 w-4 mr-2" />
-              Delete
+              Supprimer
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -388,7 +388,7 @@ export function DepartmentsDataTable({
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-2">
           <Input
-            placeholder="Filter departments..."
+            placeholder="Filtrer les départements..."
             value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
               table.getColumn("name")?.setFilterValue(event.target.value)
@@ -397,12 +397,12 @@ export function DepartmentsDataTable({
           />
           <Select defaultValue="all">
             <SelectTrigger className="w-40 h-9">
-              <SelectValue placeholder="All Departments" />
+              <SelectValue placeholder="Tous les Départements" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Departments</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
+              <SelectItem value="all">Tous les Départements</SelectItem>
+              <SelectItem value="active">Actifs</SelectItem>
+              <SelectItem value="inactive">Inactifs</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -411,7 +411,7 @@ export function DepartmentsDataTable({
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-9">
                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                Columns
+                Colonnes
                 <IconChevronDown className="h-4 w-4 ml-2" />
               </Button>
             </DropdownMenuTrigger>
@@ -487,7 +487,7 @@ export function DepartmentsDataTable({
                     colSpan={columns.length}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    No departments found.
+                    Aucun département trouvé.
                   </TableCell>
                 </TableRow>
               )}
@@ -499,12 +499,12 @@ export function DepartmentsDataTable({
       {/* Pagination */}
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} department(s) selected.
+          {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+          {table.getFilteredRowModel().rows.length} département(s) sélectionné(s).
         </div>
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Rows per page</span>
+            <span className="text-sm text-muted-foreground">Lignes par page</span>
             <Select
               value={`${table.getState().pagination.pageSize}`}
               onValueChange={(value) => {
@@ -524,7 +524,7 @@ export function DepartmentsDataTable({
             </Select>
           </div>
           <div className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
+            Page {table.getState().pagination.pageIndex + 1} sur{" "}
             {table.getPageCount()}
           </div>
           <div className="flex items-center gap-2">

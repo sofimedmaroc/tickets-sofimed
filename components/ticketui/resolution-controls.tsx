@@ -98,25 +98,25 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
             </DialogTrigger>
           </TooltipTrigger>
           <TooltipContent side="top" className="bg-gray-900 border-gray-700 text-white text-sm">
-            <div className="font-medium">Resolve Ticket</div>
-            <div className="text-xs text-gray-300 mt-1">Mark ticket as resolved</div>
+            <div className="font-medium">Résoudre le Ticket</div>
+            <div className="text-xs text-gray-300 mt-1">Marquer le ticket comme résolu</div>
           </TooltipContent>
         </Tooltip>
 
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Resolve Ticket</DialogTitle>
+            <DialogTitle>Résoudre le Ticket</DialogTitle>
             <DialogDescription>
-              Mark this ticket as resolved. You can optionally provide feedback about the resolution.
+              Marquer ce ticket comme résolu. Vous pouvez optionnellement fournir un retour sur la résolution.
             </DialogDescription>
           </DialogHeader>
           
           <DialogBody>
             <div className="space-y-2">
-              <Label htmlFor="feedback">Feedback (Optional)</Label>
+              <Label htmlFor="feedback">Retour (Optionnel)</Label>
               <Textarea
                 id="feedback"
-                placeholder="Describe how this issue was resolved or any feedback for the user..."
+                placeholder="Décrivez comment ce problème a été résolu ou tout retour pour l'utilisateur..."
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 className="min-h-[120px] border-gray-400 rounded-sm"
@@ -133,7 +133,7 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
               disabled={isSubmitting}
               className="rounded-sm"
             >
-              Cancel
+              Annuler
             </Button>
             <Button 
               type="button"
@@ -141,7 +141,7 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
               disabled={isSubmitting}
               className="bg-green-600 hover:bg-green-700 text-white cursor-pointer w-36 rounded-sm"
             >
-              {isSubmitting ? "Resolving..." : "Resolve Ticket"}
+              {isSubmitting ? "Résolution..." : "Résoudre le Ticket"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -162,16 +162,16 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
             </DialogTrigger>
           </TooltipTrigger>
           <TooltipContent side="top" className="bg-gray-900 border-gray-700 text-white text-sm">
-            <div className="font-medium">Cancel Ticket</div>
-            <div className="text-xs text-gray-300 mt-1">Mark ticket as cancelled</div>
+            <div className="font-medium">Annuler le Ticket</div>
+            <div className="text-xs text-gray-300 mt-1">Marquer le ticket comme annulé</div>
           </TooltipContent>
         </Tooltip>
 
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Cancel Ticket</DialogTitle>
+            <DialogTitle>Annuler le Ticket</DialogTitle>
             <DialogDescription>
-              Are you sure you want to cancel this ticket? This action cannot be undone.
+              Êtes-vous sûr de vouloir annuler ce ticket ? Cette action ne peut pas être annulée.
             </DialogDescription>
           </DialogHeader>
 
@@ -183,7 +183,7 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
               disabled={isSubmitting}
               className="rounded-sm"
             >
-              Keep Ticket
+              Garder le Ticket
             </Button>
             <Button 
               type="button"
@@ -191,7 +191,7 @@ export function ResolutionControls({ ticketId, status, className }: ResolutionCo
               disabled={isSubmitting}
               className="bg-red-600 hover:bg-red-700 text-white cursor-pointer w-36 rounded-sm"
             >
-              {isSubmitting ? "Cancelling..." : "Cancel Ticket"}
+              {isSubmitting ? "Annulation..." : "Annuler le Ticket"}
             </Button>
           </DialogFooter>
         </DialogContent>

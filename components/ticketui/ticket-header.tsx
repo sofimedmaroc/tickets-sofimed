@@ -97,14 +97,14 @@ export function TicketHeader({
     try {
       const result = await removeTicketParticipant(ticketId, type, value)
       if (result.success) {
-        toast.success('Participant removed successfully! 👥', { id: loadingToast })
+        toast.success('Participant supprimé avec succès! 👥', { id: loadingToast })
         loadParticipants() // Reload participants
       } else {
-        toast.error(result.error || 'Failed to remove participant', { id: loadingToast })
+        toast.error(result.error || 'Échec de la suppression du participant', { id: loadingToast })
       }
     } catch (error) {
       console.error('Error removing participant:', error)
-      toast.error('Failed to remove participant. Please try again.', { id: loadingToast })
+      toast.error('Échec de la suppression du participant. Veuillez réessayer.', { id: loadingToast })
     } finally {
       setRemovingParticipant(null)
     }
@@ -114,7 +114,7 @@ export function TicketHeader({
     if (isUpdatingStatus) return
     
     // Show loading toast
-    const loadingToast = toast.loading(`Updating ticket status to ${actionName.toLowerCase()}...`)
+    const loadingToast = toast.loading(`Mise à jour du statut du ticket vers ${actionName.toLowerCase()}...`)
     
     setIsUpdatingStatus(true)
     try {
@@ -144,15 +144,15 @@ export function TicketHeader({
       }
 
       if (result.success) {
-        toast.success(`Ticket ${actionName.toLowerCase()} successfully! ✅`, { id: loadingToast })
+        toast.success(`Ticket ${actionName.toLowerCase()} avec succès! ✅`, { id: loadingToast })
         router.refresh() // Refresh the page to show updated status
       } else {
         console.error('Failed to update status:', result.error)
-        toast.error(result.error || 'Failed to update ticket status', { id: loadingToast })
+        toast.error(result.error || 'Échec de la mise à jour du statut du ticket', { id: loadingToast })
       }
     } catch (error) {
       console.error('Error updating status:', error)
-      toast.error('Failed to update ticket status. Please try again.', { id: loadingToast })
+      toast.error('Échec de la mise à jour du statut du ticket. Veuillez réessayer.', { id: loadingToast })
     } finally {
       setIsUpdatingStatus(false)
     }
@@ -191,39 +191,39 @@ export function TicketHeader({
     switch (status) {
       case 'open':
         actions.push(
-          { status: 'in_progress', label: 'Start Work', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
-          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          { status: 'in_progress', label: 'Commencer le Travail', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
+          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
         )
         break
       case 'in_progress':
         actions.push(
-          { status: 'pending', label: 'Mark Pending', icon: Clock, color: 'text-orange-600 hover:text-orange-700' },
-          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          { status: 'pending', label: 'Marquer en Attente', icon: Clock, color: 'text-orange-600 hover:text-orange-700' },
+          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
         )
         break
       case 'pending':
         actions.push(
-          { status: 'in_progress', label: 'Resume', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
-          { status: 'resolved', label: 'Resolve', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Cancel', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          { status: 'in_progress', label: 'Reprendre', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
+          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
         )
         break
       case 'resolved':
         actions.push(
-          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' },
-          { status: 'closed', label: 'Close', icon: Pause, color: 'text-gray-600 hover:text-gray-700' }
+          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' },
+          { status: 'closed', label: 'Fermer', icon: Pause, color: 'text-gray-600 hover:text-gray-700' }
         )
         break
       case 'closed':
         actions.push(
-          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
         )
         break
       case 'cancelled':
         actions.push(
-          { status: 'open', label: 'Reopen', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
         )
         break
     }
@@ -256,7 +256,7 @@ export function TicketHeader({
                     <MessageSquare className="h-3 w-3" /> Messages
                   </TabsTrigger>
                   <TabsTrigger value="timeline" className="h-6 px-2 text-xs cursor-pointer">
-                    <GitBranch className="h-3 w-3" /> Timeline
+                    <GitBranch className="h-3 w-3" /> Chronologie
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -301,7 +301,7 @@ export function TicketHeader({
 
               {/* Ticket Participants */}
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600 font-medium">Participants:</span>
+                <span className="text-sm text-gray-600 font-medium">Participants :</span>
               
               {isLoading ? (
                 <div className="flex gap-1">

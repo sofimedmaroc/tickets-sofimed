@@ -74,34 +74,34 @@ async function DepartmentsStats() {
   return (
     <div className="grid gap-4 md:grid-cols-4">
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Total Departments</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Total des Départements</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalDepartments}</h3>
-          <span className="text-sm text-gray-500">depts</span>
+          <span className="text-sm text-gray-500">dépts</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Active Rate</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Taux d'Activité</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{activePercentage}%</h3>
-          <span className="text-sm text-gray-500">from {totalDepartments} depts</span>
+          <span className="text-sm text-gray-500">sur {totalDepartments} dépts</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">User Distribution</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Répartition des Utilisateurs</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{userDistribution}</h3>
-          <span className="text-sm text-gray-500">users per dept</span>
+          <span className="text-sm text-gray-500">utilisateurs par dépt</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Total Coverage</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Couverture Totale</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalUsers}</h3>
-          <span className="text-sm text-gray-500">users total</span>
+          <span className="text-sm text-gray-500">utilisateurs total</span>
         </div>
       </div>
     </div>
@@ -129,9 +129,9 @@ export default async function DepartmentsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Departments</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Départements</h1>
           <p className="text-muted-foreground">
-            Manage your organization's departments and structure
+            Gérez les départements et la structure de votre organisation
           </p>
         </div>
       </div>

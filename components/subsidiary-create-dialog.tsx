@@ -60,7 +60,7 @@ export function SubsidiaryCreateDialog() {
     console.log('✅ Loading state should now be visible')
 
     // Show loading toast
-    const loadingToast = toast.loading('Creating subsidiary...')
+    const loadingToast = toast.loading('Création de la filiale...')
 
     try {
       if (selectedFiles && selectedFiles[0]) {
@@ -79,7 +79,7 @@ export function SubsidiaryCreateDialog() {
       }
 
       // Success!
-      toast.success('Subsidiary created successfully! 🏢', { id: loadingToast })
+      toast.success('Filiale créée avec succès! 🏢', { id: loadingToast })
 
       // Reset form and close dialog
       setIsDialogOpen(false)
@@ -89,7 +89,7 @@ export function SubsidiaryCreateDialog() {
 
     } catch (error) {
       console.error('Error creating subsidiary:', error)
-      toast.error('Failed to create subsidiary. Please try again.', { id: loadingToast })
+      toast.error('Échec de la création de la filiale. Veuillez réessayer.', { id: loadingToast })
       setIsLoading(false)
     }
   }
@@ -105,14 +105,14 @@ export function SubsidiaryCreateDialog() {
       <DialogTrigger asChild>
         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
-          Add Subsidiary
+          Ajouter Filiale
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Add New Subsidiary</DialogTitle>
+          <DialogTitle>Ajouter une Nouvelle Filiale</DialogTitle>
           <DialogDescription>
-            Create a new subsidiary or location for your organization.
+            Créer une nouvelle filiale ou localisation pour votre organisation.
           </DialogDescription>
         </DialogHeader>
 
@@ -136,12 +136,12 @@ export function SubsidiaryCreateDialog() {
                 <DropzoneEmptyState>
                   <div className="flex flex-col items-center space-y-2">
                     <Building className="h-8 w-8 text-muted-foreground" />
-                    <p className="text-sm font-medium">Upload Logo</p>
+                    <p className="text-sm font-medium">Télécharger le Logo</p>
                     <p className="text-xs text-muted-foreground">
-                      Drag and drop or click to upload
+                      Glisser-déposer ou cliquer pour télécharger
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      JPG, PNG, WebP up to 5MB
+                      JPG, PNG, WebP jusqu'à 5MB
                     </p>
                   </div>
                 </DropzoneEmptyState>
@@ -154,18 +154,18 @@ export function SubsidiaryCreateDialog() {
                         className="h-16 w-16 rounded-lg object-cover"
                       />
                       <div className="text-center">
-                        <p className="text-sm font-medium">Logo Selected</p>
+                        <p className="text-sm font-medium">Logo Sélectionné</p>
                         <p className="text-xs text-muted-foreground">
-                          Click to change logo
+                          Cliquer pour changer le logo
                         </p>
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center space-y-2">
                       <Building className="h-6 w-6 text-muted-foreground" />
-                      <p className="text-sm font-medium">Logo Selected</p>
+                      <p className="text-sm font-medium">Logo Sélectionné</p>
                       <p className="text-xs text-muted-foreground">
-                        Click to change logo
+                        Cliquer pour changer le logo
                       </p>
                     </div>
                   )}
@@ -175,11 +175,11 @@ export function SubsidiaryCreateDialog() {
 
             {/* Subsidiary Name */}
             <div className="space-y-2">
-              <Label htmlFor="name">Subsidiary Name *</Label>
+              <Label htmlFor="name">Nom de la Filiale *</Label>
               <Input
                 id="name"
                 name="name"
-                placeholder="Branch Office - City"
+                placeholder="Bureau Régional - Ville"
                 required
                 className="border-gray-400 rounded-sm"
               />
@@ -188,7 +188,7 @@ export function SubsidiaryCreateDialog() {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
-              Cancel
+              Annuler
             </Button>
             <Button
               type="submit"
@@ -196,7 +196,7 @@ export function SubsidiaryCreateDialog() {
               className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Creating...' : 'Create Subsidiary'}
+              {isLoading ? 'Création...' : 'Créer Filiale'}
               {/* {isLoading && <span className="ml-1 text-xs">[LOADING]</span>} */}
             </Button>
 

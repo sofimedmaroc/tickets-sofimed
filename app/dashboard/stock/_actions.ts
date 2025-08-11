@@ -538,7 +538,8 @@ export async function getStockStatistics() {
       total_models: stats?.length || 0,
       total_assignments: stats?.reduce((sum, model) => sum + (model.total_assignments || 0), 0) || 0,
       active_assignments: stats?.reduce((sum, model) => sum + (model.active_assignments || 0), 0) || 0,
-      total_value: stats?.reduce((sum, model) => sum + (model.total_value || 0), 0) || 0
+      total_value: stats?.reduce((sum, model) => sum + (model.total_value || 0), 0) || 0,
+      purchase_price: stats?.reduce((sum, model) => sum + (model.purchase_price || 0), 0) || 0,
     }
 
     return { stats: stats || [], totals }

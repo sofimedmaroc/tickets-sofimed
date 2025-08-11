@@ -64,7 +64,7 @@ export function UserCreateDialog() {
     await new Promise(resolve => setTimeout(resolve, 100))
     
     // Show loading toast
-    const loadingToast = toast.loading('Creating user account...')
+    const loadingToast = toast.loading('Création du compte utilisateur...')
     
     try {
       if (selectedFiles && selectedFiles[0]) {
@@ -87,7 +87,7 @@ export function UserCreateDialog() {
       }
       
       // Success!
-      toast.success('User created successfully! 🎉', { id: loadingToast })
+      toast.success('Utilisateur créé avec succès! 🎉', { id: loadingToast })
       
       // Reset form and close dialog
       setIsDialogOpen(false)
@@ -100,7 +100,7 @@ export function UserCreateDialog() {
       
     } catch (error) {
       console.error('Error creating user:', error)
-      toast.error('Failed to create user. Please try again.', { id: loadingToast })
+      toast.error('Échec de la création de l\'utilisateur. Veuillez réessayer.', { id: loadingToast })
       setIsLoading(false)
     }
   }
@@ -119,14 +119,14 @@ export function UserCreateDialog() {
       <DialogTrigger asChild>
         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
-          Add User
+          Ajouter Utilisateur
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Add New User</DialogTitle>
+          <DialogTitle>Ajouter un Nouvel Utilisateur</DialogTitle>
           <DialogDescription>
-            Create a new user account. They will receive an email with login instructions.
+            Créer un nouveau compte utilisateur. Ils recevront un email avec les instructions de connexion.
           </DialogDescription>
         </DialogHeader>
         
@@ -150,12 +150,12 @@ export function UserCreateDialog() {
                 <DropzoneEmptyState>
                   <div className="flex flex-col items-center space-y-2">
                     {/* <User className="h-12 w-12 text-muted-foreground" /> */}
-                    <p className="text-sm font-medium">Upload Profile Photo</p>
+                    <p className="text-sm font-medium">Télécharger la Photo de Profil</p>
                     <p className="text-xs text-muted-foreground">
-                      Drag and drop or click to upload
+                      Glisser-déposer ou cliquer pour télécharger
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      JPG, PNG, WebP up to 5MB
+                      JPG, PNG, WebP jusqu'à 5MB
                     </p>
                   </div>
                 </DropzoneEmptyState>
@@ -168,18 +168,18 @@ export function UserCreateDialog() {
                         className="h-16 w-16 rounded-full object-cover"
                       />
                       <div className="text-center">
-                        <p className="text-sm font-medium">Photo Selected</p>
+                        <p className="text-sm font-medium">Photo Sélectionnée</p>
                         <p className="text-xs text-muted-foreground">
-                          Click to change photo
+                          Cliquer pour changer la photo
                         </p>
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center space-y-2">
                       <User className="h-6 w-6 text-muted-foreground" />
-                      <p className="text-sm font-medium">Photo Selected</p>
+                      <p className="text-sm font-medium">Photo Sélectionnée</p>
                       <p className="text-xs text-muted-foreground">
-                        Click to change photo
+                        Cliquer pour changer la photo
                       </p>
                     </div>
                   )}
@@ -190,11 +190,11 @@ export function UserCreateDialog() {
             {/* Basic Information */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="full_name">Full Name *</Label>
+                <Label htmlFor="full_name">Nom Complet *</Label>
                 <Input
                   id="full_name"
                   name="full_name"
-                  placeholder="John Doe"
+                  placeholder="Jean Dupont"
                   required
                   className="border-gray-400 rounded-sm "
                 />
@@ -205,7 +205,7 @@ export function UserCreateDialog() {
                   id="email"
                   name="email"
                   type="email"
-                  placeholder="john.doe@company.com"
+                  placeholder="jean.dupont@entreprise.com"
                   required
                   className="border-gray-400 rounded-sm "
                 />
@@ -215,10 +215,10 @@ export function UserCreateDialog() {
             {/* Department and Subsidiary */}
                           <div className="grid grid-cols-2 gap-4 pt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="department">Department *</Label>
+                  <Label htmlFor="department">Département *</Label>
                   <Select value={department} onValueChange={setDepartment} required>
                     <SelectTrigger className="w-full border-gray-400 rounded-sm ">
-                      <SelectValue placeholder="Select department" />
+                      <SelectValue placeholder="Sélectionner un département" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="IT">IT</SelectItem>
@@ -231,16 +231,16 @@ export function UserCreateDialog() {
                   </Select>
                 </div>
                               <div className="space-y-2">
-                  <Label htmlFor="subsidiary">Subsidiary *</Label>
+                  <Label htmlFor="subsidiary">Filiale *</Label>
                   <Select value={subsidiary} onValueChange={setSubsidiary} required>
                     <SelectTrigger className="w-full border-gray-400 rounded-sm">
-                      <SelectValue placeholder="Select subsidiary" />
+                      <SelectValue placeholder="Sélectionner une filiale" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="HQ">Headquarters</SelectItem>
-                      <SelectItem value="Branch A">Branch A</SelectItem>
-                      <SelectItem value="Branch B">Branch B</SelectItem>
-                      <SelectItem value="Remote">Remote</SelectItem>
+                      <SelectItem value="HQ">Siège Social</SelectItem>
+                      <SelectItem value="Branch A">Succursale A</SelectItem>
+                      <SelectItem value="Branch B">Succursale B</SelectItem>
+                      <SelectItem value="Remote">Télétravail</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -248,11 +248,11 @@ export function UserCreateDialog() {
 
             {/* Job Title */}
             <div className="space-y-2  pt-4">
-              <Label htmlFor="job_title">Job Title</Label>
+              <Label htmlFor="job_title">Poste</Label>
               <Input
                 id="job_title"
                 name="job_title"
-                placeholder="Senior Developer"
+                placeholder="Développeur Senior"
                 className="border-gray-400 rounded-sm"
               />
             </div>
@@ -260,25 +260,25 @@ export function UserCreateDialog() {
             {/* Phone and Role */}
             <div className="grid grid-cols-2 gap-4  pt-4">
               <div className="space-y-2">
-                <Label htmlFor="phone_number">Phone Number</Label>
+                <Label htmlFor="phone_number">Numéro de Téléphone</Label>
                 <Input
                   id="phone_number"
                   name="phone_number"
                   type="tel"
-                  placeholder="+1234567890"
+                  placeholder="+33123456789"
                   className="border-gray-400 rounded-sm "
                 />
               </div>
                               <div className="space-y-2">
-                  <Label htmlFor="role">Role *</Label>
+                  <Label htmlFor="role">Rôle *</Label>
                   <Select value={role} onValueChange={setRole} required>
                     <SelectTrigger className="w-full border-gray-400 rounded-sm ">
-                      <SelectValue placeholder="Select role" />
+                      <SelectValue placeholder="Sélectionner un rôle" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="user">User</SelectItem>
+                      <SelectItem value="user">Utilisateur</SelectItem>
                       <SelectItem value="agent">Agent</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="admin">Administrateur</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -287,7 +287,7 @@ export function UserCreateDialog() {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
-              Cancel
+              Annuler
             </Button>
             <Button 
               type="submit" 
@@ -295,7 +295,7 @@ export function UserCreateDialog() {
               className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Creating...' : 'Create User'}
+              {isLoading ? 'Création...' : 'Créer Utilisateur'}
             </Button>
           </DialogFooter>
         </form>

@@ -299,7 +299,7 @@ export async function getStockStatistics() {
 
     if (error) {
       console.error("Error fetching stock statistics:", error)
-      return {}
+      return { stats: [], totals: { total_models: 0, total_assignments: 0, active_assignments: 0, total_value: 0 } }
     }
 
     // Calculate totals
@@ -313,7 +313,7 @@ export async function getStockStatistics() {
     return { stats: stats || [], totals }
   } catch (error) {
     console.error("Error in getStockStatistics:", error)
-    return { stats: [], totals: {} }
+    return { stats: [], totals: { total_models: 0, total_assignments: 0, active_assignments: 0, total_value: 0 } }
   }
 }
 

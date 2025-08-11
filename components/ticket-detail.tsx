@@ -46,8 +46,8 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
 
   // Helper function to format joined date
   const formatJoinedDate = (createdAt: string) => {
-    if (!createdAt) return "Unknown"
-    return new Date(createdAt).toLocaleDateString('en-US', { 
+    if (!createdAt) return "Inconnu"
+    return new Date(createdAt).toLocaleDateString('fr-FR', { 
       year: 'numeric', 
       month: 'short' 
     })
@@ -68,7 +68,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       attachments = []
     }
 
-    const senderName = msg.sender?.full_name || "Unknown User"
+    const senderName = msg.sender?.full_name || "Utilisateur Inconnu"
     const senderEmail = msg.sender?.email || ""
     const senderId = msg.sender?.id || msg.sender_id || ""
     // console.log("this is sample of sender", msg.sender)
@@ -83,7 +83,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
           name: senderName,
           email: senderEmail,
           role: msg.sender?.role || "User",
-          department: msg.sender?.department || "Unknown",
+          department: msg.sender?.department || "Inconnu",
           joinedDate: formatJoinedDate(msg.sender?.created_at),
           ticketsCreated: msg.sender?.tickets_created || 0
         }
@@ -97,7 +97,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
 
   // Get the ticket creator for reply-to
   const ticketCreator = ticketData.creator ? {
-    name: ticketData.creator.full_name || "Unknown User",
+    name: ticketData.creator.full_name || "Utilisateur Inconnu",
     email: ticketData.creator.email || "",
     initials: ticketData.creator.full_name ? 
       ticketData.creator.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 
@@ -108,7 +108,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
     if (isSubmitting || !content.plainText.trim()) return
     
     // Show loading toast
-    const loadingToast = toast.loading('Sending message...')
+    const loadingToast = toast.loading('Envoi du message...')
     
     setIsSubmitting(true)
     try {
@@ -118,7 +118,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       let attachmentData: any[] = []
       if (content.attachments && content.attachments.length > 0) {
         console.log("📁 Uploading attachments...")
-        toast.loading('Uploading attachments...', { id: loadingToast })
+        toast.loading('Téléchargement des pièces jointes...', { id: loadingToast })
         
         // Import the upload function dynamically
         const { uploadTicketAttachments } = await import("@/app/dashboard/tickets/_actions")
@@ -134,7 +134,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
             console.log("✅ Attachments uploaded successfully")
           } else {
             console.error("❌ Failed to upload attachments:", uploadResult.error)
-            toast.error(uploadResult.error || "Failed to upload attachments", { id: loadingToast })
+            toast.error(uploadResult.error || "Échec du téléchargement des pièces jointes", { id: loadingToast })
             return
           }
         }
@@ -148,7 +148,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
       )
       
       if (result.success) {
-        toast.success('Message sent successfully! 💬', { id: loadingToast })
+        toast.success('Message envoyé avec succès! 💬', { id: loadingToast })
         
         // Clear the editor
         setEditorContent("")
@@ -158,11 +158,11 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
         router.refresh()
       } else {
         console.error("Failed to send message:", result.error)
-        toast.error(result.error || 'Failed to send message', { id: loadingToast })
+        toast.error(result.error || 'Échec de l\'envoi du message', { id: loadingToast })
       }
     } catch (error) {
       console.error("Error sending message:", error)
-      toast.error('Failed to send message. Please try again.', { id: loadingToast })
+      toast.error('Échec de l\'envoi du message. Veuillez réessayer.', { id: loadingToast })
     } finally {
       setIsSubmitting(false)
     }
@@ -204,10 +204,10 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
         {/* Ticket Header */}
         <TicketHeader
           ticketId={ticketId}
-          title={ticketData.title || "Untitled Ticket"}
+          title={ticketData.title || "Ticket Sans Titre"}
           createdAt={ticketData.created_at ? 
-            `Created ${new Date(ticketData.created_at).toLocaleDateString()}` : 
-            "Created recently"}
+            `Créé le ${new Date(ticketData.created_at).toLocaleDateString()}` : 
+            "Créé récemment"}
           status={ticketData.status || "open"}
           priority={ticketData.priority || "medium"}
           department={ticketData.department || "general"}
@@ -226,8 +226,8 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
             <TicketEditor
               replyTo={ticketCreator || undefined}
               placeholder={ticketCreator ? 
-                `Hi ${ticketCreator.name.split(' ')[0]},\n\nThank you for contacting us. How can we help you with this issue?\n\nBest regards` :
-                "Type your message here..."
+                `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement` :
+                "Tapez votre message ici..."
               }
               onSubmit={handleSubmitMessage}
               loading={isSubmitting}
@@ -240,7 +240,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
             {timelineLoading ? (
               <div className="flex items-center justify-center h-full">
                 <Loader className="h-8 w-8 animate-spin text-gray-500" />
-                <span className="ml-2 text-gray-500">Loading timeline...</span>
+                <span className="ml-2 text-gray-500">Chargement de la chronologie...</span>
               </div>
             ) : ( 
               <TicketTimeline 

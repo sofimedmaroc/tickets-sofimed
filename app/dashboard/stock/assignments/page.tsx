@@ -69,52 +69,52 @@ async function AssignmentStats() {
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Total Assignments</h3>
+          <h3 className="tracking-tight text-sm font-medium">Total des Attributions</h3>
           <Package className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{assignmentStats.total_assignments}</div>
           <p className="text-xs text-muted-foreground">
-            All time assignments
+            Attributions totales
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Active Assignments</h3>
+          <h3 className="tracking-tight text-sm font-medium">Attributions Actives</h3>
           <Users className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{assignmentStats.active_assignments}</div>
           <p className="text-xs text-muted-foreground">
-            Currently assigned
+            Actuellement attribuées
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Stock Models</h3>
+          <h3 className="tracking-tight text-sm font-medium">Modèles de Stock</h3>
           <Building className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{assignmentStats.total_models}</div>
           <p className="text-xs text-muted-foreground">
-            Available models
+            Modèles disponibles
           </p>
         </div>
       </div>
       
       <div className="rounded-xl border bg-card text-card-foreground shadow">
         <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
-          <h3 className="tracking-tight text-sm font-medium">Total Value</h3>
+          <h3 className="tracking-tight text-sm font-medium">Valeur Totale</h3>
           <Calendar className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">€{assignmentStats.total_value.toLocaleString()}</div>
           <p className="text-xs text-muted-foreground">
-            Assigned items value
+            Valeur des articles attribués
           </p>
         </div>
       </div>
@@ -149,16 +149,16 @@ export default async function AssignmentsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Stock Assignments</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Attributions de Stock</h1>
           <p className="text-muted-foreground">
-            Manage equipment assignments to users
+            Gérer les attributions d'équipements aux utilisateurs
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/dashboard/stock/assignments/reports">
             <Button variant="outline" size="sm">
               <FileText className="h-4 w-4 mr-2" />
-              View Reports
+              Voir les Rapports
             </Button>
           </Link>
         </div>

@@ -31,7 +31,7 @@ export function DepartmentCreateDialog() {
     await new Promise(resolve => setTimeout(resolve, 100))
     
     // Show loading toast
-    const loadingToast = toast.loading('Creating department...')
+    const loadingToast = toast.loading('Création du département...')
     
     try {
       // TODO: Implement department creation backend
@@ -42,13 +42,13 @@ export function DepartmentCreateDialog() {
       await new Promise(resolve => setTimeout(resolve, 1500))
       
       // For now, show success (will be replaced with actual API call)
-      toast.success('Department created successfully! 🏢', { id: loadingToast })
+      toast.success('Département créé avec succès! 🏢', { id: loadingToast })
       
       setIsDialogOpen(false)
       setIsLoading(false)
     } catch (error) {
       console.error('Error creating department:', error)
-      toast.error('Failed to create department. Please try again.', { id: loadingToast })
+      toast.error('Échec de la création du département. Veuillez réessayer.', { id: loadingToast })
       setIsLoading(false)
     }
   }
@@ -62,14 +62,14 @@ export function DepartmentCreateDialog() {
       <DialogTrigger asChild>
         <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
           <Plus className="h-4 w-4" />
-          Add Department
+          Ajouter Département
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>Add New Department</DialogTitle>
+          <DialogTitle>Ajouter un Nouveau Département</DialogTitle>
           <DialogDescription>
-            Create a new department for your organization.
+            Créer un nouveau département pour votre organisation.
           </DialogDescription>
         </DialogHeader>
         
@@ -80,11 +80,11 @@ export function DepartmentCreateDialog() {
         }} className="space-y-0">
           <DialogBody>
             <div className="space-y-2">
-              <Label htmlFor="name">Department Name *</Label>
+              <Label htmlFor="name">Nom du Département *</Label>
               <Input
                 id="name"
                 name="name"
-                placeholder="Customer Service"
+                placeholder="Service Client"
                 required
                 className="border-gray-400 rounded-sm"
               />
@@ -93,7 +93,7 @@ export function DepartmentCreateDialog() {
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={resetDialog} className="rounded-sm">
-              Cancel
+              Annuler
             </Button>
             <Button 
               type="submit" 
@@ -101,7 +101,7 @@ export function DepartmentCreateDialog() {
               className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Creating...' : 'Create Department'}
+              {isLoading ? 'Création...' : 'Créer Département'}
             </Button>
           </DialogFooter>
         </form>

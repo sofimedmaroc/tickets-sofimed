@@ -75,34 +75,34 @@ async function UsersStats() {
   return (
     <div className="grid gap-4 md:grid-cols-4">
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Total Users</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Total des Utilisateurs</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalUsers}</h3>
-          <span className="text-sm text-gray-500">users</span>
+          <span className="text-sm text-gray-500">utilisateurs</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Active Rate</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Taux d'Activité</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{activePercentage}%</h3>
-          <span className="text-sm text-gray-500">from {totalUsers} users</span>
+          <span className="text-sm text-gray-500">sur {totalUsers} utilisateurs</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Department Coverage</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Couverture des Départements</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{departmentCoverage}%</h3>
-          <span className="text-sm text-gray-500">from {totalDepartments} depts</span>
+          <span className="text-sm text-gray-500">sur {totalDepartments} dépts</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-medium text-gray-600 mb-2">Admin Rate</p>
+        <p className="text-sm font-medium text-gray-600 mb-2">Taux d'Administrateurs</p>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{adminPercentage}%</h3>
-          <span className="text-sm text-gray-500">from {totalUsers} users</span>
+          <span className="text-sm text-gray-500">sur {totalUsers} utilisateurs</span>
         </div>
       </div>
     </div>
@@ -138,9 +138,9 @@ export default async function UsersPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Users</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Utilisateurs</h1>
           <p className="text-muted-foreground">
-            Manage your organization's users and permissions
+            Gérez les utilisateurs et les permissions de votre organisation
           </p>
         </div>
       </div>

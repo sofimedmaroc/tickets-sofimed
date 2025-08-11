@@ -55,36 +55,37 @@ async function StockStats() {
   const totalModels = models.length
   const activeAssignments = (stats.totals as any)?.active_assignments || 0
   const totalAssignments = (stats.totals as any)?.total_assignments || 0
-  const totalValue = (stats.totals as any)?.total_value || 0
+  const totalValue = (stats.totals as any)?.purchase_price || 0 
+  
   
   return (
     <div className="grid gap-4 md:grid-cols-4">
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Package className="h-5 w-5 text-blue-600" />
-          <p className="text-sm font-medium text-gray-600">Total Models</p>
+          <p className="text-sm font-medium text-gray-600">Total des Modèles</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalModels}</h3>
-          <span className="text-sm text-gray-500">models</span>
+          <span className="text-sm text-gray-500">modèles</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Users className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-gray-600">Active Assignments</p>
+          <p className="text-sm font-medium text-gray-600">Attributions Actives</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{activeAssignments}</h3>
-          <span className="text-sm text-gray-500">assigned</span>
+          <span className="text-sm text-gray-500">attribuées</span>
         </div>
       </div>
       
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Smartphone className="h-5 w-5 text-orange-600" />
-          <p className="text-sm font-medium text-gray-600">Total Assignments</p>
+          <p className="text-sm font-medium text-gray-600">Total des Attributions</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalAssignments}</h3>
@@ -95,13 +96,13 @@ async function StockStats() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <DollarSign className="h-5 w-5 text-purple-600" />
-          <p className="text-sm font-medium text-gray-600">Total Value</p>
+          <p className="text-sm font-medium text-gray-600">Valeur Totale</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">
-            {new Intl.NumberFormat('en-US', {
+            {new Intl.NumberFormat('fr-FR', {
               style: 'currency',
-              currency: 'USD',
+              currency: 'MAD',
               minimumFractionDigits: 0,
               maximumFractionDigits: 0
             }).format(totalValue)}
@@ -116,44 +117,44 @@ async function StockStats() {
 function StockRouteBlocks() {
   const routes = [
     {
-      title: "Stock Models",
-      description: "Manage phones, computers, and other equipment models",
+      title: "Modèles de Stock",
+      description: "Gérer les téléphones, ordinateurs et autres modèles d'équipements",
       icon: Package,
       href: "/dashboard/stock/models",
       color: "text-blue-600",
       bgColor: "bg-blue-50",
-      stats: "6 models",
-      action: "View Models"
+      stats: "6 modèles",
+      action: "Voir les Modèles"
     },
     {
-      title: "Categories",
-      description: "Organize equipment by categories and types",
+      title: "Catégories",
+      description: "Organiser les équipements par catégories et types",
       icon: Tag,
       href: "/dashboard/stock/categories",
       color: "text-green-600",
       bgColor: "bg-green-50",
-      stats: "4 categories",
-      action: "Manage Categories"
+      stats: "4 catégories",
+      action: "Gérer les Catégories"
     },
     {
-      title: "Assignments",
-      description: "Track equipment assignments to users and departments",
+      title: "Attributions",
+      description: "Suivre les attributions d'équipements aux utilisateurs et départements",
       icon: ClipboardList,
       href: "/dashboard/stock/assignments",
       color: "text-orange-600",
       bgColor: "bg-orange-50",
-      stats: "12 assignments",
-      action: "View Assignments"
+      stats: "12 attributions",
+      action: "Voir les Attributions"
     },
     {
-      title: "Reports",
-      description: "View and manage equipment problem reports",
+      title: "Rapports",
+      description: "Consulter et gérer les rapports de problèmes d'équipements",
       icon: FileText,
       href: "/dashboard/stock/assignments/reports",
       color: "text-purple-600",
       bgColor: "bg-purple-50",
-      stats: "5 reports",
-      action: "View Reports"
+      stats: "5 rapports",
+      action: "Voir les Rapports"
     }
   ]
 
@@ -201,9 +202,9 @@ export default async function StockPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Stock Management</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Gestion de Stock</h1>
           <p className="text-muted-foreground">
-            Manage phones, computers, and other equipment
+            Gérer les téléphones, ordinateurs et autres équipements
           </p>
         </div>
       </div>
@@ -218,9 +219,9 @@ export default async function StockPage() {
       {/* Route Blocks */}
       <div className="space-y-4">
         <div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Stock Management Sections</h2>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Sections de Gestion de Stock</h2>
           <p className="text-gray-600 mb-6">
-            Navigate to different sections of the stock management system
+            Naviguer vers les différentes sections du système de gestion de stock
           </p>
         </div>
         

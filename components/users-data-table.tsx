@@ -135,7 +135,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
   const handleSave = () => {
     onSave(formData)
     setOpen(false)
-    toast.success("User updated successfully")
+    toast.success("Utilisateur mis à jour avec succès")
   }
 
   return (
@@ -143,14 +143,14 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
           <IconEdit className="h-3 w-3 mr-1" />
-          Edit
+          Modifier
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Edit User</DialogTitle>
+          <DialogTitle>Modifier l'Utilisateur</DialogTitle>
           <DialogDescription>
-            Update user information and permissions.
+            Mettre à jour les informations et permissions de l'utilisateur.
           </DialogDescription>
         </DialogHeader>
 
@@ -158,7 +158,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
           {/* Basic Information */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="full_name">Full Name *</Label>
+              <Label htmlFor="full_name">Nom Complet *</Label>
               <Input
                 id="full_name"
                 value={formData.full_name}
@@ -180,7 +180,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
           {/* Department and Subsidiary */}
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="department">Department *</Label>
+              <Label htmlFor="department">Département *</Label>
               <Select value={formData.department} onValueChange={(value) => setFormData(prev => ({ ...prev, department: value }))}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
@@ -196,16 +196,16 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="subsidiary">Subsidiary *</Label>
+              <Label htmlFor="subsidiary">Filiale *</Label>
               <Select value={formData.subsidiary} onValueChange={(value) => setFormData(prev => ({ ...prev, subsidiary: value }))}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="HQ">Headquarters</SelectItem>
-                  <SelectItem value="Branch A">Branch A</SelectItem>
-                  <SelectItem value="Branch B">Branch B</SelectItem>
-                  <SelectItem value="Remote">Remote</SelectItem>
+                  <SelectItem value="HQ">Siège Social</SelectItem>
+                  <SelectItem value="Branch A">Succursale A</SelectItem>
+                  <SelectItem value="Branch B">Succursale B</SelectItem>
+                  <SelectItem value="Remote">Télétravail</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -213,7 +213,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
 
           {/* Job Title */}
           <div className="space-y-2 pt-4">
-            <Label htmlFor="job_title">Job Title</Label>
+            <Label htmlFor="job_title">Poste</Label>
             <Input
               id="job_title"
               value={formData.job_title || ''}
@@ -225,7 +225,7 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
           {/* Phone and Role */}
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="phone_number">Phone Number</Label>
+              <Label htmlFor="phone_number">Numéro de Téléphone</Label>
               <Input
                 id="phone_number"
                 value={formData.phone_number || ''}
@@ -234,15 +234,15 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="role">Role *</Label>
+              <Label htmlFor="role">Rôle *</Label>
               <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value as User['role'] }))}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="user">Utilisateur</SelectItem>
                   <SelectItem value="agent">Agent</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="admin">Administrateur</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -251,14 +251,14 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
           {/* Status */}
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="is_active">Status *</Label>
+              <Label htmlFor="is_active">Statut *</Label>
               <Select value={formData.is_active.toString()} onValueChange={(value) => setFormData(prev => ({ ...prev, is_active: value === 'true' }))}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="true">Active</SelectItem>
-                  <SelectItem value="false">Inactive</SelectItem>
+                  <SelectItem value="true">Actif</SelectItem>
+                  <SelectItem value="false">Inactif</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -270,10 +270,10 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
-            Cancel
+            Annuler
           </Button>
           <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-            Save Changes
+            Enregistrer
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -306,7 +306,7 @@ const columns: ColumnDef<User>[] = [
           (table.getIsSomePageRowsSelected() && "indeterminate")
         }
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Sélectionner tout"
         className="border-muted-foreground/30"
       />
     ),
@@ -314,7 +314,7 @@ const columns: ColumnDef<User>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label="Sélectionner la ligne"
         className="border-muted-foreground/30"
       />
     ),
@@ -324,7 +324,7 @@ const columns: ColumnDef<User>[] = [
   },
   {
     accessorKey: "full_name",
-    header: "Name",
+    header: "Nom",
     cell: ({ row }) => {
       const user = row.original
       return (
@@ -344,49 +344,49 @@ const columns: ColumnDef<User>[] = [
   },
   {
     accessorKey: "department",
-    header: "Department",
+    header: "Département",
     cell: ({ row }) => (
       <span className="text-sm text-muted-foreground">{row.original.department}</span>
     ),
   },
   {
     accessorKey: "subsidiary",
-    header: "Subsidiary",
+    header: "Filiale",
     cell: ({ row }) => (
       <span className="text-sm text-muted-foreground">{row.original.subsidiary}</span>
     ),
   },
   {
     accessorKey: "job_title",
-    header: "Job Title",
+    header: "Poste",
     cell: ({ row }) => (
       <span className="text-sm text-muted-foreground">{row.original.job_title || "—"}</span>
     ),
   },
   {
     accessorKey: "role",
-    header: "Role",
+    header: "Rôle",
     cell: ({ row }) => (
       <Badge variant="outline" className={`text-xs ${getRoleColor(row.original.role)}`}>
-        {row.original.role}
+        {row.original.role === 'admin' ? 'Administrateur' : row.original.role === 'agent' ? 'Agent' : 'Utilisateur'}
       </Badge>
     ),
   },
   {
     accessorKey: "is_active",
-    header: "Status",
+    header: "Statut",
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
         <div className={`h-2 w-2 rounded-full ${row.original.is_active ? 'bg-green-500' : 'bg-gray-500'}`} />
         <span className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-gray-500'}`}>
-          {row.original.is_active ? "Active" : "Inactive"}
+          {row.original.is_active ? "Actif" : "Inactif"}
         </span>
       </div>
     ),
   },
   {
     accessorKey: "updated_at",
-    header: "Last Updated",
+    header: "Dernière Mise à Jour",
     cell: ({ row }) => {
       const date = new Date(row.original.updated_at)
       return (
@@ -398,7 +398,7 @@ const columns: ColumnDef<User>[] = [
   },
   {
     accessorKey: "created_at",
-    header: "Created At",
+    header: "Créé le",
     cell: ({ row }) => {
       const date = new Date(row.original.created_at)
       return (
@@ -422,7 +422,7 @@ const columns: ColumnDef<User>[] = [
               className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
             >
               <IconDotsVertical className="h-4 w-4" />
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">Ouvrir le menu</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
@@ -441,15 +441,15 @@ const columns: ColumnDef<User>[] = [
                 toast.promise(
                   new Promise((resolve) => setTimeout(resolve, 1000)),
                   {
-                    loading: `Deleting ${user.full_name}...`,
-                    success: "User deleted successfully",
-                    error: "Failed to delete user",
+                    loading: `Suppression de ${user.full_name}...`,
+                    success: "Utilisateur supprimé avec succès",
+                    error: "Échec de la suppression de l'utilisateur",
                   }
                 )
               }}
             >
               <IconTrash className="h-4 w-4 mr-2" />
-              Delete
+              Supprimer
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -552,7 +552,7 @@ export function UsersDataTable({
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-2">
           <Input
-            placeholder="Filter users..."
+            placeholder="Filtrer les utilisateurs..."
             value={(table.getColumn("full_name")?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
               table.getColumn("full_name")?.setFilterValue(event.target.value)
@@ -561,12 +561,12 @@ export function UsersDataTable({
           />
           <Select defaultValue="all">
             <SelectTrigger className="w-40 h-9">
-              <SelectValue placeholder="All Users" />
+              <SelectValue placeholder="Tous les Utilisateurs" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Users</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
+              <SelectItem value="all">Tous les Utilisateurs</SelectItem>
+              <SelectItem value="active">Actifs</SelectItem>
+              <SelectItem value="inactive">Inactifs</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -575,7 +575,7 @@ export function UsersDataTable({
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-9">
                 <IconLayoutColumns className="h-4 w-4 mr-2" />
-                Columns
+                Colonnes
                 <IconChevronDown className="h-4 w-4 ml-2" />
               </Button>
             </DropdownMenuTrigger>
@@ -651,7 +651,7 @@ export function UsersDataTable({
                     colSpan={columns.length}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    No users found.
+                    Aucun utilisateur trouvé.
                   </TableCell>
                 </TableRow>
               )}
@@ -663,12 +663,12 @@ export function UsersDataTable({
       {/* Pagination */}
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} user(s) selected.
+          {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+          {table.getFilteredRowModel().rows.length} utilisateur(s) sélectionné(s).
         </div>
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Rows per page</span>
+            <span className="text-sm text-muted-foreground">Lignes par page</span>
             <Select
               value={`${table.getState().pagination.pageSize}`}
               onValueChange={(value) => {
@@ -688,7 +688,7 @@ export function UsersDataTable({
             </Select>
           </div>
           <div className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
+            Page {table.getState().pagination.pageIndex + 1} sur{" "}
             {table.getPageCount()}
           </div>
           <div className="flex items-center gap-2">
