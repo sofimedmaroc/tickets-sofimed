@@ -1,5 +1,5 @@
 [phases.setup]
-nixPkgs = ["libreoffice", "nodejs_20", "nodePackages.npm"]
+nixPkgs = ["libreoffice", "nodejs_20"]
 
 [phases.install]
 cmds = ["npm install --legacy-peer-deps"]
