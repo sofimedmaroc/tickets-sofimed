@@ -1,8 +1,8 @@
 [phases.setup]
-nixPkgs = ["libreoffice", "nodejs", "npm"]
+nixPkgs = ["libreoffice", "nodejs_20", "nodePackages.npm"]
 
 [phases.install]
-cmds = ["npm install"]
+cmds = ["npm install --legacy-peer-deps"]
 
 [phases.build]
 cmds = ["npm run build"]
@@ -12,3 +12,4 @@ cmd = "npm start"
 
 [variables]
 PATH = "/usr/bin:/usr/local/bin:/opt/libreoffice/program:$PATH"
+NPM_CONFIG_LEGACY_PEER_DEPS = "true"
