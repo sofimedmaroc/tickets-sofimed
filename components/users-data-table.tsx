@@ -32,6 +32,7 @@ import {
   IconPlus,
   IconEdit,
   IconTrash,
+  IconKey,
 } from "@tabler/icons-react"
 import {
   ColumnDef,
@@ -90,6 +91,7 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
+import { sendPasswordResetForUser } from "@/app/dashboard/users/_actions"
 
 // User type definition
 export interface User {
@@ -425,7 +427,7 @@ const columns: ColumnDef<User>[] = [
               <span className="sr-only">Ouvrir le menu</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem asChild>
               <UserEditModal
                 user={user}
@@ -433,6 +435,19 @@ const columns: ColumnDef<User>[] = [
                   console.log("Updated user:", updatedUser)
                 }}
               />
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={async () => {
+                const result = await sendPasswordResetForUser(user.id)
+                if (result?.success) {
+                  toast.success(`Email de réinitialisation envoyé à ${user.email}`)
+                } else {
+                  toast.error(result?.error || "Erreur lors de l'envoi de l'email")
+                }
+              }}
+            >
+              <IconKey className="h-4 w-4 mr-2" />
+              Réinitialiser le mot de passe
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

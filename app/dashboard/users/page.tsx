@@ -3,10 +3,16 @@ import React, { Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Building, Users } from "lucide-react"
+import { Plus, Building, Users, Key, RefreshCw } from "lucide-react"
 import { UsersDataTable, type User } from "@/components/users-data-table"
 import { getUsers, getDepartmentStats } from '@/lib/supabase-server'
 import { Separator } from "@/components/ui/separator"
+import { 
+  sendPasswordResetForUser, 
+  sendPasswordResetForAllUsers 
+} from './_actions'
+import { toast } from "sonner"
+import ResetPasswordButton from "./_components/reset-password-button"
 
 // Loading components
 function StatsCardsSkeleton() {
@@ -137,14 +143,7 @@ export default async function UsersPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Utilisateurs</h1>
-          <p className="text-muted-foreground">
-            Gérez les utilisateurs et les permissions de votre organisation
-          </p>
-        </div>
-      </div>
+      <ResetPasswordButton />
 
     
       <Separator className="my-4" />

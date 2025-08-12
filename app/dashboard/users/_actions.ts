@@ -8,6 +8,7 @@ import sharp from 'sharp'
 type ActionState = {
   error?: string
   success?: boolean
+  data?: any
 } | null
 
 /**
@@ -144,4 +145,148 @@ export async function createUserSimple(formData: FormData) {
   const result = await createUser(null, formData)
   revalidatePath("/dashboard/users")
   return result
+}
+
+/**
+ * Send password reset email for a specific user
+ */
+export async function sendPasswordResetForUser(userId: string): Promise<ActionState> {
+  try {
+    // Get user from profiles table first
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email')
+      .eq('id', userId)
+      .single()
+    
+    if (profileError || !profile) {
+      console.error("Error getting user profile:", profileError)
+      return { error: "User not found" }
+    }
+
+    // Send password reset email
+    const { error } = await supabaseAdmin.auth.admin.generateLink({
+      type: 'recovery',
+      email: profile.email!,
+      options: {
+        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`
+      }
+    })
+
+    if (error) {
+      console.error("Error sending password reset:", error)
+      return { error: error.message }
+    }
+
+    console.log(`Password reset email sent to ${profile.email}`)
+    revalidatePath("/dashboard/users")
+    return { success: true }
+    
+  } catch (error) {
+    console.error("Error in sendPasswordResetForUser:", error)
+    return { error: "Failed to send password reset" }
+  }
+}
+
+/**
+ * Send password reset email for all users
+ */
+export async function sendPasswordResetForAllUsers(): Promise<ActionState> {
+  try {
+    // Get all users from profiles table
+    const { data: profiles, error: profilesError } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email, full_name')
+    
+    if (profilesError) {
+      console.error("Error getting profiles:", profilesError)
+      return { error: profilesError.message }
+    }
+
+    if (!profiles || profiles.length === 0) {
+      return { error: "No users found" }
+    }
+    
+    console.log(`Found ${profiles.length} users in profiles table`)
+    
+    // Send password reset emails to all users
+    const resetPromises = profiles.map(async (profile: any) => {
+      try {
+        const { error } = await supabaseAdmin.auth.admin.generateLink({
+          type: 'recovery',
+          email: profile.email!,
+          options: {
+            redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`
+          }
+        })
+        
+        if (error) {
+          console.error(`Error sending reset to ${profile.email}:`, error)
+          return { email: profile.email, full_name: profile.full_name, success: false, error: error.message }
+        }
+        
+        return { email: profile.email, full_name: profile.full_name, success: true }
+      } catch (error) {
+        console.error(`Error processing reset for ${profile.email}:`, error)
+        return { email: profile.email, full_name: profile.full_name, success: false, error: "Unknown error" }
+      }
+    })
+
+    const results = await Promise.all(resetPromises)
+    console.log('results', results)
+    const successful = results.filter(r => r.success).length
+    const failed = results.filter(r => !r.success).length
+
+    console.log(`Password reset emails sent: ${successful} successful, ${failed} failed`)
+    revalidatePath("/dashboard/users")
+    
+    if (failed > 0) {
+      return { 
+        success: true, 
+        data: { 
+          message: `Password reset emails sent: ${successful} successful, ${failed} failed`,
+          results 
+        } 
+      }
+    }
+    
+    return { 
+      success: true, 
+      data: { 
+        message: `Password reset emails sent successfully to ${successful} users`,
+        results 
+      } 
+    }
+    
+  } catch (error) {
+    console.error("Error in sendPasswordResetForAllUsers:", error)
+    return { error: "Failed to send password reset emails" }
+  }
+}
+
+/**
+ * Get user details for password reset
+ */
+export async function getUserForPasswordReset(userId: string) {
+  try {
+    const { data: profile, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email, full_name')
+      .eq('id', userId)
+      .single()
+    
+    if (error || !profile) {
+      console.error("Error getting user profile:", error)
+      return null
+    }
+
+    return {
+      id: profile.id,
+      email: profile.email,
+      full_name: profile.full_name || 'Unknown'
+    }
+  } catch (error) {
+    console.error("Error in getUserForPasswordReset:", error)
+    return null
+  }
 } 
