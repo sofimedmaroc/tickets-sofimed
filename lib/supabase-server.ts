@@ -180,3 +180,262 @@ export const getSubsidiaryStats = cache(async () => {
 
   return subsidiaryStats || []
 }) 
+
+// Enhanced dashboard stats with equipment reports and logs
+export const getEnhancedDashboardStats = cache(async () => {
+  const supabase = createServerSupabaseClient()
+
+  // Parallel fetch for better performance
+  const [
+    usersResult, 
+    ticketsResult, 
+    departmentsResult, 
+    subsidiariesResult,
+    equipmentReportsResult,
+    systemLogsResult,
+    stockStatsResult
+  ] = await Promise.allSettled([
+    supabase.from('profiles').select('id, is_active, created_at', { count: 'exact' }),
+    supabase.from('tickets').select('id, status, priority, created_at', { count: 'exact' }),
+    supabase.from('departments').select('id', { count: 'exact' }),
+    supabase.from('subsidiaries').select('id', { count: 'exact' }),
+    supabase.from('equipment_reports').select('id, report_status, report_date', { count: 'exact' }),
+    supabase.from('system_logs').select('id, action, created_at', { count: 'exact' }),
+    supabase.from('stock_model_stats').select('*')
+  ])
+
+  const stats = {
+    users: {
+      total: 0,
+      active: 0,
+      newThisMonth: 0,
+    },
+    tickets: {
+      total: 0,
+      open: 0,
+      closed: 0,
+      high_priority: 0,
+      newThisWeek: 0,
+    },
+    departments: {
+      total: 0,
+    },
+    subsidiaries: {
+      total: 0,
+    },
+    equipment: {
+      total_reports: 0,
+      pending_reports: 0,
+      approved_reports: 0,
+      rejected_reports: 0,
+    },
+    system: {
+      total_logs: 0,
+      logs_today: 0,
+      logs_this_week: 0,
+    },
+    stock: {
+      total_models: 0,
+      total_assignments: 0,
+      active_assignments: 0,
+      total_value: 0,
+    }
+  }
+
+  // Process users stats
+  if (usersResult.status === 'fulfilled' && usersResult.value.data) {
+    stats.users.total = usersResult.value.count || 0
+    stats.users.active = usersResult.value.data.filter(u => u.is_active).length
+    
+    // New users this month
+    const thisMonth = new Date()
+    thisMonth.setDate(1)
+    thisMonth.setHours(0, 0, 0, 0)
+    stats.users.newThisMonth = usersResult.value.data.filter(u => 
+      new Date(u.created_at) >= thisMonth
+    ).length
+  }
+
+  // Process tickets stats
+  if (ticketsResult.status === 'fulfilled' && ticketsResult.value.data) {
+    stats.tickets.total = ticketsResult.value.count || 0
+    stats.tickets.open = ticketsResult.value.data.filter(t => t.status === 'open').length
+    stats.tickets.closed = ticketsResult.value.data.filter(t => t.status === 'closed').length
+    stats.tickets.high_priority = ticketsResult.value.data.filter(t => t.priority === 'high').length
+    
+    // New tickets this week
+    const thisWeek = new Date()
+    thisWeek.setDate(thisWeek.getDate() - 7)
+    stats.tickets.newThisWeek = ticketsResult.value.data.filter(t => 
+      new Date(t.created_at) >= thisWeek
+    ).length
+  }
+
+  // Process departments stats
+  if (departmentsResult.status === 'fulfilled') {
+    stats.departments.total = departmentsResult.value.count || 0
+  }
+
+  // Process subsidiaries stats
+  if (subsidiariesResult.status === 'fulfilled') {
+    stats.subsidiaries.total = subsidiariesResult.value.count || 0
+  }
+
+  // Process equipment reports stats
+  if (equipmentReportsResult.status === 'fulfilled' && equipmentReportsResult.value.data) {
+    stats.equipment.total_reports = equipmentReportsResult.value.count || 0
+    stats.equipment.pending_reports = equipmentReportsResult.value.data.filter(r => r.report_status === 'submitted').length
+    stats.equipment.approved_reports = equipmentReportsResult.value.data.filter(r => r.report_status === 'approved').length
+    stats.equipment.rejected_reports = equipmentReportsResult.value.data.filter(r => r.report_status === 'rejected').length
+  }
+
+  // Process system logs stats
+  if (systemLogsResult.status === 'fulfilled' && systemLogsResult.value.data) {
+    stats.system.total_logs = systemLogsResult.value.count || 0
+    
+    // Logs today
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    stats.system.logs_today = systemLogsResult.value.data.filter(l => 
+      new Date(l.created_at) >= today
+    ).length
+    
+    // Logs this week
+    const thisWeek = new Date()
+    thisWeek.setDate(thisWeek.getDate() - 7)
+    stats.system.logs_this_week = systemLogsResult.value.data.filter(l => 
+      new Date(l.created_at) >= thisWeek
+    ).length
+  }
+
+  // Process stock stats
+  if (stockStatsResult.status === 'fulfilled' && stockStatsResult.value.data) {
+    stats.stock.total_models = stockStatsResult.value.data.length
+    stats.stock.total_assignments = stockStatsResult.value.data.reduce((sum, model) => sum + (model.total_assignments || 0), 0)
+    stats.stock.active_assignments = stockStatsResult.value.data.reduce((sum, model) => sum + (model.active_assignments || 0), 0)
+    stats.stock.total_value = stockStatsResult.value.data.reduce((sum, model) => sum + (model.total_value || 0), 0)
+  }
+
+  return stats
+})
+
+// Get ticket status distribution for charts
+export const getTicketStatusDistribution = cache(async () => {
+  const supabase = createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('tickets')
+    .select('status, priority')
+
+  if (error) {
+    console.error('Error fetching ticket status distribution:', error)
+    return []
+  }
+
+  const statusCounts = data?.reduce((acc, ticket) => {
+    acc[ticket.status] = (acc[ticket.status] || 0) + 1
+    return acc
+  }, {} as Record<string, number>) || {}
+
+  return Object.entries(statusCounts).map(([status, count]) => ({
+    status,
+    count
+  }))
+})
+
+// Get equipment report status distribution
+export const getEquipmentReportDistribution = cache(async () => {
+  const supabase = createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('equipment_reports')
+    .select('report_status')
+
+  if (error) {
+    console.error('Error fetching equipment report distribution:', error)
+    return []
+  }
+
+  const statusCounts = data?.reduce((acc, report) => {
+    acc[report.report_status] = (acc[report.report_status] || 0) + 1
+    return acc
+  }, {} as Record<string, number>) || {}
+
+  return Object.entries(statusCounts).map(([status, count]) => ({
+    status,
+    count
+  }))
+})
+
+// Get recent system activity
+export const getRecentSystemActivity = cache(async (limit = 10) => {
+  const supabase = createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('logs')
+    .select(`
+      id,
+      action,
+      description,
+      created_at,
+      user_id,
+      profiles(full_name, email, avatar_url)
+    `)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) {
+    console.error('Error fetching recent system activity:', error)
+    return []
+  }
+
+  return data || []
+})
+
+// Get stock model distribution
+export const getStockModelDistribution = cache(async () => {
+  const supabase = createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('stock_model_stats')
+    .select('name, active_assignments, total_assignments, total_value')
+
+  if (error) {
+    console.error('Error fetching stock model distribution:', error)
+    return []
+  }
+
+  return data || []
+})
+
+// Get monthly ticket trends
+export const getMonthlyTicketTrends = cache(async () => {
+  const supabase = createServerSupabaseClient()
+
+  const { data, error } = await supabase
+    .from('tickets')
+    .select('created_at, status')
+
+  if (error) {
+    console.error('Error fetching monthly ticket trends:', error)
+    return []
+  }
+
+  // Group by month
+  const monthlyData = data?.reduce((acc, ticket) => {
+    const date = new Date(ticket.created_at)
+    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    
+    if (!acc[monthKey]) {
+      acc[monthKey] = { month: monthKey, total: 0, open: 0, closed: 0 }
+    }
+    
+    acc[monthKey].total++
+    if (ticket.status === 'open') acc[monthKey].open++
+    if (ticket.status === 'closed') acc[monthKey].closed++
+    
+    return acc
+  }, {} as Record<string, { month: string; total: number; open: number; closed: number }>) || {}
+
+  return Object.values(monthlyData).sort((a, b) => a.month.localeCompare(b.month))
+}) 

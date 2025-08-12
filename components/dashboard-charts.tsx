@@ -1,0 +1,238 @@
+"use client"
+
+import { Pie, PieChart, Sector, Bar, BarChart, XAxis, YAxis } from "recharts"
+import { PieSectorDataItem } from "recharts/types/polar/Pie"
+import {
+  ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { PieChart as PieChartIcon, BarChart3, Package } from "lucide-react"
+
+interface TicketStatusData {
+  status: string
+  count: number
+}
+
+interface EquipmentReportData {
+  status: string
+  count: number
+}
+
+interface StockModelData {
+  name: string
+  active_assignments?: number
+  total_assignments?: number
+}
+
+// Ticket Status Chart with Pie Chart
+export function TicketStatusChart({ data }: { data: TicketStatusData[] }) {
+  const chartData = data.map((item) => ({
+    status: item.status,
+    count: item.count,
+    fill: item.status === 'open' ? 'var(--color-open)' : 
+          item.status === 'closed' ? 'var(--color-closed)' : 
+          item.status === 'in_progress' ? 'var(--color-in_progress)' : 'var(--color-pending)'
+  }))
+
+  const chartConfig = {
+    count: {
+      label: "Tickets",
+    },
+    open: {
+      label: "Open",
+      color: "var(--chart-1)",
+    },
+    closed: {
+      label: "Closed", 
+      color: "var(--chart-2)",
+    },
+    in_progress: {
+      label: "In Progress",
+      color: "var(--chart-3)",
+    },
+    pending: {
+      label: "Pending",
+      color: "var(--chart-4)",
+    },
+  } satisfies ChartConfig
+
+  return (
+    <Card className="flex flex-col">
+      <CardHeader className="items-center pb-0">
+        <CardTitle className="flex items-center gap-2">
+          <PieChartIcon className="h-5 w-5" />
+          Ticket Status Distribution
+        </CardTitle>
+        <CardDescription>Breakdown of tickets by current status</CardDescription>
+      </CardHeader>
+      <CardContent className="flex-1 pb-0">
+        <ChartContainer
+          config={chartConfig}
+          className="mx-auto aspect-square max-h-[250px]"
+        >
+          <PieChart>
+            <ChartTooltip
+              cursor={false}
+              content={<ChartTooltipContent hideLabel />}
+            />
+            <Pie
+              data={chartData}
+              dataKey="count"
+              nameKey="status"
+              innerRadius={60}
+              strokeWidth={5}
+              activeIndex={0}
+              activeShape={({
+                outerRadius = 0,
+                ...props
+              }: PieSectorDataItem) => (
+                <Sector {...props} outerRadius={outerRadius + 10} />
+              )}
+            />
+          </PieChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  )
+}
+
+// Equipment Reports Chart with Bar Chart
+export function EquipmentReportsChart({ data }: { data: EquipmentReportData[] }) {
+  const chartData = data.map((item) => ({
+    status: item.status,
+    count: item.count,
+    fill: item.status === 'submitted' ? 'var(--color-submitted)' : 
+          item.status === 'approved' ? 'var(--color-approved)' : 
+          item.status === 'rejected' ? 'var(--color-rejected)' : 
+          item.status === 'draft' ? 'var(--color-draft)' : 'var(--color-other)'
+  }))
+
+  const chartConfig = {
+    count: {
+      label: "Reports",
+    },
+    submitted: {
+      label: "Submitted",
+      color: "var(--chart-1)",
+    },
+    approved: {
+      label: "Approved",
+      color: "var(--chart-2)",
+    },
+    rejected: {
+      label: "Rejected",
+      color: "var(--chart-3)",
+    },
+    draft: {
+      label: "Draft",
+      color: "var(--chart-4)",
+    },
+    other: {
+      label: "Other",
+      color: "var(--chart-5)",
+    },
+  } satisfies ChartConfig
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <BarChart3 className="h-5 w-5" />
+          Equipment Report Status
+        </CardTitle>
+        <CardDescription>Status distribution of equipment reports</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ChartContainer config={chartConfig}>
+          <BarChart
+            accessibilityLayer
+            data={chartData}
+            layout="vertical"
+            margin={{
+              left: 0,
+            }}
+          >
+            <YAxis
+              dataKey="status"
+              type="category"
+              tickLine={false}
+              tickMargin={10}
+              axisLine={false}
+              tickFormatter={(value: string) =>
+                chartConfig[value as keyof typeof chartConfig]?.label
+              }
+            />
+            <XAxis dataKey="count" type="number" hide />
+            <ChartTooltip
+              cursor={false}
+              content={<ChartTooltipContent hideLabel />}
+            />
+            <Bar dataKey="count" layout="vertical" radius={5} />
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  )
+}
+
+// Stock Model Distribution Chart
+export function StockModelDistributionChart({ data }: { data: StockModelData[] }) {
+  const chartData = data.slice(0, 5).map((item) => ({
+    model: item.name,
+    active: item.active_assignments || 0,
+    total: item.total_assignments || 0,
+    fill: 'var(--color-active)'
+  }))
+
+  const chartConfig = {
+    active: {
+      label: "Active Assignments",
+      color: "var(--chart-1)",
+    },
+    total: {
+      label: "Total Assignments",
+      color: "var(--chart-2)",
+    },
+  } satisfies ChartConfig
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Package className="h-5 w-5" />
+          Top Stock Models
+        </CardTitle>
+        <CardDescription>Most assigned equipment models</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ChartContainer config={chartConfig}>
+          <BarChart
+            accessibilityLayer
+            data={chartData}
+            layout="vertical"
+            margin={{
+              left: 0,
+            }}
+          >
+            <YAxis
+              dataKey="model"
+              type="category"
+              tickLine={false}
+              tickMargin={10}
+              axisLine={false}
+            />
+            <XAxis dataKey="active" type="number" hide />
+            <ChartTooltip
+              cursor={false}
+              content={<ChartTooltipContent hideLabel />}
+            />
+            <Bar dataKey="active" layout="vertical" radius={5} />
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  )
+}

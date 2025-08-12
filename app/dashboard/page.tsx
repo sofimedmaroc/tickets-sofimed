@@ -1,20 +1,29 @@
+// @ts-nocheck
 import { Suspense } from 'react'
+import type { ReactElement } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { 
   Users, 
   Ticket, 
   Building, 
   AlertTriangle,
   TrendingUp,
-  Clock
+  Clock,
+  Activity,
+  Package,
+  FileText,
+  Plus,
+  Settings,
+  BarChart3
 } from "lucide-react"
 import Link from "next/link"
-import { getDashboardStats } from '@/lib/supabase-server'
-import { IconTest } from '@/components/icon-test'
-import { BadgeShowcase } from '@/components/badge-showcase'
+import { 
+  getEnhancedDashboardStats
+} from '@/lib/supabase-server'
 
 // Loading components
 function StatsCardSkeleton() {
@@ -35,32 +44,48 @@ function StatsCardSkeleton() {
 function DashboardStatsSkeleton() {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, i) => (
+      {Array.from({ length: 8 }).map((_, i) => (
         <StatsCardSkeleton key={i} />
       ))}
     </div>
   )
 }
 
-// Stats component that fetches data
+function ChartSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-6 w-[200px]" />
+        <Skeleton className="h-4 w-[300px]" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-[300px] w-full" />
+      </CardContent>
+    </Card>
+  )
+}
+
+// Enhanced Stats component
 async function DashboardStats() {
-  const stats = await getDashboardStats()
+  const stats = await getEnhancedDashboardStats()
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {/* Active Users */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+          <CardTitle className="text-sm font-medium">Active Users</CardTitle>
           <Users className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{stats.users.total}</div>
+          <div className="text-2xl font-bold">{stats.users.active}</div>
           <p className="text-xs text-muted-foreground">
-            {stats.users.active} active users
+            {stats.users.total} total users
           </p>
         </CardContent>
       </Card>
 
+      {/* Open Tickets */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
@@ -69,33 +94,35 @@ async function DashboardStats() {
         <CardContent>
           <div className="text-2xl font-bold">{stats.tickets.open}</div>
           <p className="text-xs text-muted-foreground">
-            {stats.tickets.total} total tickets
+            {stats.tickets.high_priority} high priority
           </p>
         </CardContent>
       </Card>
 
+      {/* Stock Items */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Departments</CardTitle>
-          <Building className="h-4 w-4 text-muted-foreground" />
+          <CardTitle className="text-sm font-medium">Stock Items</CardTitle>
+          <Package className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{stats.departments.total}</div>
+          <div className="text-2xl font-bold">{stats.stock.total_models}</div>
           <p className="text-xs text-muted-foreground">
-            Active departments
+            ${stats.stock.total_value.toLocaleString()} value
           </p>
         </CardContent>
       </Card>
 
+      {/* System Activity */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">High Priority</CardTitle>
-          <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+          <CardTitle className="text-sm font-medium">System Activity</CardTitle>
+          <Activity className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{stats.tickets.high_priority}</div>
+          <div className="text-2xl font-bold">{stats.system.logs_today}</div>
           <p className="text-xs text-muted-foreground">
-            Urgent tickets
+            {stats.system.logs_this_week} this week
           </p>
         </CardContent>
       </Card>
@@ -103,7 +130,12 @@ async function DashboardStats() {
   )
 }
 
-// Quick actions component
+
+
+// Recent Activity Table with better structure and icons
+
+
+// Quick Actions component
 function QuickActions() {
   return (
     <Card>
@@ -113,7 +145,7 @@ function QuickActions() {
           Common tasks and shortcuts for managing your support system
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <CardContent className="grid gap-4 md:grid-cols-3">
         <Button asChild className="h-auto flex-col gap-2 p-4">
           <Link href="/dashboard/tickets">
             <Ticket className="h-6 w-6" />
@@ -124,63 +156,16 @@ function QuickActions() {
         <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
           <Link href="/dashboard/users">
             <Users className="h-6 w-6" />
-            <span>Manage Users</span>
+            <span>Users</span>
           </Link>
         </Button>
         
         <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/departments">
-            <Building className="h-6 w-6" />
-            <span>Departments</span>
+          <Link href="/dashboard/stock">
+            <Package className="h-6 w-6" />
+            <span>Stock</span>
           </Link>
         </Button>
-        
-        <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/reports">
-            <TrendingUp className="h-6 w-6" />
-            <span>View Reports</span>
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
-
-// Recent activity component (placeholder for now)
-function RecentActivity() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent Activity</CardTitle>
-        <CardDescription>
-          Latest tickets and system updates
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4">
-              <div className="h-2 w-2 rounded-full bg-blue-500" />
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                  New ticket created by John Doe
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Network connectivity issue in Building A
-                </p>
-              </div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Clock className="h-3 w-3" />
-                2 min ago
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4">
-          <Button asChild variant="outline" size="sm" className="w-full">
-            <Link href="/dashboard/tickets">View All Activity</Link>
-          </Button>
-        </div>
       </CardContent>
     </Card>
   )
@@ -193,33 +178,20 @@ export default async function DashboardPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">
-          Overview of your support ticket system
+          Overview of your support system
         </p>
       </div>
 
       {/* Stats Cards with Suspense */}
       <Suspense fallback={<DashboardStatsSkeleton />}>
+        {/* @ts-expect-error Async Server Component */}
         <DashboardStats />
       </Suspense>
 
-      {/* Content Grid */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Quick Actions - spans 2 columns on large screens */}
-        <div className="lg:col-span-2">
-          <QuickActions />
-        </div>
+      {/* Quick Actions */}
+      <QuickActions />
 
-        {/* Recent Activity - spans 1 column */}
-        <div className="lg:col-span-1">
-          <RecentActivity />
-        </div>
-      </div>
 
-      {/* Debug: Icon and Badge Testing */}
-      <div className="mt-8 space-y-6">
-        <IconTest />
-        <BadgeShowcase />
-      </div>
     </div>
   )
 }

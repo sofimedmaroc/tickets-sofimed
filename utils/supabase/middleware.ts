@@ -41,6 +41,32 @@ export async function updateSession(request: NextRequest) {
   // 2. Copy over the cookies from the supabaseResponse:
   //    response.cookies.set(supabaseResponse.cookies)
 
+  // Handle root path redirects
+  if (request.nextUrl.pathname === '/') {
+    if (user) {
+      // User is logged in, redirect to dashboard
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      const response = NextResponse.redirect(url)
+      // Copy cookies from supabaseResponse
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        response.cookies.set(cookie.name, cookie.value, cookie)
+      })
+      return response
+    } else {
+      // User is not logged in, redirect to login
+      const url = request.nextUrl.clone()
+      url.pathname = '/auth/login'
+      const response = NextResponse.redirect(url)
+      // Copy cookies from supabaseResponse
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        response.cookies.set(cookie.name, cookie.value, cookie)
+      })
+      return response
+    }
+  }
+
+  // Handle other protected routes
   if (
     !user &&
     !request.nextUrl.pathname.startsWith('/auth') &&
@@ -49,7 +75,12 @@ export async function updateSession(request: NextRequest) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
     url.pathname = '/auth/login'
-    return NextResponse.redirect(url, { request })
+    const response = NextResponse.redirect(url)
+    // Copy cookies from supabaseResponse
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      response.cookies.set(cookie.name, cookie.value, cookie)
+    })
+    return response
   }
 
   return supabaseResponse

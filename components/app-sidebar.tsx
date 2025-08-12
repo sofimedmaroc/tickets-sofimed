@@ -1,7 +1,36 @@
 "use client"
 
 import * as React from "react"
-import { ArchiveX, Command, File, Inbox, Send, Trash2, Users, MessageCircle, Clock, Paperclip, Package } from "lucide-react"
+import { 
+  ArchiveX, 
+  Command, 
+  File, 
+  Inbox, 
+  Send, 
+  Trash2, 
+  Users, 
+  MessageCircle, 
+  Clock, 
+  Paperclip, 
+  Package,
+  Building2,
+  Factory,
+  Briefcase,
+  Home,
+  Globe,
+  Building,
+  Store,
+  Warehouse,
+  Truck,
+  Car,
+  Wrench,
+  Settings,
+  Shield,
+  Heart,
+  Zap,
+  Target,
+  Star
+} from "lucide-react"
 import Link from "next/link"
 
 import { NavUser } from "@/components/nav-user"
@@ -26,6 +55,42 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import { TicketBadges } from "@/lib/ticket-badges"
 // import { getUserDisplayName, getUserInitials } from "@/app/dashboard/_actions"
+
+// Helper function to get appropriate icon based on name
+const getIconForName = (name: string) => {
+  const lowerName = name.toLowerCase()
+  
+  // Department icons
+  if (lowerName.includes('it') || lowerName.includes('tech') || lowerName.includes('technology')) return Settings
+  if (lowerName.includes('hr') || lowerName.includes('human') || lowerName.includes('resources')) return Users
+  if (lowerName.includes('finance') || lowerName.includes('accounting') || lowerName.includes('account')) return Briefcase
+  if (lowerName.includes('marketing') || lowerName.includes('sales')) return Target
+  if (lowerName.includes('operations') || lowerName.includes('ops')) return Wrench
+  if (lowerName.includes('legal') || lowerName.includes('compliance')) return Shield
+  if (lowerName.includes('health') || lowerName.includes('medical')) return Heart
+  if (lowerName.includes('energy') || lowerName.includes('power')) return Zap
+  if (lowerName.includes('admin') || lowerName.includes('management')) return Building2
+  if (lowerName.includes('support') || lowerName.includes('help')) return MessageCircle
+  if (lowerName.includes('research') || lowerName.includes('development') || lowerName.includes('r&d')) return Star
+  if (lowerName.includes('logistics') || lowerName.includes('supply')) return Truck
+  if (lowerName.includes('warehouse') || lowerName.includes('inventory')) return Warehouse
+  if (lowerName.includes('retail') || lowerName.includes('store')) return Store
+  if (lowerName.includes('manufacturing') || lowerName.includes('production')) return Factory
+  if (lowerName.includes('transport') || lowerName.includes('delivery')) return Car
+  if (lowerName.includes('general') || lowerName.includes('main')) return Building
+  
+  // Subsidiary icons
+  if (lowerName.includes('sofimed')) return Heart // Medical/healthcare
+  if (lowerName.includes('jensen')) return Wrench // Engineering/operations
+  if (lowerName.includes('petronaco')) return Zap // Energy/power
+  if (lowerName.includes('sonepam')) return Globe // International/global
+  if (lowerName.includes('said')) return Star // Premium/star company
+  if (lowerName.includes('fz')) return Factory // Factory/industrial
+  if (lowerName.includes('pompes')) return Truck // Pumps/industrial equipment
+  
+  // Default icons
+  return Building2
+}
 
 // This is sample data
 const data = {
@@ -62,13 +127,13 @@ const data = {
     {
       title: "Departments",
       url: "/dashboard/departments",
-      icon: ArchiveX,
+      icon: getIconForName("Departments"),
       isActive: false,
     },
     {
       title: "Subsidiaries",
       url: "/dashboard/subsidiaries",
-      icon: Trash2,
+      icon: getIconForName("Subsidiaries"),
       isActive: false,
     },
   ],

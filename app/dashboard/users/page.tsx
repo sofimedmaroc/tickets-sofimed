@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React, { Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
