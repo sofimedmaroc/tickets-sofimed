@@ -283,6 +283,54 @@ export async function getTickets() {
 
     console.log("🔍 Fetching tickets for user:", currentUserId)
 
+    // Get current user's role from profiles table
+    const { data: currentUser, error: userError } = await supabaseAdmin
+      .from('profiles')
+      .select('role')
+      .eq('id', currentUserId)
+      .single()
+
+    if (userError) {
+      console.error("❌ Error getting user role:", userError)
+      return []
+    }
+
+    const isAdmin = currentUser?.role === 'admin'
+    console.log("👤 User role:", currentUser?.role, "Is admin:", isAdmin)
+
+    // If admin, get all tickets
+    if (isAdmin) {
+      console.log("🔍 Admin user - fetching ALL tickets")
+      
+      const { data: allTickets, error: allTicketsError } = await supabaseAdmin
+        .from('tickets')
+        .select(`
+          *,
+          creator:profiles!tickets_created_by_fkey(full_name, avatar_url)
+        `)
+        .order('created_at', { ascending: false })
+
+      if (allTicketsError) {
+        console.error("❌ Error fetching all tickets:", allTicketsError)
+        return []
+      }
+
+      // Transform admin data to match expected format
+      const transformedTickets = allTickets?.map(ticket => ({
+        ...ticket,
+        creator_name: ticket.creator?.full_name || null,
+        creator_avatar: ticket.creator?.avatar_url || null,
+        last_message_preview: null,
+        participants: ticket.participants || []
+      })) || []
+
+      console.log("✅ Admin fetched all tickets:", transformedTickets.length)
+      return transformedTickets
+    }
+
+    // Non-admin: Use existing logic for user-specific tickets
+    console.log("🔍 Regular user - fetching user-specific tickets")
+
     // Try the database function, but be ready for fallback
     let { data: tickets, error } = await supabaseAdmin
       .rpc('get_user_accessible_tickets', { p_user_id: currentUserId })
