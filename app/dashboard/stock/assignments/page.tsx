@@ -1,4 +1,5 @@
 import React, { Suspense } from "react"
+import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, Package, Users, Calendar, Building, FileText } from "lucide-react"
@@ -6,6 +7,11 @@ import { getStockAssignments, getStockStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import { AssignmentsDataTable } from "./_components/assignments-table"
 import Link from "next/link"
+
+export const metadata: Metadata = {
+  title: 'Assignments',
+  description: 'Gestion des attributions d\'équipements'
+}
 
 // Loading skeleton for stats cards
 function StatsCardsSkeleton() {

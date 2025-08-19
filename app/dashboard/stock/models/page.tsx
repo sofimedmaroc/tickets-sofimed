@@ -1,4 +1,5 @@
 import React, { Suspense } from "react"
+import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -6,6 +7,11 @@ import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
 import { getStockModels, getStockStatistics } from '../_actions'
 import { Separator } from "@/components/ui/separator"
 import { StockDataTable } from "../_components/stock-table"
+
+export const metadata: Metadata = {
+  title: 'Models',
+  description: 'Gestion des modèles d\'équipements'
+}
 
 // Loading components
 function StatsCardsSkeleton() {

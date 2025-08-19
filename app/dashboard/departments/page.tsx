@@ -1,5 +1,6 @@
 // @ts-nocheck
 import React, { Suspense } from "react"
+import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -7,6 +8,11 @@ import { Plus, Building, Users } from "lucide-react"
 import { DepartmentsDataTable, type Department } from "@/components/departments-data-table"
 import { getDepartments, getDepartmentStats } from '@/lib/supabase-server'
 import { Separator } from "@/components/ui/separator"
+
+export const metadata: Metadata = {
+  title: 'Departments',
+  description: 'Gestion des départements'
+}
 
 // Loading components
 function StatsCardsSkeleton() {

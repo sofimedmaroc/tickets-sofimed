@@ -1,5 +1,6 @@
 // @ts-nocheck
 import React, { Suspense } from "react"
+import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,6 +14,11 @@ import {
 } from './_actions'
 import { toast } from "sonner"
 import ResetPasswordButton from "./_components/reset-password-button"
+
+export const metadata: Metadata = {
+  title: 'Users',
+  description: 'Gestion des utilisateurs du système'
+}
 
 // Loading components
 function StatsCardsSkeleton() {

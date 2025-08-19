@@ -1,5 +1,11 @@
 import React from 'react'
+import { Metadata } from 'next'
 import { TicketCreateDialog } from '@/components/ticket-create-dialog'
+
+export const metadata: Metadata = {
+  title: 'Tickets',
+  description: 'Système de support et gestion des tickets'
+}
 
 export default function TicketsPage() {
   return (

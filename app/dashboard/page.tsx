@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Suspense } from 'react'
 import type { ReactElement } from 'react'
+import { Metadata } from 'next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,6 +25,11 @@ import Link from "next/link"
 import { 
   getEnhancedDashboardStats
 } from '@/lib/supabase-server'
+
+export const metadata: Metadata = {
+  title: 'Dashboard',
+  description: 'Tableau de bord principal du système de tickets internes'
+}
 
 // Loading components
 function StatsCardSkeleton() {

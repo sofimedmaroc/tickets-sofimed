@@ -1,10 +1,16 @@
 import React, { Suspense } from "react"
+import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, FileText, Users, Calendar, CheckCircle, XCircle, Clock } from "lucide-react"
 import { getEquipmentReports } from '../_actions'
 import { Separator } from "@/components/ui/separator"
 import { ReportsDataTable } from "./_components/reports-table"
+
+export const metadata: Metadata = {
+  title: 'Reports',
+  description: 'Rapports d\'équipements et de disposition'
+}
 
 // Loading skeleton for stats cards
 function StatsCardsSkeleton() {
