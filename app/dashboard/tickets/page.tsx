@@ -1,13 +1,15 @@
 import React from 'react'
 import { Metadata } from 'next'
 import { TicketCreateDialog } from '@/components/ticket-create-dialog'
+import { getCategories } from '@/app/dashboard/tickets/_actions'
 
 export const metadata: Metadata = {
   title: 'Tickets',
   description: 'Système de support et gestion des tickets'
 }
 
-export default function TicketsPage() {
+export default async function TicketsPage() {
+  const  Categories = await getCategories()
   return (
     <div className="flex-1 flex items-center justify-center">
       <div className="text-center space-y-6 max-w-md">
@@ -41,7 +43,7 @@ export default function TicketsPage() {
 
         {/* Call to Action */}
         <div className="space-y-4">
-          <TicketCreateDialog />
+          <TicketCreateDialog categories={Categories || []} smicIcon={false} />
           <p className="text-xs text-gray-400">
             Vos tickets apparaîtront dans la barre latérale une fois créés
           </p>

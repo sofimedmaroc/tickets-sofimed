@@ -40,7 +40,6 @@ interface StockAssignment {
   // From stock_model_users view
   stock_model_id: string
   model_number: string
-  model_name: string
   brand: string
   model: string
   category_name: string
@@ -58,8 +57,8 @@ interface StockAssignment {
   assignment_notes: string
   
   user_id: string
-  user_name: string
-  user_email: string
+  full_name: string
+  email: string
   user_avatar: string
   user_role: string
   department: string
@@ -173,7 +172,7 @@ export default function EquipmentReportForm() {
     if (selectedAssignment) {
       setReportData(prev => ({
         ...prev,
-        equipmentName: selectedAssignment.model_name,
+        equipmentName: selectedAssignment.model,
         equipmentSerial: selectedAssignment.serial_number || '',
         assignmentDate: selectedAssignment.assigned_date ? new Date(selectedAssignment.assigned_date).toISOString().split('T')[0] : '',
         equipmentModel: selectedAssignment.model_number || ''
@@ -267,7 +266,7 @@ export default function EquipmentReportForm() {
     // Populate report data with assignment information
     setReportData(prev => ({
       ...prev,
-      equipmentName: assignment.model_name || '',
+      equipmentName: assignment.model || '',
       equipmentSerial: assignment.serial_number || assignment.imei_1 || '',
       assignmentDate: assignment.assigned_date ? new Date(assignment.assigned_date).toISOString().split('T')[0] : '',
       equipmentModel: assignment.model_number || assignment.model || ''
@@ -315,7 +314,7 @@ export default function EquipmentReportForm() {
 
   const generateFileName = () => {
     const user = selectedUser?.full_name?.replace(/\s+/g, '_') || 'Unknown'
-    const equipment = selectedAssignment?.model_name?.replace(/\s+/g, '_') || 'Unknown'
+    const equipment = selectedAssignment?.model?.replace(/\s+/g, '_') || 'Unknown'
     const date = new Date().toISOString().split('T')[0]
     return `Rapport_${user}_${equipment}_${date}.pdf`
   }
@@ -428,7 +427,7 @@ export default function EquipmentReportForm() {
            outputFormat: 'pdf',
            uploadToSupabase: true,
            username: selectedUser.full_name,
-           equipmentName: selectedAssignment.model_name
+           equipmentName: selectedAssignment.model
          }),
        })
 
@@ -460,9 +459,9 @@ export default function EquipmentReportForm() {
       formData.append('user_subsidiary', selectedUser.subsidiary)
       
       formData.append('assignment_id', selectedAssignment.assignment_id)
-      formData.append('equipment_name', selectedAssignment.model_name)
+      formData.append('equipment_name', selectedAssignment.model)
       formData.append('equipment_serial', selectedAssignment.serial_number)
-      formData.append('equipment_model', selectedAssignment.model_name)
+      formData.append('equipment_model', selectedAssignment.model)
       formData.append('assignment_date', selectedAssignment.assigned_date)
       
       formData.append('screen_problem', reportData.screenProblem || '')
@@ -829,7 +828,7 @@ function EquipmentConditionForm({
         <div className="bg-blue-50 px-2 py-1 mb-1">
           <h2 className="font-bold text-sm">Information sur le matériel:</h2>
         </div>
-        <table className="w-full border-collapse border border-black border">
+        <table className="w-full border-collapse border border-black ">
           <tbody>
             <tr>
               <td className="border-r border-black p-2 w-40 font-bold">
@@ -846,7 +845,7 @@ function EquipmentConditionForm({
                     >
                       {selectedAssignment ? (
                         <div>
-                          <div className="font-medium">{selectedAssignment.model_name}</div>
+                          <div className="font-medium">{selectedAssignment.model}</div>
                           {/* <div className="text-xs text-gray-600">{selectedAssignment.brand} {selectedAssignment.model}</div> */}
                         </div>
                       ) : (
@@ -867,8 +866,8 @@ function EquipmentConditionForm({
                               onClick={() => onAssignmentSelect?.(assignment)}
                               className="p-2 hover:bg-gray-100 cursor-pointer border-b last:border-b-0"
                             >
-                              <div className="font-medium text-sm">{assignment.model_name}</div>
-                              <div className="text-xs text-gray-600">{assignment.brand} {assignment.model}</div>
+                              <div className="font-medium text-sm">{assignment.model}</div>
+                              <div className="text-xs text-gray-600">{assignment.brand}</div>
                               <div className="text-xs text-gray-600">S/N: {assignment.serial_number || 'N/A'}</div>
                             </div>
                           ))}

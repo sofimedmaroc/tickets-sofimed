@@ -31,7 +31,7 @@ import {
 import { Plus, User, Loader } from "lucide-react"
 import { createUserSimple } from "@/app/dashboard/users/_actions"
 
-export function UserCreateDialog() {
+export function UserCreateDialog({ subsidiaries, departments }: { subsidiaries: any[], departments: any[] } ) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [selectedFiles, setSelectedFiles] = useState<File[] | undefined>()
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -221,12 +221,9 @@ export function UserCreateDialog() {
                       <SelectValue placeholder="Sélectionner un département" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="IT">IT</SelectItem>
-                      <SelectItem value="HR">HR</SelectItem>
-                      <SelectItem value="Finance">Finance</SelectItem>
-                      <SelectItem value="Marketing">Marketing</SelectItem>
-                      <SelectItem value="Sales">Sales</SelectItem>
-                      <SelectItem value="Operations">Operations</SelectItem>
+                      {departments.map((department) => (
+                        <SelectItem key={department.id} value={department.name}>{department.name}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -237,10 +234,9 @@ export function UserCreateDialog() {
                       <SelectValue placeholder="Sélectionner une filiale" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="HQ">Siège Social</SelectItem>
-                      <SelectItem value="Branch A">Succursale A</SelectItem>
-                      <SelectItem value="Branch B">Succursale B</SelectItem>
-                      <SelectItem value="Remote">Télétravail</SelectItem>
+                      {subsidiaries.map((subsidiary) => (
+                        <SelectItem key={subsidiary.id} value={subsidiary.name}>{subsidiary.name}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

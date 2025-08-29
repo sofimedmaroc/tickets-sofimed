@@ -500,8 +500,12 @@ function DraggableRow({ row }: { row: Row<User> }) {
 
 export function UsersDataTable({
   data: initialData,
+  subsidiaries,
+  departments,
 }: {
   data: User[]
+  subsidiaries: any[]
+  departments: any[]
 }) {
   const [data, setData] = React.useState(() => initialData)
   const [rowSelection, setRowSelection] = React.useState({})
@@ -618,7 +622,7 @@ export function UsersDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <UserCreateDialog />
+          <UserCreateDialog subsidiaries={subsidiaries} departments={departments} />
         </div>
       </div>
 

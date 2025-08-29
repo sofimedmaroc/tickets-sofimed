@@ -1,17 +1,17 @@
 "use client"
 
 import * as React from "react"
-import { 
-  ArchiveX, 
-  Command, 
-  File, 
-  Inbox, 
-  Send, 
-  Trash2, 
-  Users, 
-  MessageCircle, 
-  Clock, 
-  Paperclip, 
+import {
+  ArchiveX,
+  Command,
+  File,
+  Inbox,
+  Send,
+  Trash2,
+  Users,
+  MessageCircle,
+  Clock,
+  Paperclip,
   Package,
   Building2,
   Factory,
@@ -54,12 +54,15 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import { TicketBadges } from "@/lib/ticket-badges"
+import Image from "next/image"
+import { TicketCreateDialog } from "./ticket-create-dialog"
+import { getCategories } from "@/app/dashboard/tickets/_actions"
 // import { getUserDisplayName, getUserInitials } from "@/app/dashboard/_actions"
 
 // Helper function to get appropriate icon based on name
 const getIconForName = (name: string) => {
   const lowerName = name.toLowerCase()
-  
+
   // Department icons
   if (lowerName.includes('it') || lowerName.includes('tech') || lowerName.includes('technology')) return Settings
   if (lowerName.includes('hr') || lowerName.includes('human') || lowerName.includes('resources')) return Users
@@ -78,7 +81,7 @@ const getIconForName = (name: string) => {
   if (lowerName.includes('manufacturing') || lowerName.includes('production')) return Factory
   if (lowerName.includes('transport') || lowerName.includes('delivery')) return Car
   if (lowerName.includes('general') || lowerName.includes('main')) return Building
-  
+
   // Subsidiary icons
   if (lowerName.includes('sofimed')) return Heart // Medical/healthcare
   if (lowerName.includes('jensen')) return Wrench // Engineering/operations
@@ -87,7 +90,7 @@ const getIconForName = (name: string) => {
   if (lowerName.includes('said')) return Star // Premium/star company
   if (lowerName.includes('fz')) return Factory // Factory/industrial
   if (lowerName.includes('pompes')) return Truck // Pumps/industrial equipment
-  
+
   // Default icons
   return Building2
 }
@@ -234,21 +237,29 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
   const [hideResolved, setHideResolved] = React.useState(false)
   const { setOpen } = useSidebar()
   const pathname = usePathname()
-  
+  const [Categories, setCategories] = React.useState<any[]>([])
+  // const Categories: any[] = []
+  React.useEffect(() => {
+    const fetchCategories = async () => {
+      const Categories = await getCategories()
+      setCategories(Categories || [])
+    }
+    fetchCategories()
+  }, [])
   // Check if we're on tickets page
   const isTicketsPage = pathname.includes('/tickets')
-  
+
   // Filter tickets based on resolved status
   const filteredTickets = React.useMemo(() => {
     if (!hideResolved) return tickets
     return tickets.filter(ticket => ticket.status !== 'resolved' && ticket.status !== 'closed')
   }, [tickets, hideResolved])
-  
+
   console.log("🔧 AppSidebar - isTicketsPage:", isTicketsPage)
   console.log("🔧 AppSidebar - tickets received:", tickets.length)
   console.log("🔧 AppSidebar - filtered tickets:", filteredTickets.length, "hideResolved:", hideResolved)
- 
-  
+
+
   return (
     <Sidebar
       collapsible="icon"
@@ -266,15 +277,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
-                <a href="#">
-                  <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                    <Command className="size-4" />
-                  </div>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">Acme Inc</span>
-                    <span className="truncate text-xs">Enterprise</span>
-                  </div>
-                </a>
+                <Image src="/logo.png" alt="logo" width={80} height={80} />
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -294,7 +297,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                       isActive={activeItem?.title === item.title}
                       className="px-2.5 md:px-2"
                     >
-                      <Link 
+                      <Link
                         href={item.url}
                         onClick={() => {
                           setActiveItem(item)
@@ -329,7 +332,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
 
       {/* This is the second sidebar */}
       {/* We disable collapsible and let it fill remaining space */}
-     
+
       <Sidebar collapsible="none" className="hidden flex-1 md:flex">
         <SidebarHeader className="gap-3.5 border-b p-4">
           <div className="flex w-full items-center justify-between">
@@ -338,14 +341,18 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
             </div>
             <Label className="flex items-center gap-2 text-sm">
               <span>Hide Resolved</span>
-              <Switch 
-                className="shadow-none" 
+              <Switch
+                className="shadow-none"
                 checked={hideResolved}
                 onCheckedChange={setHideResolved}
               />
             </Label>
           </div>
-          <SidebarInput placeholder="Type to search..." />
+          <div className="flex justify-center items-center gap-2">
+            <SidebarInput  className="w-full h-full" placeholder="Type to search..." />
+            <TicketCreateDialog categories={Categories} smicIcon={true} />
+          </div>
+
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup className="px-0">
@@ -372,24 +379,24 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                           {ticket.ticket_number}
                         </span>
                       </div>
-                      
+
                       <div className="w-full">
                         <div className="flex items-center gap-2 mb-2">
-                          <span className="font-medium truncate">{ticket.title}</span>
+                          <span className="font-medium truncate max-w-[300px]">{ticket.title}</span>
                           {(ticket.unread_count ?? 0) > 0 && (
                             <Badge variant="secondary" className="text-xs h-4 px-1">
                               {ticket.unread_count}
                             </Badge>
                           )}
                         </div>
-                        
-                        <div className="text-xs text-gray-500 mb-2 line-clamp-2">
+
+                        {/* <div className="text-xs text-gray-500 mb-2 line-clamp-2">
                           {ticket.last_message_preview || "Lorem ipsum dolor sit amet consectetur adipisicing..."}
-                        </div>
-                        
+                        </div> */}
+
                         <div className="flex items-center gap-1">
-                          <TicketBadges 
-                            status={ticket.status as any} 
+                          <TicketBadges
+                            status={ticket.status as any}
                             priority={ticket.priority as any}
                             showIcons={true}
                             className="gap-1"
@@ -406,7 +413,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                       <p className="text-xs">Create your first ticket to get started</p>
                     </div>
                   </div>
-                )   
+                )
               ) : (
                 // Show mails for other pages (existing behavior)
                 mails.map((mail) => (
@@ -430,7 +437,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
           </SidebarGroup>
         </SidebarContent>
       </Sidebar>
-    
+
     </Sidebar>
   )
 }

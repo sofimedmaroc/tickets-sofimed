@@ -58,14 +58,13 @@ interface StockAssignment {
   updated_at: string
   
   // Joined data from stock_model_users view
-  model_name: string
   model_number: string
   brand: string
   model: string
   category_name: string
   category_icon: string
-  user_name: string
-  user_email: string
+  full_name: string
+  email: string
   user_avatar: string
   user_role: string
 }
@@ -150,8 +149,8 @@ export function EquipmentReportDialog() {
       const uniqueUsers = assignments.reduce((acc, assignment) => {
         const user = {
           id: assignment.user_id,
-          full_name: assignment.user_name,
-          email: assignment.user_email,
+          full_name: assignment.full_name,
+          email: assignment.email,
           avatar_url: assignment.user_avatar,
           role: assignment.user_role,
           department: assignment.department,
@@ -390,15 +389,23 @@ export function EquipmentReportDialog() {
                   onValueChange={setSelectedAssignmentId}
                 >
                   <SelectTrigger className="w-full border-gray-400 rounded-sm">
-                    <SelectValue placeholder="Sélectionner un équipement" />
+                    <SelectValue placeholder="Sélectionner un équipement">
+                      {selectedAssignment && (
+                        <span className="flex items-center gap-2">
+                          <span>{selectedAssignment.category_icon}</span>
+                          <span>{selectedAssignment.model}</span>
+                          <span className="text-muted-foreground">({selectedAssignment.brand})</span>
+                        </span>
+                      )}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {userAssignments.map((assignment) => (
                       <SelectItem key={assignment.id} value={assignment.id}>
                         <span className="flex items-center gap-2">
                           <span>{assignment.category_icon}</span>
-                          <span>{assignment.model_name}</span>
-                          <span className="text-muted-foreground">({assignment.brand} {assignment.model})</span>
+                          <span>{assignment.model}</span>
+                          <span className="text-muted-foreground">({assignment.brand})</span>
                         </span>
                       </SelectItem>
                     ))}
@@ -412,7 +419,7 @@ export function EquipmentReportDialog() {
                   <div className="flex items-center gap-2">
                     <span className="text-lg">{selectedAssignment.category_icon}</span>
                     <div>
-                      <div className="font-semibold text-sm">{selectedAssignment.model_name}</div>
+                      <div className="font-semibold text-sm">{selectedAssignment.model}</div>
                       <div className="text-xs text-muted-foreground">
                         {selectedAssignment.brand} {selectedAssignment.model} • {selectedAssignment.model_number}
                       </div>

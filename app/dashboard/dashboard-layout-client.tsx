@@ -17,6 +17,9 @@ import {
 } from "@/components/ui/sidebar"
 import { usePathname } from 'next/navigation'
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
+import { useEffect, useState } from 'react'
+import { createClient } from "@/utils/supabase/client"
+import Image from "next/image"
 
 interface DashboardLayoutClientProps {
   tickets: Ticket[]
@@ -28,8 +31,52 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
   const pathname = usePathname()
   const isTicketsPage = pathname.includes('tickets')
   const sidebarWidth = isTicketsPage ? "400px" : "50px"
-  
+  const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
+  const [isLoadingLogo, setIsLoadingLogo] = useState(false)
+
   console.log("🏠 DashboardLayoutClient - tickets received:", tickets?.length || 0)
+
+  // Function to get subsidiary logo
+  const getSubsidiaryLogo = (subsidiaryName: string) => {
+    const logoMap: Record<string, string> = {
+      'sofimed': '/logo/sofimed-min.png',
+      'sofimed-fz': '/logo/sofimed-fz-min.png',
+      'jensen': '/logo/jensen-pompes-min.png',
+      'petronaco': '/logo/petronaco-min.png',
+      'sonepam': '/logo/sonepam-min.png',
+      'said_you': '/logo/said_you.png'
+    }
+
+    const normalizedName = subsidiaryName.toLowerCase().replace(/[^a-z0-9]/g, '-')
+
+    for (const [key, logoPath] of Object.entries(logoMap)) {
+      if (normalizedName.includes(key) || key.includes(normalizedName)) {
+        return logoPath
+      }
+    }
+
+    return '/logo/sofimed-min.png'
+  }
+
+  // Load subsidiary logo when component mounts
+  useEffect(() => {
+    const loadSubsidiaryLogo = async () => {
+      if (!userProfile?.subsidiary) return
+
+      setIsLoadingLogo(true)
+      try {
+        const logoPath = getSubsidiaryLogo(userProfile.subsidiary)
+        setSubsidiaryLogo(logoPath)
+      } catch (error) {
+        console.error('Error loading subsidiary logo:', error)
+        setSubsidiaryLogo('/logo/sofimed-min.png')
+      } finally {
+        setIsLoadingLogo(false)
+      }
+    }
+
+    loadSubsidiaryLogo()
+  }, [userProfile?.subsidiary])
 
   // Generate breadcrumb items based on current path
   const generateBreadcrumbs = () => {
@@ -50,7 +97,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
       const href = '/' + pathSegments.slice(0, i + 1).join('/')
 
       let label = segment
-      
+
       // Customize labels for specific segments
       switch (segment) {
         case 'tickets':
@@ -92,7 +139,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
   }
 
   const breadcrumbs = generateBreadcrumbs()
-  
+
   return (
     <SidebarProvider
       style={
@@ -105,6 +152,23 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
       <SidebarInset>
         <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
           {isTicketsPage && <SidebarTrigger className="-ml-1" />}
+          <Separator
+            orientation="vertical"
+            className="mr-2 data-[orientation=vertical]:h-4"
+          />
+          <div className="flex items-center">
+            {isLoadingLogo ? (
+              <div className="w-6 h-6 bg-gray-200 animate-pulse rounded"></div>
+            ) : subsidiaryLogo ? (
+              <Image
+                src={subsidiaryLogo}
+                alt={`${userProfile?.subsidiary || 'Company'} Logo`}
+                className="h-6 w-auto object-contain"
+                width={150}
+                height={60}
+              />
+            ) : null}
+          </div>
           <Separator
             orientation="vertical"
             className="mr-2 data-[orientation=vertical]:h-4"
@@ -125,6 +189,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
                   </BreadcrumbItem>
                 </div>
               ))}
+              {/* Subsidiary Logo after breadcrumb separator */}
             </BreadcrumbList>
           </Breadcrumb>
         </header>

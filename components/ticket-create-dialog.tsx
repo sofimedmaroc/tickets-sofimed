@@ -27,7 +27,7 @@ import {
 import { Plus, Loader } from "lucide-react"
 import { createTicketSimple } from "@/app/dashboard/tickets/_actions"
 
-export function TicketCreateDialog() {
+export function TicketCreateDialog({ categories , smicIcon = false }: { categories: any[], smicIcon: boolean }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [category, setCategory] = useState<string>("")
   const [priority, setPriority] = useState<string>("medium")
@@ -95,9 +95,9 @@ export function TicketCreateDialog() {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
+        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer   max-w-48 rounded-sm">
           <Plus className="h-4 w-4" />
-          Nouveau Ticket
+        {smicIcon ? "" : "Nouveau Ticket"}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
@@ -135,13 +135,9 @@ export function TicketCreateDialog() {
                     <SelectValue placeholder="Sélectionner une catégorie" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="IT Support">Support IT</SelectItem>
-                    <SelectItem value="HR">Ressources Humaines</SelectItem>
-                    <SelectItem value="Finance">Finance</SelectItem>
-                    <SelectItem value="Facilities">Installations</SelectItem>
-                    <SelectItem value="Marketing">Marketing</SelectItem>
-                    <SelectItem value="Operations">Opérations</SelectItem>
-                    <SelectItem value="General">Général</SelectItem>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.name}>{category.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

@@ -91,6 +91,7 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { SubsidiaryCreateDialog } from "@/components/subsidiary-create-dialog"
+import Image from "next/image"
 
 // Subsidiary type definition
 export interface Subsidiary {
@@ -217,8 +218,7 @@ const columns: ColumnDef<Subsidiary>[] = [
       const subsidiary = row.original
       return (
         <div className="flex items-center gap-3 py-2">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center overflow-hidden border border-border/50">
-            {subsidiary.image ? (
+            {/* {subsidiary.image ? (
               <img 
                 src={subsidiary.image} 
                 alt={subsidiary.name}
@@ -230,10 +230,13 @@ const columns: ColumnDef<Subsidiary>[] = [
               />
             ) : (
               <IconBuilding className="h-4 w-4 text-muted-foreground" />
-            )}
-          </div>
+            )} */}
+            
+              <Image src={`/${subsidiary.image}` || ''} alt={subsidiary.name} width={150} height={32} />
+             
+  
           <div className="flex flex-col min-w-0">
-            <span className="font-medium text-foreground truncate">{subsidiary.name}</span>
+            <span className="font-medium text-foreground truncate">{subsidiary.name} </span>
             <span className="text-xs text-muted-foreground truncate">
               Créé le {new Date(subsidiary.created_at).toLocaleDateString()}
             </span>

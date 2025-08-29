@@ -1207,3 +1207,12 @@ export async function getUserProfileStats(userId: string) {
     return null
   }
 }
+
+
+export async function getCategories() {
+  const { data, error } = await supabaseAdmin
+    .from('categories')
+    .select('*')
+    .eq('is_active', true)
+  return data
+}

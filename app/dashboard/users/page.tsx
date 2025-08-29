@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, Building, Users, Key, RefreshCw } from "lucide-react"
 import { UsersDataTable, type User } from "@/components/users-data-table"
-import { getUsers, getDepartmentStats } from '@/lib/supabase-server'
+import { getUsers, getDepartmentStats, getSubsidiaries, getDepartments } from '@/lib/supabase-server'
 import { Separator } from "@/components/ui/separator"
 import { 
   sendPasswordResetForUser, 
@@ -125,7 +125,8 @@ async function UsersStats() {
 // Users table component that fetches data
 async function UsersTable() {
   const users = await getUsers()
-
+  const subsidiaries = await getSubsidiaries()
+  const departments = await getDepartments()
   // Transform the data to match the expected interface
   const transformedUsers: User[] = users.map(user => ({
     id: user.id,
@@ -142,7 +143,7 @@ async function UsersTable() {
     updated_at: user.updated_at,
   }))
 
-  return <UsersDataTable data={transformedUsers} />
+  return <UsersDataTable data={transformedUsers} subsidiaries={subsidiaries} departments={departments} />
 }
 
 export default async function UsersPage() {

@@ -1,0 +1,52 @@
+{
+  "name": "mysql-supabase-migration",
+  "version": "1.0.0",
+  "description": "Migration scripts from MySQL to Supabase",
+  "main": "index.js",
+  "scripts": {
+    "migrate:categories": "ts-node static-data/migrate-categories.ts",
+    "migrate:categories-simple": "ts-node static-data/migrate-categories-simple.ts",
+    "migrate:stock-categories": "ts-node dynamic-data/migrate-stock-categories.ts",
+    "migrate:departments": "ts-node dynamic-data/migrate-departments.ts",
+    "migrate:subsidiaries": "ts-node dynamic-data/migrate-subsidiaries.ts",
+    "migrate:stock-models": "ts-node dynamic-data/migrate-stock-models.ts",
+    "migrate:phone-stocks": "ts-node dynamic-data/migrate-phone-stocks.ts",
+    "migrate:users": "ts-node dynamic-data/migrate-users.ts",
+    "migrate:stock-assignments": "ts-node dynamic-data/migrate-stock-assignments.ts",
+    "migrate:all-static": "ts-node static-data/migrate-all-static.ts",
+    "test-connections": "ts-node utils/test-connections.ts",
+    "debug-categories": "ts-node utils/debug-categories.ts",
+    "debug-stock-categories": "ts-node utils/debug-stock-categories.ts",
+    "debug-departments": "ts-node utils/debug-departments.ts",
+    "debug-subsidiaries": "ts-node utils/debug-subsidiaries.ts",
+    "debug-stock-models": "ts-node utils/debug-stock-models.ts",
+    "debug-users": "ts-node utils/debug-users.ts",
+    "debug-stock-assignments": "ts-node utils/debug-stock-assignments.ts",
+    "update-categories-old-id": "ts-node utils/update-categories-old-id.ts",
+    "update-subsidiaries-old-id": "ts-node utils/update-subsidiaries-old-id.ts",
+    "setup-users-migration": "echo 'Run these SQL scripts in Supabase SQL Editor: sql/make-department-nullable.sql, sql/add-old-id-to-subsidiaries.sql, sql/add-old-id-to-profiles.sql'",
+    "fix-stock-assignments": "echo 'Run this SQL script in Supabase SQL Editor: sql/fix-stock-assignments-ip-type.sql'",
+    "create-admin": "ts-node utils/create-admin-user.ts",
+    "update-dialog": "ts-node update-ticket-dialog.ts",
+    "build": "tsc",
+    "dev": "ts-node"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "mysql2": "^3.6.5",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.3.2"
+  },
+  "keywords": [
+    "mysql",
+    "supabase",
+    "migration",
+    "database"
+  ],
+  "author": "",
+  "license": "MIT"
+}

@@ -132,23 +132,23 @@ async function StockStats() {
 async function StockTable() {
   const models = await getStockModels()
   
-  if (models.length === 0) {
-    return (
-      <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <Package className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun modèle de stock</h3>
-        <p className="mt-1 text-sm text-gray-500">
-          Commencez par créer votre premier modèle de stock.
-        </p>
-        <div className="mt-6">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Ajouter un Modèle
-          </Button>
-        </div>
-      </div>
-    )
-  }
+  // if (models.length === 0) {
+  //   return (
+  //     <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
+  //       <Package className="mx-auto h-12 w-12 text-gray-400" />
+  //       <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun modèle de stock</h3>
+  //       <p className="mt-1 text-sm text-gray-500">
+  //         Commencez par créer votre premier modèle de stock.
+  //       </p>
+  //       <div className="mt-6">
+  //         <Button>
+  //           <Plus className="mr-2 h-4 w-4" />
+  //           Ajouter un Modèle
+  //         </Button>
+  //       </div>
+  //     </div>
+  //   )
+  // }
 
   return (
     <StockDataTable data={models} />

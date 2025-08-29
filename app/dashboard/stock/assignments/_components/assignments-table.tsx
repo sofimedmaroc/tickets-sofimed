@@ -97,14 +97,13 @@ export interface StockAssignment {
   updated_at: string
   
   // Joined data from stock_model_users view
-  model_name: string
+  model: string
   model_number: string
   brand: string
-  model: string
   category_name: string
   category_icon: string
-  user_name: string
-  user_email: string
+  full_name: string
+  email: string
   user_avatar: string
   user_role: string
 }
@@ -136,7 +135,7 @@ const columns: ColumnDef<StockAssignment>[] = [
         size: 40,
     },
     {
-        accessorKey: "model_name",
+        accessorKey: "model",
         header: "Équipement",
         cell: ({ row }) => {
             const assignment = row.original
@@ -144,8 +143,8 @@ const columns: ColumnDef<StockAssignment>[] = [
                 <div className="flex items-center gap-3 py-2">
                     <span className="text-lg text-muted-foreground">{assignment.category_icon}</span>
                     <div className="flex flex-col min-w-0">
-                        <span className="font-medium text-foreground truncate">{assignment.model_name}</span>
-                        <span className="text-xs text-muted-foreground truncate">{assignment.brand} {assignment.model}</span>
+                        <span className="font-medium text-foreground truncate">{assignment.model}</span>
+                        <span className="text-xs text-muted-foreground truncate">{assignment.brand}</span>
                         <span className="text-xs text-muted-foreground truncate">{assignment.model_number}</span>
                     </div>
                 </div>
@@ -154,21 +153,21 @@ const columns: ColumnDef<StockAssignment>[] = [
         enableHiding: false,
     },
     {
-        accessorKey: "user_name",
+        accessorKey: "full_name",
         header: "Utilisateur",
         cell: ({ row }) => {
             const assignment = row.original
             return (
                 <div className="flex items-center gap-3 py-2">
                     {/* <Avatar className="h-8 w-8">
-                        <AvatarImage src={assignment.user_avatar} alt={assignment.user_name} />
+                        <AvatarImage src={assignment.user_avatar} alt={assignment.full_name} />
                         <AvatarFallback>
-                            {assignment.user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                            {assignment.full_name.split(' ').map(n => n[0]).join('').toUpperCase()}
                         </AvatarFallback>
                     </Avatar> */}
                     <div className="flex flex-col min-w-0">
-                        <span className="font-medium text-foreground truncate">{assignment.user_name}</span>
-                        <span className="text-xs text-muted-foreground truncate">{assignment.user_email}</span>
+                        <span className="font-medium text-foreground truncate">{assignment.full_name}</span>
+                        <span className="text-xs text-muted-foreground truncate">{assignment.email}</span>
                         <span className="text-xs text-muted-foreground truncate">{assignment.user_role}</span>
                     </div>
                 </div>
@@ -241,7 +240,7 @@ const columns: ColumnDef<StockAssignment>[] = [
           case 'stolen':
             return 'Volé'
           default:
-            return status.charAt(0).toUpperCase() + status.slice(1)
+            return 'Attribué'
         }
       }
       
@@ -291,7 +290,7 @@ const columns: ColumnDef<StockAssignment>[] = [
           case 'broken':
             return 'Cassé'
           default:
-            return condition.charAt(0).toUpperCase() + condition.slice(1)
+            return 'Bon'
         }
       }
       
@@ -336,10 +335,10 @@ const columns: ColumnDef<StockAssignment>[] = [
                     
                     // Prepare data for the disposition template
                     const dispositionData = prepareDispositionData(
-                        assignment.user_name,
+                        assignment.full_name,
                         assignment.department,
                         assignment.subsidiary,
-                        assignment.model_name,
+                        assignment.model,
                         assignment.brand,
                         assignment.serial_number || assignment.imei_1 || '',
                         assignment.assigned_date,
@@ -358,8 +357,8 @@ const columns: ColumnDef<StockAssignment>[] = [
                             data: dispositionData,
                             outputFormat: 'pdf',
                             uploadToSupabase: true,
-                            username: assignment.user_name,
-                            equipmentName: assignment.model_name
+                            username: assignment.full_name,
+                            equipmentName: assignment.model
                         }),
                     })
 
@@ -473,9 +472,9 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                 <div className="flex items-center space-x-2">
                     <Input
                         placeholder="Filtrer les équipements..."
-                        value={(table.getColumn("model_name")?.getFilterValue() as string) ?? ""}
+                        value={(table.getColumn("model")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
-                            table.getColumn("model_name")?.setFilterValue(event.target.value)
+                            table.getColumn("model")?.setFilterValue(event.target.value)
                         }
                         className="max-w-sm h-9"
                     />
