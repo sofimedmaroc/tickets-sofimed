@@ -2,7 +2,7 @@
 nixPkgs = ["libreoffice", "nodejs_20"]
 
 [phases.install]
-cmds = ["npm install --legacy-peer-deps"]
+cmds = ["npm install --legacy-peer-deps --no-audit --no-fund --maxsockets=1"]
 
 [phases.build]
 cmds = ["npm run build"]
@@ -13,3 +13,8 @@ cmd = "npm start"
 [variables]
 PATH = "/usr/bin:/usr/local/bin:/opt/libreoffice/program:$PATH"
 NPM_CONFIG_LEGACY_PEER_DEPS = "true"
+NODE_OPTIONS = "--max-old-space-size=4096"
+NPM_CONFIG_MAXSOCKETS = "1"
+NPM_CONFIG_NETWORK_CONCURRENCY = "1"
+NPM_CONFIG_AUDIT = "false"
+NPM_CONFIG_FUND = "false"
