@@ -30,7 +30,7 @@ interface DashboardLayoutClientProps {
 export default function DashboardLayoutClient({ tickets, userProfile, children }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const isTicketsPage = pathname.includes('tickets')
-  const sidebarWidth = isTicketsPage ? "400px" : "50px"
+  const sidebarWidth = isTicketsPage ? "520px" : "50px"
   const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
   const [isLoadingLogo, setIsLoadingLogo] = useState(false)
 

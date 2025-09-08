@@ -1,7 +1,7 @@
 import React from 'react'
 import { Metadata } from 'next'
 import TicketDetail from '@/components/ticket-detail'
-import { getTicketWithMessages } from '@/app/dashboard/tickets/_actions'
+import { getTicketWithMessages, getCurrentUserProfile } from '@/app/dashboard/tickets/_actions'
 import { notFound } from 'next/navigation'
 
 interface TicketPageProps {
@@ -25,8 +25,11 @@ export async function generateMetadata({ params }: TicketPageProps): Promise<Met
 export default async function TicketPage({ params }: TicketPageProps) {
   const { id } = await params
   
-  // Fetch the ticket with its messages
-  const ticketData = await getTicketWithMessages(id)
+  // Fetch the ticket with its messages and current user profile
+  const [ticketData, currentUserProfile] = await Promise.all([
+    getTicketWithMessages(id),
+    getCurrentUserProfile()
+  ])
   
   if (!ticketData) {
     notFound()
@@ -34,7 +37,11 @@ export default async function TicketPage({ params }: TicketPageProps) {
 
   return (
     <div className="">
-      <TicketDetail ticketId={id} ticketData={ticketData} />
+      <TicketDetail 
+        ticketId={id} 
+        ticketData={ticketData} 
+        currentUserProfile={currentUserProfile}
+      />
     </div>
   )
 }

@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Migration scripts
+/migrate_mysql_supabase_scripts/node_modules
+/migrate_mysql_supabase_scripts/.env
+
 # vercel
 .vercel
 

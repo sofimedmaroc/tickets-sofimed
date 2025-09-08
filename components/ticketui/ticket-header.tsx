@@ -8,16 +8,27 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { 
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
   X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
   RotateCcw, Play, CheckCircle, XCircle, Clock, Pause,
-  Crown, Loader
+  Crown, Loader, Trash2
 } from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
 import { ResolutionControls } from "./resolution-controls"
 import { 
   getTicketParticipantDetails, 
-  removeTicketParticipant 
+  removeTicketParticipant,
+  deleteTicket,
+  getCurrentUserId
 } from "@/app/dashboard/tickets/_actions"
 import {
   reopenTicket,
@@ -51,6 +62,7 @@ interface TicketHeaderProps {
   activeTab: string
   onTabChange: (tab: string) => void
   createdBy?: string // Add creator ID to identify who created the ticket
+  currentUserProfile?: any // Current user profile with role info
 }
 
 export function TicketHeader({
@@ -62,13 +74,16 @@ export function TicketHeader({
   department,
   activeTab,
   onTabChange,
-  createdBy
+  createdBy,
+  currentUserProfile
 }: TicketHeaderProps) {
   const [participants, setParticipants] = useState<ParticipantDetail[]>([])
   const [isParticipantSelectorOpen, setIsParticipantSelectorOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [removingParticipant, setRemovingParticipant] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const router = useRouter()
 
   const loadParticipants = async () => {
@@ -90,10 +105,10 @@ export function TicketHeader({
   const handleRemoveParticipant = async (type: 'user' | 'department' | 'subsidiary', value: string) => {
     const participantKey = `${type}:${value}`
     if (removingParticipant === participantKey) return
-    
+
     setRemovingParticipant(participantKey)
     const loadingToast = toast.loading('Removing participant...')
-    
+
     try {
       const result = await removeTicketParticipant(ticketId, type, value)
       if (result.success) {
@@ -112,10 +127,10 @@ export function TicketHeader({
 
   const handleStatusChange = async (newStatus: string, actionName: string) => {
     if (isUpdatingStatus) return
-    
+
     // Show loading toast
     const loadingToast = toast.loading(`Mise à jour du statut du ticket vers ${actionName.toLowerCase()}...`)
-    
+
     setIsUpdatingStatus(true)
     try {
       let result
@@ -158,6 +173,32 @@ export function TicketHeader({
     }
   }
 
+  const handleDeleteTicket = async () => {
+    if (isDeleting) return
+
+    const loadingToast = toast.loading('Suppression du ticket en cours...')
+
+    setIsDeleting(true)
+    try {
+      const result = await deleteTicket(ticketId)
+
+      if (result.success) {
+        toast.success('Ticket supprimé avec succès! 🗑️', { id: loadingToast })
+        // Navigate back to tickets list
+        router.push('/dashboard/tickets')
+      } else {
+        console.error('Failed to delete ticket:', result.error)
+        toast.error(result.error || 'Échec de la suppression du ticket', { id: loadingToast })
+      }
+    } catch (error) {
+      console.error('Error deleting ticket:', error)
+      toast.error('Échec de la suppression du ticket. Veuillez réessayer.', { id: loadingToast })
+    } finally {
+      setIsDeleting(false)
+      setShowDeleteDialog(false)
+    }
+  }
+
   const getParticipantIcon = (type: 'user' | 'department' | 'subsidiary') => {
     switch (type) {
       case 'user': return <Users className="h-3 w-3" />
@@ -177,8 +218,8 @@ export function TicketHeader({
 
   // Check if a participant is the ticket creator
   const isCreator = (participant: ParticipantDetail) => {
-    return participant.participant_type === 'user' && 
-           participant.participant_value === createdBy
+    return participant.participant_type === 'user' &&
+      participant.participant_value === createdBy
   }
 
   const displayParticipants = participants.slice(0, 4)
@@ -187,7 +228,7 @@ export function TicketHeader({
   // Get available status actions based on current status
   const getStatusActions = () => {
     const actions = []
-    
+
     switch (status) {
       case 'open':
         actions.push(
@@ -227,7 +268,7 @@ export function TicketHeader({
         )
         break
     }
-    
+
     return actions
   }
 
@@ -273,9 +314,8 @@ export function TicketHeader({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${
-                            isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
-                          } flex items-center gap-1`}
+                          className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
+                            } flex items-center gap-1`}
                           onClick={() => handleStatusChange(action.status, action.label)}
                           disabled={isUpdatingStatus}
                           title={action.label}
@@ -296,139 +336,206 @@ export function TicketHeader({
                 })}
               </div>
 
+              {/* Delete Button - Only for Admin Users */}
+              {currentUserProfile?.role === 'admin' && (
+                <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+                  <DialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer flex items-center gap-1"
+                      disabled={isDeleting || isUpdatingStatus}
+                      title="Supprimer le ticket"
+                    >
+                      {isDeleting ? (
+                        <Loader className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                      <span className="ml-1 text-xs hidden sm:inline">Supprimer</span>
+                    </Button>
+                  </DialogTrigger>
+                <DialogContent showCloseButton={false} className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="text-red-600 flex items-center gap-2">
+                      <Trash2 className="h-5 w-5" />
+                      Supprimer le ticket
+                    </DialogTitle>
+                    <DialogDescription className="space-y-3 pt-2">
+                      <p className="text-gray-700">Cette action est <span className="font-semibold text-red-600">irréversible</span>. Le ticket et tous ses messages seront définitivement supprimés.</p>
+                      <div className="bg-gray-50 p-3 rounded-md border">
+                        <p className="text-sm text-gray-600 space-y-1">
+                          <span className="block"><strong>Ticket :</strong> <span className="font-mono text-red-600">{title}</span></span>
+                          <span className="block"><strong>Créé le :</strong> {createdAt}</span>
+                          <span className="block"><strong>Statut :</strong> <span className="font-semibold">{status}</span></span>
+                        </p>
+                      </div>
+                    </DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter className="gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowDeleteDialog(false)}
+                      disabled={isDeleting}
+                      className="bg-white"
+                    >
+                      Annuler
+                    </Button>
+                    <Button
+                      onClick={handleDeleteTicket}
+                      disabled={isDeleting}
+                      className="bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      {isDeleting ? (
+                        <>
+                          <Loader className="h-4 w-4 animate-spin mr-2" />
+                          Suppression...
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Supprimer définitivement
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              )}
+
               {/* Resolution Controls */}
               {/* <ResolutionControls ticketId={ticketId} status={status} /> */}
 
               {/* Ticket Participants */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600 font-medium">Participants :</span>
-              
-              {isLoading ? (
-                <div className="flex gap-1">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="w-6 h-6 bg-gray-200 rounded-full animate-pulse" />
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 cursor-pointer">
-                        {displayParticipants.map((participant, index) => (
-                          <Avatar key={`${participant.participant_type}-${participant.participant_value}`} className="w-6 h-6">
-                            {participant.participant_type === 'user' && participant.user_avatar ? (
-                              <AvatarImage src={participant.user_avatar} />
-                            ) : null}
-                            <AvatarFallback className={`${getParticipantColor(participant.participant_type, index)} text-white font-semibold text-xs flex items-center justify-center`}>
-                              {participant.participant_type === 'user' 
-                                ? participant.user_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'
-                                : participant.participant_type === 'department'
-                                ? <Building className="h-3 w-3" />
-                                : <Globe className="h-3 w-3" />}
-                            </AvatarFallback>
-                          </Avatar>
-                        ))}
-                        {remainingCount > 0 && (
-                          <Avatar className="w-6 h-6">
-                            <AvatarFallback className="bg-gray-500 text-white font-semibold text-xs">
-                              +{remainingCount}
-                            </AvatarFallback>
-                          </Avatar>
-                        )}
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="end" className="max-w-sm bg-gray-900 border-gray-700 text-white p-4 mt-2">
-                      <div className="space-y-3">
-                        <div className="pb-2 border-b border-gray-700">
-                          <div className="font-semibold text-white">Ticket Participants</div>
-                          <div className="text-xs text-gray-400">{participants.length} participants can interact with this ticket</div>
-                        </div>
 
-                        <div className="space-y-2">
-                          {participants.map((participant, index) => (
-                            <div key={`${participant.participant_type}-${participant.participant_value}`} className="flex items-center gap-2 text-sm group/participant">
-                              <Avatar className="w-6 h-6">
-                                {participant.participant_type === 'user' && participant.user_avatar ? (
-                                  <AvatarImage src={participant.user_avatar} />
-                                ) : null}
-                                <AvatarFallback className={`${getParticipantColor(participant.participant_type, index)} text-white font-semibold text-xs flex items-center justify-center`}>
-                                  {participant.participant_type === 'user' 
-                                    ? participant.user_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'
-                                    : participant.participant_type === 'department'
+                {isLoading ? (
+                  <div className="flex gap-1">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="w-6 h-6 bg-gray-200 rounded-full animate-pulse" />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 cursor-pointer">
+                          {displayParticipants.map((participant, index) => (
+                            <Avatar key={`${participant.participant_type}-${participant.participant_value}`} className="w-6 h-6">
+                              {participant.participant_type === 'user' && participant.user_avatar ? (
+                                <AvatarImage src={participant.user_avatar} />
+                              ) : null}
+                              <AvatarFallback className={`${getParticipantColor(participant.participant_type, index)} text-white font-semibold text-xs flex items-center justify-center`}>
+                                {participant.participant_type === 'user'
+                                  ? participant.user_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'
+                                  : participant.participant_type === 'department'
                                     ? <Building className="h-3 w-3" />
                                     : <Globe className="h-3 w-3" />}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                  {/* {getParticipantIcon(participant.participant_type)} */}
-                                  <span className="text-gray-300 font-medium">
-                                    {participant.participant_type === 'user' 
-                                      ? participant.user_name || 'Unknown User'
+                              </AvatarFallback>
+                            </Avatar>
+                          ))}
+                          {remainingCount > 0 && (
+                            <Avatar className="w-6 h-6">
+                              <AvatarFallback className="bg-gray-500 text-white font-semibold text-xs">
+                                +{remainingCount}
+                              </AvatarFallback>
+                            </Avatar>
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" align="end" className="max-w-sm bg-gray-900 border-gray-700 text-white p-4 mt-2">
+                        <div className="space-y-3">
+                          <div className="pb-2 border-b border-gray-700">
+                            <div className="font-semibold text-white">Ticket Participants</div>
+                            <div className="text-xs text-gray-400">{participants.length} participants can interact with this ticket</div>
+                          </div>
+
+                          <div className="space-y-2">
+                            {participants.map((participant, index) => (
+                              <div key={`${participant.participant_type}-${participant.participant_value}`} className="flex items-center gap-2 text-sm group/participant">
+                                <Avatar className="w-6 h-6">
+                                  {participant.participant_type === 'user' && participant.user_avatar ? (
+                                    <AvatarImage src={participant.user_avatar} />
+                                  ) : null}
+                                  <AvatarFallback className={`${getParticipantColor(participant.participant_type, index)} text-white font-semibold text-xs flex items-center justify-center`}>
+                                    {participant.participant_type === 'user'
+                                      ? participant.user_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'
                                       : participant.participant_type === 'department'
-                                      ? participant.department_name || participant.participant_value
-                                      : participant.subsidiary_name || participant.participant_value}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2 mt-1">
-                                  {/* <Badge variant="outline" className="text-xs text-gray-400 border-gray-600">
+                                        ? <Building className="h-3 w-3" />
+                                        : <Globe className="h-3 w-3" />}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    {/* {getParticipantIcon(participant.participant_type)} */}
+                                    <span className="text-gray-300 font-medium">
+                                      {participant.participant_type === 'user'
+                                        ? participant.user_name || 'Unknown User'
+                                        : participant.participant_type === 'department'
+                                          ? participant.department_name || participant.participant_value
+                                          : participant.subsidiary_name || participant.participant_value}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    {/* <Badge variant="outline" className="text-xs text-gray-400 border-gray-600">
                                     {participant.participant_type === 'user' ? 'Individual User' : 
                                      participant.participant_type === 'department' ? 'Department Access' : 'Subsidiary Access'}
                                   </Badge> */}
-                                  {/* {participant.participant_type === 'user' && participant.user_role && (
+                                    {/* {participant.participant_type === 'user' && participant.user_role && (
                                     <Badge variant="outline" className="text-xs text-gray-400 border-gray-600">
                                       {participant.user_role}
                                     </Badge>
                                   )} */}
-                                  {participant.participant_type === 'user' && participant.user_email && (
-                                    <span className="text-xs text-gray-500">
-                                      {participant.user_email}
-                                    </span>
-                                  )}
+                                    {participant.participant_type === 'user' && participant.user_email && (
+                                      <span className="text-xs text-gray-500">
+                                        {participant.user_email}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                              {!isCreator(participant) && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
-                                  onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
+                                {!isCreator(participant) && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
+                                    onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
                                     disabled={removingParticipant === `${participant.participant_type}:${participant.participant_value}`}
-                                  title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
-                                >
-                                  {removingParticipant === `${participant.participant_type}:${participant.participant_value}` ? (
-                                    <Loader className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <X className="h-3 w-3" />
-                                  )}
-                                </Button>
-                              )}
-                              {isCreator(participant) && (
-                                <div className="h-6 w-6 flex items-center justify-center">
-                                  {/* <Badge variant="secondary" className="text-xs px-1 py-0 h-4 bg-blue-100 text-blue-700 border-blue-200">
+                                    title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
+                                  >
+                                    {removingParticipant === `${participant.participant_type}:${participant.participant_value}` ? (
+                                      <Loader className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <X className="h-3 w-3" />
+                                    )}
+                                  </Button>
+                                )}
+                                {isCreator(participant) && (
+                                  <div className="h-6 w-6 flex items-center justify-center">
+                                    {/* <Badge variant="secondary" className="text-xs px-1 py-0 h-4 bg-blue-100 text-blue-700 border-blue-200">
                                     Creator
                                   </Badge> */}
-                                  <Crown className="h-3 w-3 text-yellow-500" />
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                                    <Crown className="h-3 w-3 text-yellow-500" />
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
+                      </TooltipContent>
+                    </Tooltip>
 
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0 text-gray-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
-                    onClick={() => setIsParticipantSelectorOpen(true)}
-                    title="Add participant"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </>
-              )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-gray-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                      onClick={() => setIsParticipantSelectorOpen(true)}
+                      title="Add participant"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>

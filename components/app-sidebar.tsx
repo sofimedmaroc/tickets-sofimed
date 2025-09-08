@@ -29,7 +29,12 @@ import {
   Heart,
   Zap,
   Target,
-  Star
+  Star,
+  User,
+  Mail,
+  UserCircle,
+  Calendar,
+  TicketIcon
 } from "lucide-react"
 import Link from "next/link"
 
@@ -51,7 +56,8 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { usePathname } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import { TicketBadges } from "@/lib/ticket-badges"
 import Image from "next/image"
@@ -364,43 +370,76 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                     <Link
                       href={`/dashboard/tickets/${ticket.id}`}
                       key={ticket.id}
-                      className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex flex-col items-start gap-2 border-b p-4 text-sm leading-tight last:border-b-0"
+                      className="group relative hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex items-start gap-3 border-b px-4 py-3 text-sm transition-colors last:border-b-0"
                     >
-                      <div className="flex w-full items-center gap-2">
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          {/* <Avatar className="w-6 h-6">
-                            <AvatarFallback className="text-xs bg-blue-100 text-blue-600">
-                              {ticket.creator_name?.charAt(0) || 'U'}
-                            </AvatarFallback>
-                          </Avatar> */}
-                          <span className="truncate">{ticket.creator_name || 'Unknown'}</span>
-                        </div>
-                        <span className="ml-auto text-xs text-gray-500">
-                          {ticket.ticket_number}
-                        </span>
-                      </div>
+                      {/* Avatar */}
+                      <Avatar className="h-10 w-10 flex-shrink-0 mt-0.5">
+                        <AvatarFallback className={`text-sm text-white font-semibold ${
+                          // Generate consistent color based on creator name
+                          (() => {
+                            const colors = [
+                              'bg-gradient-to-br from-blue-500 to-blue-600',
+                              'bg-gradient-to-br from-green-500 to-green-600', 
+                              'bg-gradient-to-br from-purple-500 to-purple-600',
+                              'bg-gradient-to-br from-pink-500 to-pink-600',
+                              'bg-gradient-to-br from-indigo-500 to-indigo-600',
+                              'bg-gradient-to-br from-red-500 to-red-600',
+                              'bg-gradient-to-br from-orange-500 to-orange-600',
+                              'bg-gradient-to-br from-teal-500 to-teal-600',
+                              'bg-gradient-to-br from-cyan-500 to-cyan-600',
+                              'bg-gradient-to-br from-emerald-500 to-emerald-600',
+                              'bg-gradient-to-br from-violet-500 to-violet-600',
+                              'bg-gradient-to-br from-rose-500 to-rose-600'
+                            ];
+                            const name = ticket.creator_name || 'Unknown';
+                            const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+                            return colors[hash % colors.length];
+                          })()
+                        }`}>
+                          {ticket.creator_name?.split(' ').map(n => n.charAt(0)).join('').slice(0, 2) || 'U'}
+                        </AvatarFallback>
+                      </Avatar>
 
-                      <div className="w-full">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="font-medium truncate max-w-[300px]">{ticket.title}</span>
+                      {/* Content */}
+                      <div className="flex-1 min-w-0 space-y-1">
+                        {/* Header line */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-medium text-sm text-sidebar-foreground truncate">
+                              {ticket.creator_name || 'Unknown User'}
+                            </span>
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              opened ticket
+                            </span>
+                            <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
+                              {ticket.ticket_number}
+                            </span>
+                          </div>
                           {(ticket.unread_count ?? 0) > 0 && (
-                            <Badge variant="secondary" className="text-xs h-4 px-1">
-                              {ticket.unread_count}
+                            <Badge variant="destructive" className="text-xs h-5 px-2 bg-red-500 text-white rounded-full font-medium">
+                              {ticket.unread_count} new
                             </Badge>
                           )}
                         </div>
 
-                        {/* <div className="text-xs text-gray-500 mb-2 line-clamp-2">
-                          {ticket.last_message_preview || "Lorem ipsum dolor sit amet consectetur adipisicing..."}
-                        </div> */}
+                        {/* Ticket title */}
+                        <h4 className="font-medium text-sm text-sidebar-foreground line-clamp-2 leading-snug group-hover:text-sidebar-accent-foreground">
+                          {ticket.title}
+                        </h4>
 
-                        <div className="flex items-center gap-1">
-                          <TicketBadges
-                            status={ticket.status as any}
-                            priority={ticket.priority as any}
-                            showIcons={true}
-                            className="gap-1"
-                          />
+                        {/* Footer with badges and time */}
+                        <div className="flex items-center justify-between gap-2 mt-2">
+                          <div className="flex items-center gap-2">
+                            <TicketBadges
+                              status={ticket.status as any}
+                              priority={ticket.priority as any}
+                              showIcons={true}
+                              className="gap-2"
+                            />
+                          </div>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            {ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : ''}
+                          </span>
                         </div>
                       </div>
                     </Link>

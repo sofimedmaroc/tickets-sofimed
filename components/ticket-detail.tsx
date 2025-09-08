@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useRef } from "react"
 import toast from "react-hot-toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
@@ -14,19 +14,65 @@ import { Loader } from "lucide-react"
 interface TicketDetailProps {
   ticketId: string
   ticketData: any // The ticket data from the server
+  currentUserProfile?: any // Current user profile with role info
 }
 
-export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps) {
+export default function TicketDetail({ ticketId, ticketData, currentUserProfile }: TicketDetailProps) {
   const [editorContent, setEditorContent] = useState("")
   const [plainTextContent, setPlainTextContent] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [activeTab, setActiveTab] = useState("conversation")
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([])
   const [timelineLoading, setTimelineLoading] = useState(false)
+  const [isAutoRefreshing, setIsAutoRefreshing] = useState(false)
+  const lastRefreshRef = useRef(Date.now())
+  const isAutoRefreshingRef = useRef(false)
   const router = useRouter()
 
   // Debug: Log the raw message data
   console.log("🔍 Raw ticketData.messages:", ticketData.messages)
+
+  // Auto-refresh mechanism for real-time updates
+  useEffect(() => {
+    const autoRefreshInterval = setInterval(() => {
+      // Only refresh if user hasn't interacted recently (avoid interrupting typing)
+      const timeSinceLastRefresh = Date.now() - lastRefreshRef.current
+      
+      if (timeSinceLastRefresh > 15000 && !isSubmitting && !isAutoRefreshingRef.current) { // 15 seconds
+        console.log("🔄 Auto-refreshing for new messages...")
+        isAutoRefreshingRef.current = true
+        setIsAutoRefreshing(true)
+        router.refresh()
+        lastRefreshRef.current = Date.now()
+        
+        // Reset auto-refreshing state after a short delay
+        setTimeout(() => {
+          isAutoRefreshingRef.current = false
+          setIsAutoRefreshing(false)
+        }, 1000)
+      }
+    }, 10000) // Check every 10 seconds
+
+    return () => clearInterval(autoRefreshInterval)
+  }, [router, isSubmitting])
+
+  // Update last refresh when new messages arrive
+  useEffect(() => {
+    lastRefreshRef.current = Date.now()
+  }, [ticketData.messages?.length])
+
+  // Pause auto-refresh when tab is not visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log("🔄 Tab became visible, resuming auto-refresh...")
+        lastRefreshRef.current = Date.now()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
 
   // Helper function to generate user initials
   const generateInitials = (fullName: string) => {
@@ -154,7 +200,9 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
         setEditorContent("")
         setPlainTextContent("")
         
-        // Refresh the page to show the new message
+        // Trigger immediate page refresh for real-time updates
+        console.log("🔄 Refreshing page for real-time updates...")
+        lastRefreshRef.current = Date.now() // Reset the auto-refresh timer
         router.refresh()
       } else {
         console.error("Failed to send message:", result.error)
@@ -201,6 +249,13 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
   return (
     <TooltipProvider>
       <div className="flex-1 bg-white relative">
+        {/* Auto-refresh indicator */}
+        {isAutoRefreshing && (
+          <div className="absolute top-2 right-2 z-50 bg-blue-100 text-blue-600 px-2 py-1 rounded-md text-xs animate-pulse">
+            🔄 Checking for updates...
+          </div>
+        )}
+        
         {/* Ticket Header */}
         <TicketHeader
           ticketId={ticketId}
@@ -214,6 +269,7 @@ export default function TicketDetail({ ticketId, ticketData }: TicketDetailProps
           activeTab={activeTab}
           onTabChange={handleTabChange}
           createdBy={ticketData.created_by}
+          currentUserProfile={currentUserProfile}
         />
 
         {/* Tab Content */}

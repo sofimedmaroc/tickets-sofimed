@@ -32,6 +32,34 @@ export async function getCurrentUserId(): Promise<string | null> {
 }
 
 /**
+ * Get current user profile with role information
+ */
+export async function getCurrentUserProfile() {
+  try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return null
+    }
+
+    const { data: profile, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, email, role, department, subsidiary')
+      .eq('id', currentUserId)
+      .single()
+
+    if (error) {
+      console.error('Error getting current user profile:', error)
+      return null
+    }
+
+    return profile
+  } catch (error) {
+    console.error('Exception getting current user profile:', error)
+    return null
+  }
+}
+
+/**
  * Helper function to enhance messages with ticket creation counts
  */
 async function enhanceMessagesWithTicketCounts(messages: any[]): Promise<any[]> {
@@ -1215,4 +1243,116 @@ export async function getCategories() {
     .select('*')
     .eq('is_active', true)
   return data
+}
+
+/**
+ * Delete a ticket and all its messages
+ */
+export async function deleteTicket(ticketId: string) {
+  try {
+    // Get current authenticated user
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { success: false, error: "Authentication required" }
+    }
+
+    console.log("🗑️ Deleting ticket:", ticketId, "by user:", currentUserId)
+
+    // Get user role to check permissions
+    const { data: currentUser, error: userError } = await supabaseAdmin
+      .from('profiles')
+      .select('role, email')
+      .eq('id', currentUserId)
+      .single()
+
+    if (userError) {
+      console.error("❌ Error getting user role:", userError)
+      return { success: false, error: "Failed to verify permissions" }
+    }
+
+    // Get ticket details to check ownership and for logging
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('*')
+      .eq('id', ticketId)
+      .single()
+
+    if (ticketError) {
+      console.error("❌ Error getting ticket:", ticketError)
+      return { success: false, error: "Ticket not found" }
+    }
+
+    // Check permissions: Admin can delete any ticket, users can only delete their own tickets
+    const isAdmin = currentUser?.role === 'admin'
+    const isCreator = ticket.created_by === currentUserId
+    
+    if (!isAdmin && !isCreator) {
+      console.log("❌ Permission denied: User is not admin or creator")
+      return { success: false, error: "You don't have permission to delete this ticket" }
+    }
+
+    console.log("✅ Permission check passed:", { isAdmin, isCreator })
+
+    // Delete ticket messages first (due to foreign key constraints)
+    const { error: messagesError } = await supabaseAdmin
+      .from('ticket_messages')
+      .delete()
+      .eq('ticket_id', ticketId)
+
+    if (messagesError) {
+      console.error("❌ Error deleting ticket messages:", messagesError)
+      return { success: false, error: "Failed to delete ticket messages" }
+    }
+
+    console.log("✅ Ticket messages deleted")
+
+    // Delete the ticket
+    const { error: deleteError } = await supabaseAdmin
+      .from('tickets')
+      .delete()
+      .eq('id', ticketId)
+
+    if (deleteError) {
+      console.error("❌ Error deleting ticket:", deleteError)
+      return { success: false, error: "Failed to delete ticket" }
+    }
+
+    console.log("✅ Ticket deleted successfully")
+
+    // Log the ticket deletion
+    try {
+      await supabaseAdmin
+        .from('logs')
+        .insert({
+          action: 'ticket_deleted',
+          entity_type: 'ticket',
+          entity_id: ticketId,
+          user_email: currentUser?.email || 'unknown@internal.com',
+          user_id: currentUserId,
+          description: `Ticket deleted: ${ticket.title} (${ticket.ticket_number})`,
+          category: 'tickets',
+          metadata: {
+            ticket_id: ticketId,
+            ticket_number: ticket.ticket_number,
+            title: ticket.title,
+            category: ticket.category,
+            priority: ticket.priority,
+            deleted_by_role: currentUser?.role || 'unknown'
+          }
+        })
+      console.log('✅ Ticket deletion logged')
+    } catch (logError) {
+      console.warn('⚠️ Failed to log ticket deletion:', logError)
+      // Don't fail the main operation if logging fails
+    }
+
+    // Revalidate paths
+    revalidatePath("/dashboard/tickets")
+    
+    return { success: true }
+    
+  } catch (error) {
+    console.error("💥 Error in deleteTicket:", error)
+    return { success: false, error: "Failed to delete ticket" }
+  }
 }
