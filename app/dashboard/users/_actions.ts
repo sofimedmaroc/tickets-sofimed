@@ -164,13 +164,17 @@ export async function sendPasswordResetForUser(userId: string): Promise<ActionSt
       return { error: "User not found" }
     }
 
-    // Send password reset email
-    const { error } = await supabaseAdmin.auth.admin.generateLink({
-      type: 'recovery',
-      email: profile.email!,
-      options: {
-        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`
-      }
+    // Send password reset email using the same method as user-facing reset
+    console.log(`Sending password reset email to: ${profile.email}`)
+    
+    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(profile.email!, {
+      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`
+    })
+
+    console.log('resetPasswordForEmail response:', { 
+      hasError: !!error,
+      email: profile.email,
+      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`
     })
 
     if (error) {
@@ -212,12 +216,8 @@ export async function sendPasswordResetForAllUsers(): Promise<ActionState> {
     // Send password reset emails to all users
     const resetPromises = profiles.map(async (profile: any) => {
       try {
-        const { error } = await supabaseAdmin.auth.admin.generateLink({
-          type: 'recovery',
-          email: profile.email!,
-          options: {
-            redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`
-          }
+        const { error } = await supabaseAdmin.auth.resetPasswordForEmail(profile.email!, {
+          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`
         })
         
         if (error) {

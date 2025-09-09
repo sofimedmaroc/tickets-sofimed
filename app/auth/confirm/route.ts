@@ -30,24 +30,16 @@ export async function GET(request: NextRequest) {
       error = result.error
     } else if (token && type === 'recovery') {
       // New format for password recovery
-      console.log('verifying token')
+      console.log('verifying recovery token:', token)
       
-      if (token.startsWith('pkce_')) {
-        // PKCE token - try verifyOtp with token as token_hash
-        console.log('Using PKCE token with verifyOtp')
-        const result = await supabase.auth.verifyOtp({
-          type: 'recovery',
-          token_hash: token,
-        })
-        error = result.error
-      } else {
-        // Regular token - use exchangeCodeForSession
-        console.log('Using regular token with exchangeCodeForSession')
-        const result = await supabase.auth.exchangeCodeForSession(token)
-        error = result.error
-      }
-      
-      console.log('error', error)
+      // For recovery tokens, always use verifyOtp with the token as token_hash
+      console.log('Using verifyOtp for recovery token')
+      const result = await supabase.auth.verifyOtp({
+        type: 'recovery',
+        token_hash: token,
+      })
+      error = result.error
+      console.log('verifyOtp result:', { error: error?.message, data: !!result.data })
     }
 
     if (!error) {
