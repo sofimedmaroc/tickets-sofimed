@@ -128,6 +128,32 @@ export function TicketHeader({
   const handleStatusChange = async (newStatus: string, actionName: string) => {
     if (isUpdatingStatus) return
 
+    // Security check: Verify user has permission for this action
+    let hasPermission = false
+    switch (newStatus) {
+      case 'in_progress':
+        hasPermission = canStartOrResumeWork()
+        break
+      case 'pending':
+        hasPermission = canSetPending()
+        break
+      case 'resolved':
+      case 'cancelled':
+      case 'open': // reopen
+        hasPermission = canResolveCancelOrReopen()
+        break
+      case 'closed':
+        hasPermission = canCloseTicket()
+        break
+      default:
+        hasPermission = false
+    }
+
+    if (!hasPermission) {
+      toast.error('Vous n\'avez pas les permissions pour effectuer cette action')
+      return
+    }
+
     // Show loading toast
     const loadingToast = toast.loading(`Mise à jour du statut du ticket vers ${actionName.toLowerCase()}...`)
 
@@ -225,47 +251,143 @@ export function TicketHeader({
   const displayParticipants = participants.slice(0, 4)
   const remainingCount = participants.length - 4
 
-  // Get available status actions based on current status
+  // Helper functions for role-based access control
+  const isCurrentUserOwner = () => {
+    return currentUserProfile?.id === createdBy
+  }
+
+  const isAdmin = () => {
+    return currentUserProfile?.role === 'admin'
+  }
+
+  const isAgent = () => {
+    return currentUserProfile?.role === 'agent'
+  }
+
+  const canStartOrResumeWork = () => {
+    // Agents and admins can start or resume work
+    return isAgent() || isAdmin()
+  }
+
+  const canResolveCancelOrReopen = () => {
+    // Only admins or the ticket owner can resolve, cancel, or reopen
+    return isAdmin() || isCurrentUserOwner()
+  }
+
+  const canCloseTicket = () => {
+    // Only admins or the owner can close tickets
+    return isAdmin() || isCurrentUserOwner()
+  }
+
+  const canSetPending = () => {
+    // Only agents and admins can set tickets to pending
+    return isAgent() || isAdmin()
+  }
+
+  const canDeleteTicket = () => {
+    // Only admins can delete tickets
+    return isAdmin()
+  }
+
+  // Debug logging for role-based access (remove in production)
+  useEffect(() => {
+    if (currentUserProfile) {
+      console.log('🔐 Role-based access debug:', {
+        currentUserRole: currentUserProfile.role,
+        currentUserId: currentUserProfile.id,
+        ticketCreatedBy: createdBy,
+        isAdmin: isAdmin(),
+        isAgent: isAgent(),
+        isOwner: isCurrentUserOwner(),
+        canStartWork: canStartOrResumeWork(),
+        canResolve: canResolveCancelOrReopen(),
+        canClose: canCloseTicket(),
+        canSetPending: canSetPending(),
+        canDelete: canDeleteTicket(),
+        availableActions: getStatusActions().map(a => a.status)
+      })
+    }
+  }, [currentUserProfile, createdBy, status])
+
+  // Get available status actions based on current status and user permissions
   const getStatusActions = () => {
     const actions = []
 
     switch (status) {
       case 'open':
-        actions.push(
-          { status: 'in_progress', label: 'Commencer le Travail', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
-          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
-        )
+        // Start work - only agents and admins
+        if (canStartOrResumeWork()) {
+          actions.push(
+            { status: 'in_progress', label: 'Commencer le Travail', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' }
+          )
+        }
+        // Resolve and cancel - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+            { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          )
+        }
         break
       case 'in_progress':
-        actions.push(
-          { status: 'pending', label: 'Marquer en Attente', icon: Clock, color: 'text-orange-600 hover:text-orange-700' },
-          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
-        )
+        // Set pending - only agents and admins
+        if (canSetPending()) {
+          actions.push(
+            { status: 'pending', label: 'Marquer en Attente', icon: Clock, color: 'text-orange-600 hover:text-orange-700' }
+          )
+        }
+        // Resolve and cancel - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+            { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          )
+        }
         break
       case 'pending':
-        actions.push(
-          { status: 'in_progress', label: 'Reprendre', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' },
-          { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
-          { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
-        )
+        // Resume work - only agents and admins
+        if (canStartOrResumeWork()) {
+          actions.push(
+            { status: 'in_progress', label: 'Reprendre', icon: Play, color: 'text-yellow-600 hover:text-yellow-700' }
+          )
+        }
+        // Resolve and cancel - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'resolved', label: 'Résoudre', icon: CheckCircle, color: 'text-green-600 hover:text-green-700' },
+            { status: 'cancelled', label: 'Annuler', icon: XCircle, color: 'text-red-600 hover:text-red-700' }
+          )
+        }
         break
       case 'resolved':
-        actions.push(
-          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' },
-          { status: 'closed', label: 'Fermer', icon: Pause, color: 'text-gray-600 hover:text-gray-700' }
-        )
+        // Reopen - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+          )
+        }
+        // Close - agents, admins, or owner
+        if (canCloseTicket()) {
+          actions.push(
+            { status: 'closed', label: 'Fermer', icon: Pause, color: 'text-gray-600 hover:text-gray-700' }
+          )
+        }
         break
       case 'closed':
-        actions.push(
-          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
-        )
+        // Reopen - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+          )
+        }
         break
       case 'cancelled':
-        actions.push(
-          { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
-        )
+        // Reopen - only owner
+        if (canResolveCancelOrReopen()) {
+          actions.push(
+            { status: 'open', label: 'Rouvrir', icon: RotateCcw, color: 'text-blue-600 hover:text-blue-700' }
+          )
+        }
         break
     }
 
@@ -306,38 +428,52 @@ export function TicketHeader({
             <div className="flex items-center gap-4">
               {/* Status Management Buttons */}
               <div className="flex items-center gap-1">
-                {getStatusActions().map((action) => {
-                  const Icon = action.icon
-                  return (
-                    <Tooltip key={action.status}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
-                            } flex items-center gap-1`}
-                          onClick={() => handleStatusChange(action.status, action.label)}
-                          disabled={isUpdatingStatus}
-                          title={action.label}
-                        >
-                          {isUpdatingStatus ? (
-                            <Loader className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Icon className="h-4 w-4" />
-                          )}
-                          <span className="ml-1 text-xs hidden sm:inline">{action.label}</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>{action.label}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  )
-                })}
+                {getStatusActions().length > 0 ? (
+                  getStatusActions().map((action) => {
+                    const Icon = action.icon
+                    return (
+                      <Tooltip key={action.status}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={`h-8 px-2 ${action.color} transition-colors cursor-pointer ${isUpdatingStatus ? 'opacity-50 cursor-not-allowed' : ''
+                              } flex items-center gap-1`}
+                            onClick={() => handleStatusChange(action.status, action.label)}
+                            disabled={isUpdatingStatus}
+                            title={action.label}
+                          >
+                            {isUpdatingStatus ? (
+                              <Loader className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Icon className="h-4 w-4" />
+                            )}
+                            <span className="ml-1 text-xs hidden sm:inline">{action.label}</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{action.label}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    )
+                  })
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="h-8 px-2 flex items-center gap-1 text-gray-400 text-xs">
+                        <Clock className="h-4 w-4" />
+                        <span className="hidden sm:inline">Aucune action disponible</span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Vous n'avez pas les permissions pour modifier le statut de ce ticket</p>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </div>
 
               {/* Delete Button - Only for Admin Users */}
-              {currentUserProfile?.role === 'admin' && (
+              {canDeleteTicket() && (
                 <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
                   <DialogTrigger asChild>
                     <Button
