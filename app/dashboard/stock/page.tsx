@@ -7,6 +7,8 @@ import { Plus, Package, Users, DollarSign, Smartphone, Tag, ClipboardList, Arrow
 import { getStockModels, getStockStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import Link from "next/link"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { redirect } from 'next/navigation'
 
 export const metadata: Metadata = {
   title: 'Stock',
@@ -203,6 +205,19 @@ function StockRouteBlocks() {
 }
 
 export default async function StockPage() {
+  // Check user role and redirect if not admin
+  const userProfile = await getCurrentUserProfile()
+  
+  if (!userProfile) {
+    // If no profile found, redirect to login
+    redirect('/auth/login')
+  }
+  
+  if (userProfile.role !== 'admin') {
+    // Redirect non-admin users to tickets page
+    redirect('/dashboard/tickets')
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}

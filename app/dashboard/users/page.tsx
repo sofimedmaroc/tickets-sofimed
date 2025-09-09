@@ -14,6 +14,8 @@ import {
 } from './_actions'
 import { toast } from "sonner"
 import ResetPasswordButton from "./_components/reset-password-button"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { redirect } from 'next/navigation'
 
 export const metadata: Metadata = {
   title: 'Users',
@@ -147,6 +149,19 @@ async function UsersTable() {
 }
 
 export default async function UsersPage() {
+  // Check user role and redirect if not admin
+  const userProfile = await getCurrentUserProfile()
+  
+  if (!userProfile) {
+    // If no profile found, redirect to login
+    redirect('/auth/login')
+  }
+  
+  if (userProfile.role !== 'admin') {
+    // Redirect non-admin users to tickets page
+    redirect('/dashboard/tickets')
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}

@@ -34,7 +34,8 @@ import {
   Mail,
   UserCircle,
   Calendar,
-  TicketIcon
+  TicketIcon,
+  BarChart
 } from "lucide-react"
 import Link from "next/link"
 
@@ -101,6 +102,57 @@ const getIconForName = (name: string) => {
   return Building2
 }
 
+// Navigation data with role-based access
+const getNavigationData = (userRole: string = 'user') => {
+  const allNavItems = [
+    {
+      title: "Dashboard",
+      url: "/dashboard",
+      icon: BarChart, // Better represents analytics and overview
+      isActive: true,
+      roles: ['admin'] // Only admin can see dashboard
+    },
+    {
+      title: "Tickets",
+      url: "/dashboard/tickets",
+      icon: TicketIcon, // More specific to ticket system
+      isActive: false,
+      roles: ['admin', 'agent', 'user'] // All roles can see tickets
+    },
+    {
+      title: "Stock",
+      url: "/dashboard/stock",
+      icon: Package, // Good for inventory/stock management
+      isActive: false,
+      roles: ['admin'] // Only admin can see stock
+    },
+    {
+      title: "Users",
+      url: "/dashboard/users",
+      icon: Users, // Perfect for user management
+      isActive: false,
+      roles: ['admin'] // Only admin can see users
+    },
+    {
+      title: "Departments",
+      url: "/dashboard/departments",
+      icon: Building2, // Better represents organizational structure
+      isActive: false,
+      roles: ['admin'] // Only admin can see departments
+    },
+    {
+      title: "Subsidiaries",
+      url: "/dashboard/subsidiaries",
+      icon: Building, // Represents company branches/subsidiaries
+      isActive: false,
+      roles: ['admin'] // Only admin can see subsidiaries
+    },
+  ]
+
+  // Filter navigation items based on user role
+  return allNavItems.filter(item => item.roles.includes(userRole))
+}
+
 // This is sample data
 const data = {
   user: {
@@ -108,44 +160,6 @@ const data = {
     email: "m@example.com",
     avatar: "/avatars/shadcn.jpg",
   },
-  navMain: [
-    {
-      title: "Dashboard",
-      url: "/dashboard",
-      icon: Inbox,
-      isActive: true,
-    },
-    {
-      title: "Tickets",
-      url: "/dashboard/tickets",
-      icon: File,
-      isActive: false,
-    },
-    {
-      title: "Stock",
-      url: "/dashboard/stock",
-      icon: Package,
-      isActive: false,
-    },
-    {
-      title: "Users",
-      url: "/dashboard/users",
-      icon: Users,
-      isActive: false,
-    },
-    {
-      title: "Departments",
-      url: "/dashboard/departments",
-      icon: getIconForName("Departments"),
-      isActive: false,
-    },
-    {
-      title: "Subsidiaries",
-      url: "/dashboard/subsidiaries",
-      icon: getIconForName("Subsidiaries"),
-      isActive: false,
-    },
-  ],
   mails: [
     {
       name: "William Smith",
@@ -236,15 +250,21 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 }
 
 export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarProps) {
+  // Get user role from profile, default to 'user' if not available
+  const userRole = userProfile?.role || 'user'
+  
+  // Get role-based navigation items
+  const navMain = getNavigationData(userRole)
+  
   // Note: I'm using state to show active item.
   // IRL you should use the url/router.
-  const [activeItem, setActiveItem] = React.useState(data.navMain[0])
+  const [activeItem, setActiveItem] = React.useState(navMain[0] || navMain.find(item => item.title === 'Tickets'))
   const [mails, setMails] = React.useState(data.mails)
   const [hideResolved, setHideResolved] = React.useState(false)
   const { setOpen } = useSidebar()
   const pathname = usePathname()
   const [Categories, setCategories] = React.useState<any[]>([])
-  // const Categories: any[] = []
+  
   React.useEffect(() => {
     const fetchCategories = async () => {
       const Categories = await getCategories()
@@ -252,6 +272,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
     }
     fetchCategories()
   }, [])
+  
   // Check if we're on tickets page
   const isTicketsPage = pathname.includes('/tickets')
 
@@ -261,6 +282,8 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
     return tickets.filter(ticket => ticket.status !== 'resolved' && ticket.status !== 'closed')
   }, [tickets, hideResolved])
 
+  console.log("🔧 AppSidebar - userRole:", userRole)
+  console.log("🔧 AppSidebar - navMain items:", navMain.map(item => item.title))
   console.log("🔧 AppSidebar - isTicketsPage:", isTicketsPage)
   console.log("🔧 AppSidebar - tickets received:", tickets.length)
   console.log("🔧 AppSidebar - filtered tickets:", filteredTickets.length, "hideResolved:", hideResolved)
@@ -292,7 +315,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
           <SidebarGroup>
             <SidebarGroupContent className="px-1.5 md:px-0">
               <SidebarMenu>
-                {data.navMain.map((item) => (
+                {navMain.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       tooltip={{

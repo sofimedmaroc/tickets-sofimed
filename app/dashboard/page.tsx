@@ -25,10 +25,43 @@ import Link from "next/link"
 import { 
   getEnhancedDashboardStats
 } from '@/lib/supabase-server'
+import { createClient } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
 
 export const metadata: Metadata = {
   title: 'Dashboard',
   description: 'Tableau de bord principal du système de tickets internes'
+}
+
+/**
+ * Get current user profile with role information
+ */
+async function getCurrentUserProfile() {
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    
+    if (authError || !user) {
+      console.error('Error getting current user:', authError)
+      return null
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, role, department, subsidiary')
+      .eq('id', user.id)
+      .single()
+
+    if (profileError) {
+      console.error('Error getting current user profile:', profileError)
+      return null
+    }
+
+    return profile
+  } catch (error) {
+    console.error('Exception getting current user profile:', error)
+    return null
+  }
 }
 
 // Loading components
@@ -178,6 +211,19 @@ function QuickActions() {
 }
 
 export default async function DashboardPage() {
+  // Check user role and redirect if not admin
+  const userProfile = await getCurrentUserProfile()
+  
+  if (!userProfile) {
+    // If no profile found, redirect to login
+    redirect('/auth/login')
+  }
+  
+  if (userProfile.role !== 'admin') {
+    // Redirect non-admin users to tickets page
+    redirect('/dashboard/tickets')
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}

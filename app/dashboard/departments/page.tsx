@@ -8,6 +8,8 @@ import { Plus, Building, Users } from "lucide-react"
 import { DepartmentsDataTable, type Department } from "@/components/departments-data-table"
 import { getDepartments, getDepartmentStats } from '@/lib/supabase-server'
 import { Separator } from "@/components/ui/separator"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { redirect } from 'next/navigation'
 
 export const metadata: Metadata = {
   title: 'Departments',
@@ -131,6 +133,19 @@ async function DepartmentsTable() {
 }
 
 export default async function DepartmentsPage() {
+  // Check user role and redirect if not admin
+  const userProfile = await getCurrentUserProfile()
+  
+  if (!userProfile) {
+    // If no profile found, redirect to login
+    redirect('/auth/login')
+  }
+  
+  if (userProfile.role !== 'admin') {
+    // Redirect non-admin users to tickets page
+    redirect('/dashboard/tickets')
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
