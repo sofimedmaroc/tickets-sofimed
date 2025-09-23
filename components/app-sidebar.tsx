@@ -306,7 +306,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
-                <Image src="/logo.png" alt="logo" width={80} height={80} />
+                <Image src="/favicon.png" alt="logo" width={80} height={80} />
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

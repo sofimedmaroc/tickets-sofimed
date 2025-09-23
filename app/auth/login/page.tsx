@@ -99,7 +99,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                     />
 
                     {/* Overlay with Welcome Message */}
-                    <div className="absolute inset-0 z-10 p-4">
+                    <div className="absolute z-10 p-4">
                         <div className="bg-gradient-to-t from-black/70 to-black/30 backdrop-blur-sm rounded-3xl w-full h-full flex justify-center items-center text-white">
                             {/* <div className="flex flex-col gap-4 text-center px-8">
                                 <h1 className="text-4xl font-bold md:text-5xl lg:text-6xl">Welcome Back!</h1>
