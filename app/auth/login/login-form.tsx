@@ -68,7 +68,7 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       }
       
       if (result?.success) {
-        toast.success('Welcome back! 👋', { id: loadingToast });
+        toast.success('Bienvenue de nouveau ! 👋', { id: loadingToast });
         
         // If the action indicates we should redirect, wait for the toast to show
         if (result.shouldRedirect) {
@@ -91,12 +91,12 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       handleLogin(formData)
     }} className="space-y-5">
       <div className="animate-element animate-delay-300">
-        <label className="text-sm font-medium text-muted-foreground">Email Address</label>
+        <label className="text-sm font-medium text-muted-foreground">Email</label>
         <GlassInputWrapper>
           <input
             name="email"
             type="email"
-            placeholder="Enter your email address"
+            placeholder="Entrer votre email"
             className="w-full bg-transparent text-sm p-4 rounded-2xl focus:outline-none"
             required
           />
@@ -104,13 +104,13 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       </div>
 
       <div className="animate-element animate-delay-400">
-        <label className="text-sm font-medium text-muted-foreground">Password</label>
+        <label className="text-sm font-medium text-muted-foreground">Mot de passe</label>
         <GlassInputWrapper>
           <div className="relative">
             <input
               name="password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Enter your password"
+              placeholder="Entrer votre mot de passe"
               className="w-full bg-transparent text-sm p-4 pr-12 rounded-2xl focus:outline-none"
               required
             />
@@ -134,7 +134,7 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
           href="/auth/reset-password"
           className="hover:underline text-primary transition-colors ml-auto"
         >
-          Reset password
+          Mot de passe oublié ?
         </Link>
       </div>
 
@@ -144,7 +144,7 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
         className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
       >
         {isLoading && <Loader className="h-4 w-4 animate-spin" />}
-        {isLoading ? 'Signing In...' : 'Sign In'}
+        {isLoading ? 'Connexion...' : 'Se connecter'}
       </button>
 
       {/* Optional signup button - can be uncommented if needed */}
