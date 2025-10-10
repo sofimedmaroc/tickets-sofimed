@@ -53,7 +53,7 @@ const TestimonialCard = ({ testimonial, delay }: { testimonial: Testimonial, del
 // --- MAIN COMPONENT ---
 
 export const SignInPage: React.FC<SignInPageProps> = ({
-    title = <span className="font-light text-foreground tracking-tighter">Welcome</span>,
+    title = <span className="font-light text-foreground tracking-tighter">Bienvenue</span>,
     description = "Access your account and continue your journey with us",
     heroImageSrc,
     testimonials = [],
@@ -99,14 +99,14 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                     />
 
                     {/* Overlay with Welcome Message */}
-                    <div className="absolute inset-0 z-10 p-4">
-                        <div className="inset-0 bg-gradient-to-t from-black/70 to-black/30 backdrop-blur-sm rounded-3xl w-full h-full flex justify-center items-center text-white">
-                            <div className="flex flex-col gap-4 text-center px-8">
+                    <div className="absolute z-10 p-4">
+                        <div className="bg-gradient-to-t from-black/70 to-black/30 backdrop-blur-sm rounded-3xl w-full h-full flex justify-center items-center text-white">
+                            {/* <div className="flex flex-col gap-4 text-center px-8">
                                 <h1 className="text-4xl font-bold md:text-5xl lg:text-6xl">Welcome Back!</h1>
                                 <p className="text-lg md:text-xl text-gray-200">
                                     Access your account and continue.
                                 </p>
-                            </div>
+                            </div> */}
                         </div>
                     </div>
 
@@ -147,8 +147,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   
   return (
     <SignInPage 
-      title="Welcome" 
-      description="Access your account and continue your journey with us" 
+      title="Bienvenue" 
+      description="Accédez à votre compte et créer votre ticket" 
       heroImageSrc="/banner.png" 
       testimonials={[]} 
     />

@@ -29,7 +29,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
+  title: 'Tableau de bord',
   description: 'Tableau de bord principal du système de tickets internes'
 }
 
@@ -113,13 +113,13 @@ async function DashboardStats() {
       {/* Active Users */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Active Users</CardTitle>
+          <CardTitle className="text-sm font-medium">Utilisateurs actifs</CardTitle>
           <Users className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{stats.users.active}</div>
           <p className="text-xs text-muted-foreground">
-            {stats.users.total} total users
+            {stats.users.total} total utilisateurs
           </p>
         </CardContent>
       </Card>
@@ -127,13 +127,13 @@ async function DashboardStats() {
       {/* Open Tickets */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+          <CardTitle className="text-sm font-medium">Tickets ouverts</CardTitle>
           <Ticket className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{stats.tickets.open}</div>
           <p className="text-xs text-muted-foreground">
-            {stats.tickets.high_priority} high priority
+            {stats.tickets.high_priority} tickets prioritaires
           </p>
         </CardContent>
       </Card>
@@ -141,13 +141,13 @@ async function DashboardStats() {
       {/* Stock Items */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Stock Items</CardTitle>
+          <CardTitle className="text-sm font-medium">Articles en stock</CardTitle>
           <Package className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{stats.stock.total_models}</div>
           <p className="text-xs text-muted-foreground">
-            ${stats.stock.total_value.toLocaleString()} value
+            {stats.stock.total_value.toLocaleString()}Dhs Valeur
           </p>
         </CardContent>
       </Card>
@@ -155,13 +155,13 @@ async function DashboardStats() {
       {/* System Activity */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">System Activity</CardTitle>
+          <CardTitle className="text-sm font-medium">Activité système</CardTitle>
           <Activity className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{stats.system.logs_today}</div>
           <p className="text-xs text-muted-foreground">
-            {stats.system.logs_this_week} this week
+            {stats.system.logs_this_week} logs cette semaine
           </p>
         </CardContent>
       </Card>
@@ -179,30 +179,30 @@ function QuickActions() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Quick Actions</CardTitle>
+        <CardTitle>Actions rapides</CardTitle>
         <CardDescription>
-          Common tasks and shortcuts for managing your support system
+          Actions rapides pour créer des tickets, gérer les utilisateurs et le stock
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-3">
         <Button asChild className="h-auto flex-col gap-2 p-4">
           <Link href="/dashboard/tickets">
             <Ticket className="h-6 w-6" />
-            <span>New Ticket</span>
+            <span>Créer un ticket</span>
           </Link>
         </Button>
         
         <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
           <Link href="/dashboard/users">
             <Users className="h-6 w-6" />
-            <span>Users</span>
+            <span>Gérer les utilisateurs</span>
           </Link>
         </Button>
         
         <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
           <Link href="/dashboard/stock">
             <Package className="h-6 w-6" />
-            <span>Stock</span>
+            <span>Gérer le stock</span>
           </Link>
         </Button>
       </CardContent>
@@ -228,9 +228,9 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Tableau de bord</h1>
         <p className="text-muted-foreground">
-          Overview of your support system
+          Vue d'ensemble de votre système de support
         </p>
       </div>
 

@@ -29,9 +29,9 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
           <div className="relative z-10 flex flex-col justify-center p-12 text-center">
             <div className="space-y-6">
               <div className="space-y-2">
-                <h2 className="text-3xl font-bold text-foreground">Secure Password Reset</h2>
+                <h2 className="text-3xl font-bold text-foreground">Réinitialisation de Mot de Passe Sécurisée</h2>
                 <p className="text-muted-foreground text-lg">
-                  Your account security is our priority. We'll help you get back in safely.
+                  Votre sécurité de compte est notre priorité. Nous vous aiderons à vous reconnecter de manière sûre.
                 </p>
               </div>
               
@@ -41,8 +41,8 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
                     <span className="text-sm font-semibold text-primary">1</span>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">Enter Your Email</h3>
-                    <p className="text-sm text-muted-foreground">We'll send a secure reset link to your email address.</p>
+                    <h3 className="font-semibold text-foreground">Entrez votre adresse email</h3>
+                    <p className="text-sm text-muted-foreground">Nous enverrons un lien de réinitialisation sécurisé à votre adresse email.</p>
                   </div>
                 </div>
                 
@@ -51,8 +51,8 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
                     <span className="text-sm font-semibold text-primary">2</span>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">Check Your Email</h3>
-                    <p className="text-sm text-muted-foreground">Click the link in your email to reset your password.</p>
+                    <h3 className="font-semibold text-foreground">Vérifiez votre email</h3>
+                    <p className="text-sm text-muted-foreground">Cliquez sur le lien dans votre email pour réinitialiser votre mot de passe.</p>
                   </div>
                 </div>
                 
@@ -61,8 +61,8 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
                     <span className="text-sm font-semibold text-primary">3</span>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">Create New Password</h3>
-                    <p className="text-sm text-muted-foreground">Set a strong, secure password for your account.</p>
+                    <h3 className="font-semibold text-foreground">Créez un nouveau mot de passe</h3>
+                    <p className="text-sm text-muted-foreground">Définissez un mot de passe fort et sécurisé pour votre compte.</p>
                   </div>
                 </div>
               </div>

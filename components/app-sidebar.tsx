@@ -106,7 +106,7 @@ const getIconForName = (name: string) => {
 const getNavigationData = (userRole: string = 'user') => {
   const allNavItems = [
     {
-      title: "Dashboard",
+      title: "Tableau de bord",
       url: "/dashboard",
       icon: BarChart, // Better represents analytics and overview
       isActive: true,
@@ -127,21 +127,21 @@ const getNavigationData = (userRole: string = 'user') => {
       roles: ['admin'] // Only admin can see stock
     },
     {
-      title: "Users",
+      title: "Utilisateurs",
       url: "/dashboard/users",
       icon: Users, // Perfect for user management
       isActive: false,
       roles: ['admin'] // Only admin can see users
     },
     {
-      title: "Departments",
+      title: "Départements",
       url: "/dashboard/departments",
       icon: Building2, // Better represents organizational structure
       isActive: false,
       roles: ['admin'] // Only admin can see departments
     },
     {
-      title: "Subsidiaries",
+      title: "Filiales",
       url: "/dashboard/subsidiaries",
       icon: Building, // Represents company branches/subsidiaries
       isActive: false,
@@ -306,7 +306,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
-                <Image src="/logo.png" alt="logo" width={80} height={80} />
+                <Image src="/favicon.png" alt="logo" width={80} height={80} />
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -369,7 +369,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
               {activeItem?.title}
             </div>
             <Label className="flex items-center gap-2 text-sm">
-              <span>Hide Resolved</span>
+              <span>Masquer les tickets résolus</span>
               <Switch
                 className="shadow-none"
                 checked={hideResolved}
@@ -378,7 +378,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
             </Label>
           </div>
           <div className="flex justify-center items-center gap-2">
-            <SidebarInput  className="w-full h-full" placeholder="Type to search..." />
+            <SidebarInput  className="w-full h-full" placeholder="Rechercher un ticket..." />
             <TicketCreateDialog categories={Categories} smicIcon={true} />
           </div>
 
@@ -432,7 +432,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                               {ticket.creator_name || 'Unknown User'}
                             </span>
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
-                              opened ticket
+                              {ticket.status === 'closed' ? 'Fermé' : 'Ouvert'}
                             </span>
                             <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
                               {ticket.ticket_number}

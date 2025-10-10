@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: TicketPageProps): Promise<Met
   const ticketData = await getTicketWithMessages(id)
   
   return {
-    title: ticketData ? `Ticket #${id}` : 'Ticket Not Found',
+    title: ticketData ? `Ticket #${id}` : 'Ticket introuvable',
     description: ticketData ? `Détails du ticket #${id}` : 'Ticket introuvable'
   }
 }
