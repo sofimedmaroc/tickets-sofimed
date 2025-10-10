@@ -44,7 +44,7 @@ export function StockCreateDialog() {
     category_id: '',
     model: '',
     brand: '',
-    characteristic: '',
+    characteristics: '',
     serial_number: '',
     ip_address: '',
     internal_ref: '',
@@ -54,7 +54,9 @@ export function StockCreateDialog() {
     condition: '',
     purchase_price: '',
     sell_price: '',
-    description: ''
+    description: '',
+    imei_1: '',
+    imei_2: ''
   })
 
   // Load categories on dialog open
@@ -132,7 +134,7 @@ export function StockCreateDialog() {
       category_id: '',
       model: '',
       brand: '',
-      characteristic: '',
+      characteristics: '',
       serial_number: '',
       ip_address: '',
       internal_ref: '',
@@ -142,7 +144,9 @@ export function StockCreateDialog() {
       condition: '',
       purchase_price: '',
       sell_price: '',
-      description: ''
+      description: '',
+      imei_1: '',
+      imei_2: ''
     })
   }
 
@@ -319,8 +323,8 @@ export function StockCreateDialog() {
                     </Label>
                     <Input
                       id="characteristic"
-                      value={formData.characteristic}
-                      onChange={(e) => updateFormData('characteristic', e.target.value)}
+                      value={formData.characteristics}
+                      onChange={(e) => updateFormData('characteristics', e.target.value)}
                       placeholder="e.g., XC-09A7"
                       className="border-gray-400 rounded-sm"
                     />
@@ -393,6 +397,38 @@ export function StockCreateDialog() {
                         id="ram"
                         name="ram"
                         placeholder="e.g., 16GB"
+                        className="border-gray-400 rounded-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Phone-specific fields */}
+                {isPhoneCategory && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="imei_1" className="flex items-center gap-2">
+                        <Smartphone className="h-4 w-4" />
+                        IMEI 1
+                      </Label>
+                      <Input
+                        id="imei_1"
+                        value={formData.imei_1}
+                        onChange={(e) => updateFormData('imei_1', e.target.value)}
+                        placeholder="e.g., 355859830826772"
+                        className="border-gray-400 rounded-sm"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="imei_2" className="flex items-center gap-2">
+                        <Smartphone className="h-4 w-4" />
+                        IMEI 2
+                      </Label>
+                      <Input
+                        id="imei_2"
+                        value={formData.imei_2}
+                        onChange={(e) => updateFormData('imei_2', e.target.value)}
+                        placeholder="e.g., 355859830826773"
                         className="border-gray-400 rounded-sm"
                       />
                     </div>

@@ -39,9 +39,22 @@ async function getCurrentUserId(): Promise<string | null> {
  */
 export async function getStockAssignments() {
   try {
-    const { data: assignments, error } = await supabaseAdmin
-      .from('stock_model_users')
-      .select('*')
+    // Fetch assignments with joined stock model and category + user profile
+    const { data, error } = await supabaseAdmin
+      .from('stock_assignments')
+      .select(`
+        id, assignment_number, stock_model_id, user_id,
+        serial_number, imei_1, imei_2, ip_address,
+        condition, status, assigned_date, returned_date, notes,
+        department, subsidiary, created_at, updated_at,
+        stock_models:stock_model_id (
+          id, category_id, brand, model, model_number,
+          stock_categories:category_id (name, icon)
+        ),
+        profiles:user_id (
+          full_name, email, avatar_url, role
+        )
+      `)
       .order('assigned_date', { ascending: false })
 
     if (error) {
@@ -49,7 +62,46 @@ export async function getStockAssignments() {
       return []
     }
 
-    return assignments || []
+    // Flatten/enrich rows to match table expectations and filtering
+    const assignments = (data || []).map((row: any) => {
+      const sm = row.stock_models || {}
+      const sc = sm.stock_categories || {}
+      const profile = row.profiles || {}
+      return {
+        id: row.id,
+        assignment_id: row.id,
+        assignment_number: row.assignment_number,
+        stock_model_id: row.stock_model_id,
+        user_id: row.user_id,
+        serial_number: row.serial_number,
+        imei_1: row.imei_1,
+        imei_2: row.imei_2,
+        ip_address: row.ip_address,
+        condition: row.condition,
+        status: row.status,
+        assigned_date: row.assigned_date,
+        returned_date: row.returned_date,
+        notes: row.notes,
+        department: row.department,
+        subsidiary: row.subsidiary,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        // Enriched category and model fields
+        category_id: sm.category_id ?? null,
+        category_name: sc.name ?? null,
+        category_icon: sc.icon ?? null,
+        brand: sm.brand ?? null,
+        model: sm.model ?? null,
+        model_number: sm.model_number ?? null,
+        // User fields
+        full_name: profile.full_name ?? null,
+        email: profile.email ?? null,
+        user_avatar: profile.avatar_url ?? null,
+        user_role: profile.role ?? null,
+      }
+    })
+
+    return assignments
   } catch (error) {
     console.error("Error in getStockAssignments:", error)
     return []
@@ -215,6 +267,195 @@ export async function updateStockAssignmentStatus(assignmentId: string, status: 
 }
 
 /**
+ * Archive a stock assignment
+ */
+export async function archiveStockAssignment(assignmentId: string, archiveReason?: string): Promise<ActionState> {
+  try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { error: "Authentication required" }
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from('stock_assignments')
+      .update({
+        status: 'archived',
+        archived_date: new Date().toISOString().split('T')[0],
+        archived_by: currentUserId,
+        last_user_id: (await supabaseAdmin
+          .from('stock_assignments')
+          .select('user_id')
+          .eq('id', assignmentId)
+          .single()).data?.user_id,
+        archive_reason: archiveReason?.trim() || null
+      })
+      .eq('id', assignmentId)
+      .select()
+      .single()
+
+    if (error) {
+      console.error("Error archiving assignment:", error)
+      return { error: error.message }
+    }
+
+    revalidatePath("/dashboard/stock/assignments")
+    revalidatePath("/dashboard/stock")
+    return { success: true, data }
+    
+  } catch (error) {
+    console.error("Error in archiveStockAssignment:", error)
+    return { error: "Failed to archive assignment" }
+  }
+}
+
+/**
+ * Unarchive a stock assignment
+ */
+export async function unarchiveStockAssignment(assignmentId: string, newUserId?: string): Promise<ActionState> {
+  try {
+    const updateData: any = {
+      status: newUserId ? 'assigned' : 'returned',
+      archived_date: null,
+      archived_by: null,
+      last_user_id: null,
+      archive_reason: null
+    }
+
+    if (newUserId) {
+      updateData.user_id = newUserId
+      updateData.assigned_date = new Date().toISOString().split('T')[0]
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from('stock_assignments')
+      .update(updateData)
+      .eq('id', assignmentId)
+      .select()
+      .single()
+
+    if (error) {
+      console.error("Error unarchiving assignment:", error)
+      return { error: error.message }
+    }
+
+    revalidatePath("/dashboard/stock/assignments")
+    revalidatePath("/dashboard/stock")
+    return { success: true, data }
+    
+  } catch (error) {
+    console.error("Error in unarchiveStockAssignment:", error)
+    return { error: "Failed to unarchive assignment" }
+  }
+}
+
+/**
+ * Get archived assignments with full details
+ */
+export async function getArchivedAssignments() {
+  try {
+    const { data: assignments, error } = await supabaseAdmin
+      .from('stock_assignments')
+      .select(`
+        id, assignment_number, stock_model_id, user_id,
+        serial_number, imei_1, imei_2, ip_address,
+        condition, status, assigned_date, returned_date, 
+        archived_date, archived_by, last_user_id, archive_reason,
+        notes, department, subsidiary, created_at, updated_at,
+        stock_models:stock_model_id (
+          id, name, brand, model, model_number,
+          specifications, purchase_price, sell_price,
+          stock_categories:category_id (name, icon)
+        ),
+        profiles:user_id (
+          full_name, email, avatar_url, role
+        ),
+        last_user:last_user_id (
+          full_name, email, avatar_url, role
+        ),
+        archived_by_user:archived_by (
+          full_name, email, avatar_url, role
+        )
+      `)
+      .eq('status', 'archived')
+      .order('archived_date', { ascending: false })
+
+    if (error) {
+      console.error("Error fetching archived assignments:", error)
+      return []
+    }
+
+    // Flatten/enrich the data
+    const archivedAssignments = (assignments || []).map((row: any) => {
+      const sm = row.stock_models || {}
+      const sc = sm.stock_categories || {}
+      const profile = row.profiles || {}
+      const lastUser = row.last_user || {}
+      const archivedByUser = row.archived_by_user || {}
+      
+      return {
+        id: row.id,
+        assignment_number: row.assignment_number,
+        stock_model_id: row.stock_model_id,
+        user_id: row.user_id,
+        serial_number: row.serial_number,
+        imei_1: row.imei_1,
+        imei_2: row.imei_2,
+        ip_address: row.ip_address,
+        condition: row.condition,
+        status: row.status,
+        assigned_date: row.assigned_date,
+        returned_date: row.returned_date,
+        archived_date: row.archived_date,
+        archived_by: row.archived_by,
+        last_user_id: row.last_user_id,
+        archive_reason: row.archive_reason,
+        notes: row.notes,
+        department: row.department,
+        subsidiary: row.subsidiary,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        
+        // Equipment details
+        equipment_name: sm.name,
+        equipment_brand: sm.brand,
+        equipment_model: sm.model,
+        equipment_model_number: sm.model_number,
+        purchase_price: sm.purchase_price,
+        sell_price: sm.sell_price,
+        specifications: sm.specifications,
+        
+        // Category details
+        category_name: sc.name,
+        category_icon: sc.icon,
+        
+        // Current user details
+        current_user_name: profile.full_name,
+        current_user_email: profile.email,
+        current_user_avatar: profile.avatar_url,
+        current_user_role: profile.role,
+        
+        // Last user details
+        last_user_name: lastUser.full_name,
+        last_user_email: lastUser.email,
+        last_user_avatar: lastUser.avatar_url,
+        last_user_role: lastUser.role,
+        
+        // Archived by user details
+        archived_by_name: archivedByUser.full_name,
+        archived_by_email: archivedByUser.email,
+        archived_by_avatar: archivedByUser.avatar_url,
+        archived_by_role: archivedByUser.role,
+      }
+    })
+
+    return archivedAssignments
+  } catch (error) {
+    console.error("Error in getArchivedAssignments:", error)
+    return []
+  }
+}
+
+/**
  * Delete a stock assignment
  */
 export async function deleteStockAssignment(assignmentId: string): Promise<ActionState> {
@@ -314,6 +555,27 @@ export async function getStockStatistics() {
   } catch (error) {
     console.error("Error in getStockStatistics:", error)
     return { stats: [], totals: { total_models: 0, total_assignments: 0, active_assignments: 0, total_value: 0 } }
+  }
+}
+
+/**
+ * Get mapping of stock model id -> category_id
+ */
+export async function getStockModelCategoryMap() {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('stock_models')
+      .select('id, category_id')
+
+    if (error) {
+      console.error("Error fetching stock model category map:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Error in getStockModelCategoryMap:", error)
+    return []
   }
 }
 

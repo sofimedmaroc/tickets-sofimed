@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
-import { getStockCategories, getCategoryStatistics } from './_actions'
+import { getStockCategoriesWithStats, getCategoryStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import { CategoriesDataTable } from "./_components/categories-table"
 
@@ -64,7 +64,7 @@ function CategoriesTableSkeleton() {
 // Stats component that fetches data
 async function CategoriesStats() {
   const [categories, stats] = await Promise.all([
-    getStockCategories(),
+    getStockCategoriesWithStats(),
     getCategoryStatistics()
   ])
 
@@ -130,7 +130,7 @@ async function CategoriesStats() {
 
 // Categories table component
 async function CategoriesTable() {
-  const categories = await getStockCategories()
+  const categories = await getStockCategoriesWithStats()
   console.log(categories)
   
   if (categories.length === 0) {

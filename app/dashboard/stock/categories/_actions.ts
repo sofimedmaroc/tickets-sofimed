@@ -32,6 +32,70 @@ export async function getStockCategories() {
   }
 }
 
+// Get categories with model and assigned counts
+export async function getStockCategoriesWithStats() {
+  try {
+    // Fetch categories
+    const { data: categories, error: catErr } = await supabaseAdmin
+      .from('stock_categories')
+      .select('id, name, description, icon, is_active, created_at, updated_at')
+      .order('name')
+
+    if (catErr) {
+      console.error('Error fetching categories:', catErr)
+      return []
+    }
+
+    // Fetch models grouped by category
+    const { data: models, error: modelErr } = await supabaseAdmin
+      .from('stock_models')
+      .select('id, category_id')
+
+    if (modelErr) {
+      console.error('Error fetching models:', modelErr)
+      return categories || []
+    }
+
+    // Fetch assignments joined to models to count active per category
+    const { data: assignments, error: asgErr } = await supabaseAdmin
+      .from('stock_assignments')
+      .select('id, status, stock_model_id')
+
+    if (asgErr) {
+      console.error('Error fetching assignments:', asgErr)
+    }
+
+    const modelToCategory = new Map<string, string>()
+    for (const m of models || []) {
+      if (m.id && m.category_id) modelToCategory.set(m.id, m.category_id)
+    }
+
+    const modelCountByCategory = new Map<string, number>()
+    for (const m of models || []) {
+      const cid = m.category_id
+      if (!cid) continue
+      modelCountByCategory.set(cid, (modelCountByCategory.get(cid) || 0) + 1)
+    }
+
+    const assignedCountByCategory = new Map<string, number>()
+    for (const a of assignments || []) {
+      if (a.status && a.status !== 'assigned') continue
+      const cid = modelToCategory.get(a.stock_model_id as any)
+      if (!cid) continue
+      assignedCountByCategory.set(cid, (assignedCountByCategory.get(cid) || 0) + 1)
+    }
+
+    return (categories || []).map((c) => ({
+      ...c,
+      model_count: modelCountByCategory.get(c.id) || 0,
+      assigned_count: assignedCountByCategory.get(c.id) || 0,
+    }))
+  } catch (error) {
+    console.error('Error in getStockCategoriesWithStats:', error)
+    return []
+  }
+}
+
 // Get a single stock category
 export async function getStockCategory(categoryId: string) {
   try {

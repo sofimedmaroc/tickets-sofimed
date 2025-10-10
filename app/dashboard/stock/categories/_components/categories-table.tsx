@@ -99,6 +99,7 @@ export interface StockCategory {
     created_at: string
     updated_at: string
     model_count?: number
+    assigned_count?: number
 }
 
 // Create a separate component for the drag handle
@@ -168,9 +169,12 @@ const columns: ColumnDef<StockCategory>[] = [
         accessorKey: "model_count",
         header: "Modèles",
         cell: ({ row }) => (
-            <span className="text-sm text-muted-foreground">
-                {row.original.model_count || 0} modèles
-            </span>
+            <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">
+                    {row.original.model_count || 0} modèles
+                </span>
+                <Badge variant="secondary" className="rounded-sm">{row.original.assigned_count || 0} attribués</Badge>
+            </div>
         ),
     },
     {

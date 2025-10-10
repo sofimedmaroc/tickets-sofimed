@@ -279,8 +279,12 @@ export function AssignmentCreateDialog() {
   }
 
   const selectedModel = stockModels.find(model => model.id === selectedStockModel)
-  const isPhoneCategory = selectedModel?.category_name.toLowerCase().includes('phone')
-  const isComputerCategory = selectedModel?.category_name.toLowerCase().includes('computer')
+  const categoryNameLower = selectedModel?.category_name.toLowerCase() || ''
+  const isPhoneCategory = categoryNameLower.includes('phone') || 
+                          categoryNameLower.includes('portable') || 
+                          categoryNameLower.includes('téléphone')
+  const isComputerCategory = categoryNameLower.includes('computer') || 
+                             categoryNameLower.includes('ordinateur')
 
   // If showing disposition prompt, render that instead of the form
   if (showDispositionPrompt) {

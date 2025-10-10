@@ -3,7 +3,7 @@ import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Package, Users, DollarSign, Smartphone, Tag, ClipboardList, ArrowRight, FileText } from "lucide-react"
+import { Plus, Package, Users, DollarSign, Smartphone, Tag, ClipboardList, ArrowRight, FileText, Monitor, Laptop, Headphones } from "lucide-react"
 import { getStockModels, getStockStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import Link from "next/link"
@@ -60,61 +60,154 @@ async function StockStats() {
     getStockStatistics()
   ])
 
+  // Helpers
+  const normalize = (name?: string) => (name || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+
   const totalModels = models.length
-  const activeAssignments = (stats.totals as any)?.active_assignments || 0
-  const totalAssignments = (stats.totals as any)?.total_assignments || 0
-  const totalValue = (stats.totals as any)?.purchase_price || 0 
-  
-  
+  const totals = (stats.totals as any) || {}
+  const totalAssignments = totals.total_assignments || 0
+  const activeAssignments = totals.active_assignments || 0
+
+  // Group by category name
+  const byCategory = models.reduce((acc: Record<string, { total: number; active: number }>, m: any) => {
+    const key = normalize(m.category_name)
+    if (!acc[key]) acc[key] = { total: 0, active: 0 }
+    acc[key].total += 1
+    acc[key].active += Number(m.active_assignments || 0)
+    return acc
+  }, {})
+
+  // Expected categories (slugs)
+  const desktopSlug = 'ordinateur de bureau'
+  const laptopSlug = 'ordinateur portable'
+  const phoneSlug = 'portable'
+  const accessoriesSlug = 'accessoires'
+
+  // Resolve counts (robust contains matching)
+  const resolveTotals = (slug: string) => Object.entries(byCategory)
+    .filter(([k]) => k.includes(slug))
+    .reduce((sum, [, v]) => sum + v.total, 0)
+
+  const resolveActive = (slug: string) => Object.entries(byCategory)
+    .filter(([k]) => k.includes(slug))
+    .reduce((sum, [, v]) => sum + v.active, 0)
+
+  // Stock total per category (number of models in that category)
+  const totalDesktop = resolveTotals(desktopSlug)
+  const totalLaptop = resolveTotals(laptopSlug)
+  const totalPhone = resolveTotals(phoneSlug)
+  const totalAccessories = resolveTotals(accessoriesSlug)
+
+  // Assigned counts per category (sum of active assignments for models in that category)
+  const assignedPhone = resolveActive(phoneSlug)
+  const assignedLaptop = resolveActive(laptopSlug)
+  const assignedDesktop = resolveActive(desktopSlug)
+
+  // Redesigned cards
   return (
-    <div className="grid gap-4 md:grid-cols-4">
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-2">
-          <Package className="h-5 w-5 text-blue-600" />
-          <p className="text-sm font-medium text-gray-600">Total des Modèles</p>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-3xl font-bold text-gray-900">{totalModels}</h3>
-          <span className="text-sm text-gray-500">modèles</span>
+    <div className="space-y-6">
+      {/* Stock total */}
+      <div>
+        <h3 className="text-sm font-medium text-gray-700 mb-3">Stock total</h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Monitor className="h-5 w-5 text-blue-600" />
+                <span className="text-sm text-gray-600">Ordinateur de bureau</span>
+              </div>
+              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{totalDesktop}</div>
+          </div>
+
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Laptop className="h-5 w-5 text-indigo-600" />
+                <span className="text-sm text-gray-600">Ordinateur portable</span>
+              </div>
+              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{totalLaptop}</div>
+          </div>
+
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5 text-orange-600" />
+                <span className="text-sm text-gray-600">Téléphone mobile</span>
+              </div>
+              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{totalPhone}</div>
+          </div>
+
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Headphones className="h-5 w-5 text-emerald-600" />
+                <span className="text-sm text-gray-600">Accessoires</span>
+              </div>
+              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{totalAccessories}</div>
+          </div>
         </div>
       </div>
-      
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-2">
-          <Users className="h-5 w-5 text-green-600" />
-          <p className="text-sm font-medium text-gray-600">Attributions Actives</p>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-3xl font-bold text-gray-900">{activeAssignments}</h3>
-          <span className="text-sm text-gray-500">attribuées</span>
+
+      {/* Stock attribué */}
+      <div>
+        <h3 className="text-sm font-medium text-gray-700 mb-3">Stock attribué</h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-1">
+              <Smartphone className="h-5 w-5 text-orange-600" />
+              <span className="text-sm text-gray-600">Téléphones attribués</span>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{assignedPhone}</div>
+          </div>
+
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-1">
+              <Laptop className="h-5 w-5 text-indigo-600" />
+              <span className="text-sm text-gray-600">Ordinateurs portables attribués</span>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{assignedLaptop}</div>
+          </div>
+
+          <div className="rounded-lg border bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-1">
+              <Monitor className="h-5 w-5 text-blue-600" />
+              <span className="text-sm text-gray-600">Ordinateurs de bureau attribués</span>
+            </div>
+            <div className="text-3xl font-semibold text-gray-900">{assignedDesktop}</div>
+          </div>
         </div>
       </div>
-      
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-2">
-          <Smartphone className="h-5 w-5 text-orange-600" />
-          <p className="text-sm font-medium text-gray-600">Total des Attributions</p>
+
+      {/* Global overview */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="rounded-lg border bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <Package className="h-5 w-5 text-blue-600" />
+            <span className="text-sm text-gray-600">Total des modèles</span>
+          </div>
+          <div className="text-3xl font-semibold text-gray-900">{totalModels}</div>
         </div>
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-3xl font-bold text-gray-900">{totalAssignments}</h3>
-          <span className="text-sm text-gray-500">total</span>
+        <div className="rounded-lg border bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <Users className="h-5 w-5 text-green-600" />
+            <span className="text-sm text-gray-600">Attributions actives</span>
+          </div>
+          <div className="text-3xl font-semibold text-gray-900">{activeAssignments}</div>
         </div>
-      </div>
-      
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-2">
-          <DollarSign className="h-5 w-5 text-purple-600" />
-          <p className="text-sm font-medium text-gray-600">Valeur Totale</p>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-3xl font-bold text-gray-900">
-            {new Intl.NumberFormat('fr-FR', {
-              style: 'currency',
-              currency: 'MAD',
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 0
-            }).format(totalValue)}
-          </h3>
+        <div className="rounded-lg border bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <ClipboardList className="h-5 w-5 text-purple-600" />
+            <span className="text-sm text-gray-600">Attributions totales</span>
+          </div>
+          <div className="text-3xl font-semibold text-gray-900">{totalAssignments}</div>
         </div>
       </div>
     </div>

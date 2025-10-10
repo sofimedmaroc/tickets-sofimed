@@ -1,34 +1,23 @@
-import { createClient } from '@supabase/supabase-js'
 import { cache } from 'react'
 import 'server-only'
 import type { Database } from '@/types/database'
+import { createClient } from '@/utils/supabase/server'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase environment variables')
-}
-
-// Server-side Supabase client for data fetching
-export const createServerSupabaseClient = () => {
-  return createClient<Database>(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  })
+// Server-side Supabase client for data fetching (with auth context)
+const createServerSupabaseClient = async () => {
+  return await createClient()
 }
 
 // Cached data fetching functions
 export const getUsers = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: users, error } = await supabase
     .from('profiles')
     .select('*')
     .order('created_at', { ascending: false })
-
+  
+  console.log("users", users)
   if (error) {
     console.error('Error fetching users:', error)
     throw new Error('Failed to fetch users')
@@ -38,7 +27,7 @@ export const getUsers = cache(async () => {
 })
 
 export const getDepartments = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: departments, error } = await supabase
     .from('departments')
@@ -54,7 +43,7 @@ export const getDepartments = cache(async () => {
 })
 
 export const getSubsidiaries = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: subsidiaries, error } = await supabase
     .from('subsidiaries')
@@ -70,7 +59,7 @@ export const getSubsidiaries = cache(async () => {
 })
 
 export const getTickets = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: tickets, error } = await supabase
     .from('tickets')
@@ -91,7 +80,7 @@ export const getTickets = cache(async () => {
 
 // Dashboard stats
 export const getDashboardStats = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   // Parallel fetch for better performance
   const [usersResult, ticketsResult, departmentsResult, subsidiariesResult] = await Promise.allSettled([
@@ -149,7 +138,7 @@ export const getDashboardStats = cache(async () => {
 
 // Department stats with user counts
 export const getDepartmentStats = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: departmentStats, error } = await supabase
     .from('department_stats')
@@ -166,7 +155,7 @@ export const getDepartmentStats = cache(async () => {
 
 // Subsidiary stats with user counts
 export const getSubsidiaryStats = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data: subsidiaryStats, error } = await supabase
     .from('subsidiary_stats')
@@ -183,7 +172,7 @@ export const getSubsidiaryStats = cache(async () => {
 
 // Enhanced dashboard stats with equipment reports and logs
 export const getEnhancedDashboardStats = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   // Parallel fetch for better performance
   const [
@@ -321,7 +310,7 @@ export const getEnhancedDashboardStats = cache(async () => {
 
 // Get ticket status distribution for charts
 export const getTicketStatusDistribution = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('tickets')
@@ -345,7 +334,7 @@ export const getTicketStatusDistribution = cache(async () => {
 
 // Get equipment report status distribution
 export const getEquipmentReportDistribution = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('equipment_reports')
@@ -369,7 +358,7 @@ export const getEquipmentReportDistribution = cache(async () => {
 
 // Get recent system activity
 export const getRecentSystemActivity = cache(async (limit = 10) => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('logs')
@@ -394,7 +383,7 @@ export const getRecentSystemActivity = cache(async (limit = 10) => {
 
 // Get stock model distribution
 export const getStockModelDistribution = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('stock_model_stats')
@@ -410,7 +399,7 @@ export const getStockModelDistribution = cache(async () => {
 
 // Get monthly ticket trends
 export const getMonthlyTicketTrends = cache(async () => {
-  const supabase = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient()
 
   const { data, error } = await supabase
     .from('tickets')

@@ -74,7 +74,7 @@ import {
 import { AssignmentCreateDialog } from "./assignment-create-dialog"
 import EquipmentReportForm from "./equipment-report-form"
 import { CategoryFilterDemo } from "./category-filter-demo"
-import { getSubsidiaryLogo } from "../_actions"
+import { getSubsidiaryLogo, archiveStockAssignment, unarchiveStockAssignment } from "../_actions"
 import { getDispositionTemplateForSubsidiary, prepareDispositionData } from "./disposition-utils"
 
 export interface StockAssignment {
@@ -222,6 +222,8 @@ const columns: ColumnDef<StockAssignment>[] = [
             return 'bg-red-100 text-red-800 border-red-200'
           case 'stolen':
             return 'bg-red-100 text-red-800 border-red-200'
+          case 'archived':
+            return 'bg-gray-100 text-gray-800 border-gray-200'
           default:
             return 'bg-gray-100 text-gray-800 border-gray-200'
         }
@@ -239,6 +241,8 @@ const columns: ColumnDef<StockAssignment>[] = [
             return 'Perdu'
           case 'stolen':
             return 'Volé'
+          case 'archived':
+            return 'Archivé'
           default:
             return 'Attribué'
         }
@@ -385,6 +389,41 @@ const columns: ColumnDef<StockAssignment>[] = [
                 }
             }
 
+            const handleArchiveAssignment = async () => {
+                try {
+                    const reason = prompt('Raison de l\'archivage (optionnel):')
+                    const result = await archiveStockAssignment(assignment.id, reason || undefined)
+                    
+                    if (result?.success) {
+                        toast.success('Attribution archivée avec succès!')
+                        // Refresh the page to show updated data
+                        window.location.reload()
+                    } else {
+                        toast.error(result?.error || 'Erreur lors de l\'archivage')
+                    }
+                } catch (error) {
+                    console.error('Error archiving assignment:', error)
+                    toast.error('Erreur lors de l\'archivage de l\'attribution')
+                }
+            }
+
+            const handleUnarchiveAssignment = async () => {
+                try {
+                    const result = await unarchiveStockAssignment(assignment.id)
+                    
+                    if (result?.success) {
+                        toast.success('Attribution désarchivée avec succès!')
+                        // Refresh the page to show updated data
+                        window.location.reload()
+                    } else {
+                        toast.error(result?.error || 'Erreur lors du désarchivage')
+                    }
+                } catch (error) {
+                    console.error('Error unarchiving assignment:', error)
+                    toast.error('Erreur lors du désarchivage de l\'attribution')
+                }
+            }
+
             return (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -406,6 +445,24 @@ const columns: ColumnDef<StockAssignment>[] = [
                             <IconEdit className="h-4 w-4" />
                             <span>Modifier l'Attribution</span>
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {assignment.status !== 'archived' ? (
+                            <DropdownMenuItem
+                                onClick={handleArchiveAssignment}
+                                className="flex items-center gap-2 cursor-pointer text-orange-600 focus:text-orange-600 focus:bg-orange-50"
+                            >
+                                <IconTrash className="h-4 w-4" />
+                                <span>Archiver</span>
+                            </DropdownMenuItem>
+                        ) : (
+                            <DropdownMenuItem
+                                onClick={handleUnarchiveAssignment}
+                                className="flex items-center gap-2 cursor-pointer text-green-600 focus:text-green-600 focus:bg-green-50"
+                            >
+                                <IconEdit className="h-4 w-4" />
+                                <span>Désarchiver</span>
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             onClick={handleDownloadDisposition}
@@ -431,14 +488,37 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
         pageIndex: 0,
         pageSize: 10,
     })
-    const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null)
+    const [selectedCategory, setSelectedCategory] = React.useState<{ id: string | null, name: string | null } | null>(null)
+
+    // Data already enriched with category fields by the server/page
 
     // Filter data based on selected category
     const filteredData = React.useMemo(() => {
-        if (!selectedCategoryId) return data
-        return data.filter(item => item.category_name && 
-            data.find(cat => cat.id === selectedCategoryId)?.category_name === item.category_name)
-    }, [data, selectedCategoryId])
+        if (!selectedCategory?.id && !selectedCategory?.name) return data
+        // Debug: log selection and available categories in data
+        try {
+            // Only log once per selection change
+            console.log('[Assignments] Selected category:', selectedCategory)
+            const sample = data && data.length > 0 ? data[0] : null
+            if (sample) {
+                console.log('[Assignments] Sample row categories:', {
+                    category_id: (sample as any).category_id,
+                    category_name: (sample as any).category_name,
+                    stock_model_id: (sample as any).stock_model_id,
+                })
+            }
+        } catch {}
+        return data.filter(item => {
+            // Server enriched rows contain category_id and category_name
+            if (selectedCategory?.id && (item as any).category_id) {
+                return String((item as any).category_id) === String(selectedCategory.id)
+            }
+            if (selectedCategory?.name && (item as any).category_name) {
+                return String((item as any).category_name) === String(selectedCategory.name)
+            }
+            return false
+        })
+    }, [data, selectedCategory])
 
     const table = useReactTable({
         data: filteredData,
@@ -489,11 +569,12 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                             <SelectItem value="returned">Retourné</SelectItem>
                             <SelectItem value="lost">Perdu</SelectItem>
                             <SelectItem value="stolen">Volé</SelectItem>
+                            <SelectItem value="archived">Archivé</SelectItem>
                         </SelectContent>
                     </Select>
                     <CategoryFilterDemo 
-                        selectedCategoryId={selectedCategoryId || undefined}
-                        onCategoryChange={setSelectedCategoryId}
+                        selectedCategoryId={selectedCategory?.id || undefined}
+                        onCategoryChange={setSelectedCategory}
                     />
                 </div>
                 <div className="flex items-center gap-2">

@@ -33,6 +33,16 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Supabase environment files (sensitive)
+.new-venv
+.old-venv
+.new-venv-FIXED
+ENV_LOCAL_UPDATED.txt
+SUPABASE_MIGRATION_FIX.md
+FIX_PERMISSIONS_NOW.md
+QUICK_FIX_CHECKLIST.md
+SIMPLE_PERMISSION_FIX.sql
+
 # Migration scripts
 /migrate_mysql_supabase_scripts/node_modules
 /migrate_mysql_supabase_scripts/.env

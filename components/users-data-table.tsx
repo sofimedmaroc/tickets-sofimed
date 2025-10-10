@@ -130,7 +130,12 @@ function DragHandle({ id }: { id: string }) {
 }
 
 // User Edit Modal Component
-function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => void }) {
+function UserEditModal({ user, onSave, subsidiaries, departments }: { 
+  user: User; 
+  onSave: (user: User) => void;
+  subsidiaries: any[];
+  departments: any[];
+}) {
   const [open, setOpen] = React.useState(false)
   const [formData, setFormData] = React.useState(user)
 
@@ -188,12 +193,9 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="IT">IT</SelectItem>
-                  <SelectItem value="HR">HR</SelectItem>
-                  <SelectItem value="Finance">Finance</SelectItem>
-                  <SelectItem value="Marketing">Marketing</SelectItem>
-                  <SelectItem value="Sales">Sales</SelectItem>
-                  <SelectItem value="Operations">Operations</SelectItem>
+                  {departments.map((department) => (
+                    <SelectItem key={department.id} value={department.name}>{department.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -204,10 +206,9 @@ function UserEditModal({ user, onSave }: { user: User; onSave: (user: User) => v
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="HQ">Siège Social</SelectItem>
-                  <SelectItem value="Branch A">Succursale A</SelectItem>
-                  <SelectItem value="Branch B">Succursale B</SelectItem>
-                  <SelectItem value="Remote">Télétravail</SelectItem>
+                  {subsidiaries.map((subsidiary) => (
+                    <SelectItem key={subsidiary.id} value={subsidiary.name}>{subsidiary.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -298,7 +299,7 @@ const getInitials = (name: string) => {
   return name.split(" ").map(n => n[0]).join("").toUpperCase()
 }
 
-const columns: ColumnDef<User>[] = [
+const createColumns = (subsidiaries: any[], departments: any[]): ColumnDef<User>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -431,6 +432,8 @@ const columns: ColumnDef<User>[] = [
             <DropdownMenuItem asChild>
               <UserEditModal
                 user={user}
+                subsidiaries={subsidiaries}
+                departments={departments}
                 onSave={(updatedUser) => {
                   console.log("Updated user:", updatedUser)
                 }}
@@ -528,6 +531,8 @@ export function UsersDataTable({
     () => data?.map(({ id }) => id) || [],
     [data]
   )
+
+  const columns = React.useMemo(() => createColumns(subsidiaries, departments), [subsidiaries, departments])
 
   const table = useReactTable({
     data,

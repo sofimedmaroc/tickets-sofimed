@@ -129,6 +129,7 @@ async function UsersTable() {
   const users = await getUsers()
   const subsidiaries = await getSubsidiaries()
   const departments = await getDepartments()
+  console.log("this is users", users)
   // Transform the data to match the expected interface
   const transformedUsers: User[] = users.map(user => ({
     id: user.id,

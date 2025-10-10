@@ -92,7 +92,7 @@ export async function createStockModel(state: ActionState, formData: FormData): 
     const categoryId = formData.get("category_id") as string
     const brand = formData.get("brand") as string
     const model = formData.get("model") as string
-    const characteristic = formData.get("characteristic") as string
+    const characteristic = formData.get("characteristics") as string
     const serialNumber = formData.get("serial_number") as string
     const ipAddress = formData.get("ip_address") as string
     const internalRef = formData.get("internal_ref") as string
@@ -107,20 +107,26 @@ export async function createStockModel(state: ActionState, formData: FormData): 
       return { error: "Name, category, brand, and model are required" }
     }
 
+    // Build specifications JSONB object
+    const specifications: any = {}
+    if (serialNumber?.trim()) specifications.serial_number = serialNumber.trim()
+    if (ipAddress?.trim()) specifications.ip_address = ipAddress.trim()
+    if (internalRef?.trim()) specifications.internal_ref = internalRef.trim()
+    if (purchaseDate) specifications.purchase_date = purchaseDate
+    if (serviceDate) specifications.service_date = serviceDate
+    if (warranty) specifications.warranty = warranty
+    if (condition) specifications.condition = condition
+    if (formData.get("imei_1")?.toString().trim()) specifications.imei_1 = formData.get("imei_1")?.toString().trim()
+    if (formData.get("imei_2")?.toString().trim()) specifications.imei_2 = formData.get("imei_2")?.toString().trim()
+
     const modelData = {
       name: name.trim(),
       description: description?.trim() || null,
       category_id: categoryId,
       brand: brand.trim(),
       model: model.trim(),
-      characteristic: characteristic?.trim() || null,
-      serial_number: serialNumber?.trim() || null,
-      ip_address: ipAddress?.trim() || null,
-      internal_ref: internalRef?.trim() || null,
-      purchase_date: purchaseDate || null,
-      service_date: serviceDate || null,
-      warranty: warranty || null,
-      condition: condition || null,
+      characteristics: characteristic?.trim() || null,
+      specifications: Object.keys(specifications).length > 0 ? specifications : null,
       purchase_price: purchasePrice ? parseFloat(purchasePrice) : null,
       sell_price: sellPrice ? parseFloat(sellPrice) : null
     }
@@ -157,7 +163,7 @@ export async function updateStockModel(modelId: string, formData: FormData): Pro
     const categoryId = formData.get("category_id") as string
     const brand = formData.get("brand") as string
     const model = formData.get("model") as string
-    const characteristic = formData.get("characteristic") as string
+    const characteristic = formData.get("characteristics") as string
     const serialNumber = formData.get("serial_number") as string
     const ipAddress = formData.get("ip_address") as string
     const internalRef = formData.get("internal_ref") as string
@@ -172,20 +178,26 @@ export async function updateStockModel(modelId: string, formData: FormData): Pro
       return { error: "Name, category, brand, and model are required" }
     }
 
+    // Build specifications JSONB object
+    const specifications: any = {}
+    if (serialNumber?.trim()) specifications.serial_number = serialNumber.trim()
+    if (ipAddress?.trim()) specifications.ip_address = ipAddress.trim()
+    if (internalRef?.trim()) specifications.internal_ref = internalRef.trim()
+    if (purchaseDate) specifications.purchase_date = purchaseDate
+    if (serviceDate) specifications.service_date = serviceDate
+    if (warranty) specifications.warranty = warranty
+    if (condition) specifications.condition = condition
+    if (formData.get("imei_1")?.toString().trim()) specifications.imei_1 = formData.get("imei_1")?.toString().trim()
+    if (formData.get("imei_2")?.toString().trim()) specifications.imei_2 = formData.get("imei_2")?.toString().trim()
+
     const updateData = {
       name: name.trim(),
       description: description?.trim() || null,
       category_id: categoryId,
       brand: brand.trim(),
       model: model.trim(),
-      characteristic: characteristic?.trim() || null,
-      serial_number: serialNumber?.trim() || null,
-      ip_address: ipAddress?.trim() || null,
-      internal_ref: internalRef?.trim() || null,
-      purchase_date: purchaseDate || null,
-      service_date: serviceDate || null,
-      warranty: warranty || null,
-      condition: condition || null,
+      characteristics: characteristic?.trim() || null,
+      specifications: Object.keys(specifications).length > 0 ? specifications : null,
       purchase_price: purchasePrice ? parseFloat(purchasePrice) : null,
       sell_price: sellPrice ? parseFloat(sellPrice) : null
     }

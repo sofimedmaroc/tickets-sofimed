@@ -2,8 +2,9 @@ import React, { Suspense } from "react"
 import { Metadata } from 'next'
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Package, Users, Calendar, Building, FileText } from "lucide-react"
+import { Plus, Package, Users, Calendar, Building, FileText, Archive } from "lucide-react"
 import { getStockAssignments, getStockStatistics } from './_actions'
+import { getStockCategories } from "../_actions"
 import { Separator } from "@/components/ui/separator"
 import { AssignmentsDataTable } from "./_components/assignments-table"
 import Link from "next/link"
@@ -161,6 +162,12 @@ export default async function AssignmentsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/dashboard/stock/assignments/archived">
+            <Button variant="outline" size="sm">
+              <Archive className="h-4 w-4 mr-2" />
+              Stock Archivé
+            </Button>
+          </Link>
           <Link href="/dashboard/stock/assignments/reports">
             <Button variant="outline" size="sm">
               <FileText className="h-4 w-4 mr-2" />
