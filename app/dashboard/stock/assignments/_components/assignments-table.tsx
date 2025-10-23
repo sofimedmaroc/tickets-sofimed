@@ -17,6 +17,7 @@ import {
     VisibilityState,
 } from "@tanstack/react-table"
 import { toast } from "sonner"
+import { useRouter, useSearchParams } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -478,7 +479,13 @@ const columns: ColumnDef<StockAssignment>[] = [
     },
 ]
 
-export function AssignmentsDataTable({ data: initialData }: { data: StockAssignment[] }) {
+export function AssignmentsDataTable({ 
+  data: initialData, 
+  initialCategoryId 
+}: { 
+  data: StockAssignment[]
+  initialCategoryId?: string 
+}) {
     const [data, setData] = React.useState(() => initialData)
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
@@ -490,10 +497,54 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
     })
     const [selectedCategory, setSelectedCategory] = React.useState<{ id: string | null, name: string | null } | null>(null)
     const [globalFilter, setGlobalFilter] = React.useState("")
+    const [categories, setCategories] = React.useState<any[]>([])
+    const [statusFilter, setStatusFilter] = React.useState("all")
+    const router = useRouter()
+    const searchParams = useSearchParams()
+
+    // Handle category change with URL update
+    const handleCategoryChange = React.useCallback((category: { id: string | null, name: string | null } | null) => {
+        setSelectedCategory(category)
+        
+        // Update URL params
+        const params = new URLSearchParams(searchParams.toString())
+        if (category?.id) {
+            params.set('category', category.id)
+        } else {
+            params.delete('category')
+        }
+        
+        const newUrl = params.toString() ? `?${params.toString()}` : ''
+        router.replace(`/dashboard/stock/assignments${newUrl}`, { scroll: false })
+    }, [router, searchParams])
+
+    // Initialize category from URL param
+    React.useEffect(() => {
+        if (initialCategoryId && categories.length > 0) {
+            const category = categories.find(cat => cat.id === initialCategoryId)
+            if (category) {
+                setSelectedCategory({ id: category.id, name: category.name })
+            }
+        }
+    }, [initialCategoryId, categories])
+
+    // Load categories for filter
+    React.useEffect(() => {
+        async function loadCategories() {
+            try {
+                const { getStockCategories } = await import('../../_actions')
+                const cats = await getStockCategories()
+                setCategories(cats)
+            } catch (error) {
+                console.error("Failed to load categories:", error)
+            }
+        }
+        loadCategories()
+    }, [])
 
     // Data already enriched with category fields by the server/page
 
-    // Filter data based on selected category and global filter
+    // Filter data based on selected category, global filter, and status filter
     const filteredData = React.useMemo(() => {
         let filtered = data
 
@@ -508,6 +559,11 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                 }
                 return false
             })
+        }
+
+        // Apply status filter
+        if (statusFilter !== "all") {
+            filtered = filtered.filter(item => item.status === statusFilter)
         }
 
         // Apply global filter
@@ -531,7 +587,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
         }
 
         return filtered
-    }, [data, selectedCategory, globalFilter])
+    }, [data, selectedCategory, globalFilter, statusFilter])
 
     const table = useReactTable({
         data: filteredData,
@@ -571,7 +627,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                         onChange={(event) => setGlobalFilter(event.target.value)}
                         className="max-w-sm h-9"
                     />
-                    <Select defaultValue="all">
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
                         <SelectTrigger className="w-40 h-9">
                             <SelectValue placeholder="Tous les Statuts" />
                         </SelectTrigger>
@@ -587,7 +643,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
                     </Select>
                     <CategoryFilterDemo 
                         selectedCategoryId={selectedCategory?.id || undefined}
-                        onCategoryChange={setSelectedCategory}
+                        onCategoryChange={handleCategoryChange}
                     />
                 </div>
                 <div className="flex items-center gap-2">

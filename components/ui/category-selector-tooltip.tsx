@@ -23,7 +23,7 @@ interface Category {
 interface CategorySelectorTooltipProps {
   categories: Category[]
   selectedCategoryId?: string
-  onCategorySelect: (categoryId: string) => void
+  onCategorySelect: (categoryId: string | null) => void
   trigger: React.ReactNode
   className?: string
 }
@@ -70,6 +70,38 @@ export function CategorySelectorTooltip({
             </div>
             
             <div className="space-y-2 max-h-60 overflow-y-auto">
+              {/* Clear Filter Option */}
+              <button
+                onClick={() => {
+                  onCategorySelect(null)
+                  setIsOpen(false)
+                }}
+                className={cn(
+                  "w-full flex items-center justify-between p-3 rounded-lg border transition-colors",
+                  !selectedCategoryId
+                    ? "bg-gray-50 border-gray-300 text-gray-900"
+                    : "bg-white border-gray-200 hover:bg-gray-50 text-gray-600"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+                    <span className="text-sm font-medium text-gray-600">
+                      ✕
+                    </span>
+                  </div>
+                  <div className="text-left">
+                    <div className="font-medium text-sm">Toutes les catégories</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      Afficher toutes les attributions
+                    </div>
+                  </div>
+                </div>
+                
+                {!selectedCategoryId && (
+                  <Check className="h-4 w-4 text-gray-600" />
+                )}
+              </button>
+              
               {categories.filter(cat => cat.is_active).map((category) => (
                 <button
                   key={category.id}

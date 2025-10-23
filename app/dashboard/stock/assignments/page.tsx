@@ -130,7 +130,7 @@ async function AssignmentStats() {
 }
 
 // Assignments table component
-async function AssignmentsTable() {
+async function AssignmentsTable({ initialCategoryId }: { initialCategoryId?: string }) {
   const assignments = await getStockAssignments()
   // console.log('asignmensts' , assignments)
   // if (assignments.length === 0) {
@@ -147,10 +147,17 @@ async function AssignmentsTable() {
   //   )
   // }
 
-  return <AssignmentsDataTable data={assignments} />
+  return <AssignmentsDataTable data={assignments} initialCategoryId={initialCategoryId} />
 }
 
-export default async function AssignmentsPage() {
+export default async function AssignmentsPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ category?: string }> 
+}) {
+  const resolvedSearchParams = await searchParams
+  const initialCategoryId = resolvedSearchParams.category
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -183,11 +190,11 @@ export default async function AssignmentsPage() {
       {/* <Suspense fallback={<StatsCardsSkeleton />}>
         <AssignmentStats />
       </Suspense>
-       */}
+      */}
       {/* Assignments Table with Suspense */}
       <Suspense fallback={<AssignmentsTableSkeleton />}>
-        <AssignmentsTable />
+        <AssignmentsTable initialCategoryId={initialCategoryId} />
       </Suspense>
     </div>
   )
-} 
+}

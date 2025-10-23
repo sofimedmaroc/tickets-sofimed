@@ -86,18 +86,40 @@ async function StockStats() {
       <div>
         <h3 className="text-sm font-medium text-gray-700 mb-3">Vue d'ensemble des catégories</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((category: any) => (
-            <div key={category.id} className="rounded-lg border bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">{category.icon || '📦'}</span>
-                <span className="text-sm font-medium text-gray-600">{category.name}</span>
+          {categories.map((category: any) => {
+            const hasAssignments = (category.assigned_count || 0) > 0
+            const cardContent = (
+              <div className={`rounded-lg border bg-white p-5 shadow-sm transition-all duration-200 ${
+                hasAssignments 
+                  ? 'hover:shadow-md hover:border-gray-300 cursor-pointer group' 
+                  : ''
+              }`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-lg">{category.icon || '📦'}</span>
+                  <span className="text-sm font-medium text-gray-600">{category.name}</span>
+                </div>
+                <div className="text-3xl font-semibold text-gray-900 mb-1">{category.model_count || 0}</div>
+                <div className="text-xs text-gray-500">
+                  {category.assigned_count || 0} attribué{category.assigned_count !== 1 ? 's' : ''}
+                </div>
+                {hasAssignments && (
+                  <div className="mt-3 text-xs text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                    Cliquer pour voir les attributions →
+                  </div>
+                )}
               </div>
-              <div className="text-3xl font-semibold text-gray-900 mb-1">{category.model_count || 0}</div>
-              <div className="text-xs text-gray-500">
-                {category.assigned_count || 0} attribué{category.assigned_count !== 1 ? 's' : ''}
+            )
+
+            return hasAssignments ? (
+              <Link key={category.id} href={`/dashboard/stock/assignments?category=${category.id}`}>
+                {cardContent}
+              </Link>
+            ) : (
+              <div key={category.id}>
+                {cardContent}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 

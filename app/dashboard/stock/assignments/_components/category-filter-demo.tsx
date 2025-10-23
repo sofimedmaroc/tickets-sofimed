@@ -9,7 +9,7 @@ import { getStockCategories } from "../../_actions"
 // import { getStockCategories } from "../categories/_actions"
 
 interface CategoryFilterDemoProps {
-  onCategoryChange?: (category: { id: string | null, name: string | null }) => void
+  onCategoryChange?: (category: { id: string | null, name: string | null } | null) => void
   selectedCategoryId?: string
 }
 
@@ -31,9 +31,13 @@ export function CategoryFilterDemo({ onCategoryChange, selectedCategoryId }: Cat
     loadCategories()
   }, [])
 
-  const handleCategorySelect = (categoryId: string) => {
-    const cat = categories.find((c) => c.id === categoryId)
-    onCategoryChange?.({ id: categoryId, name: cat?.name ?? null })
+  const handleCategorySelect = (categoryId: string | null) => {
+    if (categoryId === null) {
+      onCategoryChange?.(null)
+    } else {
+      const cat = categories.find((c) => c.id === categoryId)
+      onCategoryChange?.({ id: categoryId, name: cat?.name ?? null })
+    }
   }
 
   const selectedCategory = categories.find(cat => cat.id === selectedCategoryId)
