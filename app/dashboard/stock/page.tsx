@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, Package, Users, DollarSign, Smartphone, Tag, ClipboardList, ArrowRight, FileText, Monitor, Laptop, Headphones } from "lucide-react"
 import { getStockModels, getStockStatistics } from './_actions'
+import { getStockCategoriesWithStats, getCategoryStatistics } from './categories/_actions'
 import { Separator } from "@/components/ui/separator"
 import Link from "next/link"
 import { getCurrentUserProfile } from '@/app/dashboard/_actions'
@@ -55,134 +56,48 @@ function RouteBlocksSkeleton() {
 
 // Stats component that fetches data
 async function StockStats() {
-  const [models, stats] = await Promise.all([
-    getStockModels(),
-    getStockStatistics()
+  const [categories, stats] = await Promise.all([
+    getStockCategoriesWithStats(),
+    getCategoryStatistics()
   ])
 
-  // Helpers
-  const normalize = (name?: string) => (name || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  const totalCategories = categories.length
+  const activeCategories = categories.filter(cat => cat.is_active).length
+  const totalModels = (stats.totals as any)?.total_models || 0
+  const totalValue = (stats.totals as any)?.total_value || 0
 
-  const totalModels = models.length
-  const totals = (stats.totals as any) || {}
-  const totalAssignments = totals.total_assignments || 0
-  const activeAssignments = totals.active_assignments || 0
-
-  // Group by category name
-  const byCategory = models.reduce((acc: Record<string, { total: number; active: number }>, m: any) => {
-    const key = normalize(m.category_name)
-    if (!acc[key]) acc[key] = { total: 0, active: 0 }
-    acc[key].total += 1
-    acc[key].active += Number(m.active_assignments || 0)
+  // Map category names to counts for easy lookup
+  const categoryCounts = categories.reduce((acc: Record<string, { models: number; assigned: number }>, cat: any) => {
+    acc[cat.name] = {
+      models: cat.model_count || 0,
+      assigned: cat.assigned_count || 0
+    }
     return acc
   }, {})
 
-  // Expected categories (slugs)
-  const desktopSlug = 'ordinateur de bureau'
-  const laptopSlug = 'ordinateur portable'
-  const phoneSlug = 'portable'
-  const accessoriesSlug = 'accessoires'
-
-  // Resolve counts (robust contains matching)
-  const resolveTotals = (slug: string) => Object.entries(byCategory)
-    .filter(([k]) => k.includes(slug))
-    .reduce((sum, [, v]) => sum + v.total, 0)
-
-  const resolveActive = (slug: string) => Object.entries(byCategory)
-    .filter(([k]) => k.includes(slug))
-    .reduce((sum, [, v]) => sum + v.active, 0)
-
-  // Stock total per category (number of models in that category)
-  const totalDesktop = resolveTotals(desktopSlug)
-  const totalLaptop = resolveTotals(laptopSlug)
-  const totalPhone = resolveTotals(phoneSlug)
-  const totalAccessories = resolveTotals(accessoriesSlug)
-
-  // Assigned counts per category (sum of active assignments for models in that category)
-  const assignedPhone = resolveActive(phoneSlug)
-  const assignedLaptop = resolveActive(laptopSlug)
-  const assignedDesktop = resolveActive(desktopSlug)
+  // Calculate totals
+  const totalAssignments = categories.reduce((sum, cat: any) => sum + (cat.assigned_count || 0), 0)
+  const activeAssignments = totalAssignments // Same as total since we only count assigned
 
   // Redesigned cards
   return (
     <div className="space-y-6">
-      {/* Stock total */}
+      {/* Categories Overview */}
       <div>
-        <h3 className="text-sm font-medium text-gray-700 mb-3">Stock total</h3>
+        <h3 className="text-sm font-medium text-gray-700 mb-3">Vue d'ensemble des catégories</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Monitor className="h-5 w-5 text-blue-600" />
-                <span className="text-sm text-gray-600">Ordinateur de bureau</span>
+          {categories.map((category: any) => (
+            <div key={category.id} className="rounded-lg border bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-lg">{category.icon || '📦'}</span>
+                <span className="text-sm font-medium text-gray-600">{category.name}</span>
               </div>
-              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{totalDesktop}</div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Laptop className="h-5 w-5 text-indigo-600" />
-                <span className="text-sm text-gray-600">Ordinateur portable</span>
+              <div className="text-3xl font-semibold text-gray-900 mb-1">{category.model_count || 0}</div>
+              <div className="text-xs text-gray-500">
+                {category.assigned_count || 0} attribué{category.assigned_count !== 1 ? 's' : ''}
               </div>
-              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
             </div>
-            <div className="text-3xl font-semibold text-gray-900">{totalLaptop}</div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Smartphone className="h-5 w-5 text-orange-600" />
-                <span className="text-sm text-gray-600">Téléphone mobile</span>
-              </div>
-              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{totalPhone}</div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Headphones className="h-5 w-5 text-emerald-600" />
-                <span className="text-sm text-gray-600">Accessoires</span>
-              </div>
-              <Badge variant="secondary" className="rounded-sm">Modèles</Badge>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{totalAccessories}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Stock attribué */}
-      <div>
-        <h3 className="text-sm font-medium text-gray-700 mb-3">Stock attribué</h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-1">
-              <Smartphone className="h-5 w-5 text-orange-600" />
-              <span className="text-sm text-gray-600">Téléphones attribués</span>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{assignedPhone}</div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-1">
-              <Laptop className="h-5 w-5 text-indigo-600" />
-              <span className="text-sm text-gray-600">Ordinateurs portables attribués</span>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{assignedLaptop}</div>
-          </div>
-
-          <div className="rounded-lg border bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-1">
-              <Monitor className="h-5 w-5 text-blue-600" />
-              <span className="text-sm text-gray-600">Ordinateurs de bureau attribués</span>
-            </div>
-            <div className="text-3xl font-semibold text-gray-900">{assignedDesktop}</div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -215,7 +130,11 @@ async function StockStats() {
 }
 
 // Route blocks component
-function StockRouteBlocks() {
+function StockRouteBlocks({ categories, totalModels, totalAssignments }: { 
+  categories: any[], 
+  totalModels: number, 
+  totalAssignments: number 
+}) {
   const routes = [
     {
       title: "Modèles de Stock",
@@ -224,7 +143,7 @@ function StockRouteBlocks() {
       href: "/dashboard/stock/models",
       color: "text-blue-600",
       bgColor: "bg-blue-50",
-      stats: "6 modèles",
+      stats: `${totalModels} modèles`,
       action: "Voir les Modèles"
     },
     {
@@ -234,7 +153,7 @@ function StockRouteBlocks() {
       href: "/dashboard/stock/categories",
       color: "text-green-600",
       bgColor: "bg-green-50",
-      stats: "4 catégories",
+      stats: `${categories.length} catégories`,
       action: "Gérer les Catégories"
     },
     {
@@ -244,7 +163,7 @@ function StockRouteBlocks() {
       href: "/dashboard/stock/assignments",
       color: "text-orange-600",
       bgColor: "bg-orange-50",
-      stats: "12 attributions",
+      stats: `${totalAssignments} attributions`,
       action: "Voir les Attributions"
     },
     {
@@ -254,7 +173,7 @@ function StockRouteBlocks() {
       href: "/dashboard/stock/assignments/reports",
       color: "text-purple-600",
       bgColor: "bg-purple-50",
-      stats: "5 rapports",
+      stats: "0 rapports", // This would need to be fetched from equipment reports
       action: "Voir les Rapports"
     }
   ]
@@ -311,6 +230,15 @@ export default async function StockPage() {
     redirect('/dashboard/tickets')
   }
 
+  // Fetch data for route blocks
+  const [categories, stats] = await Promise.all([
+    getStockCategoriesWithStats(),
+    getCategoryStatistics()
+  ])
+
+  const totalModels = (stats.totals as any)?.total_models || 0
+  const totalAssignments = categories.reduce((sum, cat: any) => sum + (cat.assigned_count || 0), 0)
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -340,7 +268,11 @@ export default async function StockPage() {
         </div>
         
         <Suspense fallback={<RouteBlocksSkeleton />}>
-          <StockRouteBlocks />
+          <StockRouteBlocks 
+            categories={categories} 
+            totalModels={totalModels} 
+            totalAssignments={totalAssignments} 
+          />
         </Suspense>
       </div>
     </div>

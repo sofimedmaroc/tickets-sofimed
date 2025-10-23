@@ -489,36 +489,49 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
         pageSize: 10,
     })
     const [selectedCategory, setSelectedCategory] = React.useState<{ id: string | null, name: string | null } | null>(null)
+    const [globalFilter, setGlobalFilter] = React.useState("")
 
     // Data already enriched with category fields by the server/page
 
-    // Filter data based on selected category
+    // Filter data based on selected category and global filter
     const filteredData = React.useMemo(() => {
-        if (!selectedCategory?.id && !selectedCategory?.name) return data
-        // Debug: log selection and available categories in data
-        try {
-            // Only log once per selection change
-            console.log('[Assignments] Selected category:', selectedCategory)
-            const sample = data && data.length > 0 ? data[0] : null
-            if (sample) {
-                console.log('[Assignments] Sample row categories:', {
-                    category_id: (sample as any).category_id,
-                    category_name: (sample as any).category_name,
-                    stock_model_id: (sample as any).stock_model_id,
-                })
-            }
-        } catch {}
-        return data.filter(item => {
-            // Server enriched rows contain category_id and category_name
-            if (selectedCategory?.id && (item as any).category_id) {
-                return String((item as any).category_id) === String(selectedCategory.id)
-            }
-            if (selectedCategory?.name && (item as any).category_name) {
-                return String((item as any).category_name) === String(selectedCategory.name)
-            }
-            return false
-        })
-    }, [data, selectedCategory])
+        let filtered = data
+
+        // Apply category filter
+        if (selectedCategory?.id || selectedCategory?.name) {
+            filtered = filtered.filter(item => {
+                if (selectedCategory?.id && (item as any).category_id) {
+                    return String((item as any).category_id) === String(selectedCategory.id)
+                }
+                if (selectedCategory?.name && (item as any).category_name) {
+                    return String((item as any).category_name) === String(selectedCategory.name)
+                }
+                return false
+            })
+        }
+
+        // Apply global filter
+        if (globalFilter) {
+            const searchTerm = globalFilter.toLowerCase()
+            filtered = filtered.filter(item => {
+                return (
+                    item.model?.toLowerCase().includes(searchTerm) ||
+                    item.brand?.toLowerCase().includes(searchTerm) ||
+                    item.model_number?.toLowerCase().includes(searchTerm) ||
+                    item.full_name?.toLowerCase().includes(searchTerm) ||
+                    item.email?.toLowerCase().includes(searchTerm) ||
+                    item.serial_number?.toLowerCase().includes(searchTerm) ||
+                    item.imei_1?.toLowerCase().includes(searchTerm) ||
+                    item.ip_address?.toLowerCase().includes(searchTerm) ||
+                    item.department?.toLowerCase().includes(searchTerm) ||
+                    item.subsidiary?.toLowerCase().includes(searchTerm) ||
+                    item.assignment_number?.toLowerCase().includes(searchTerm)
+                )
+            })
+        }
+
+        return filtered
+    }, [data, selectedCategory, globalFilter])
 
     const table = useReactTable({
         data: filteredData,
@@ -529,6 +542,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
             rowSelection,
             columnFilters,
             pagination,
+            globalFilter,
         },
         getRowId: (row) => row.id,
         enableRowSelection: true,
@@ -537,6 +551,7 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
         onColumnFiltersChange: setColumnFilters,
         onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: setPagination,
+        onGlobalFilterChange: setGlobalFilter,
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
@@ -551,11 +566,9 @@ export function AssignmentsDataTable({ data: initialData }: { data: StockAssignm
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">
                     <Input
-                        placeholder="Filtrer les équipements..."
-                        value={(table.getColumn("model")?.getFilterValue() as string) ?? ""}
-                        onChange={(event) =>
-                            table.getColumn("model")?.setFilterValue(event.target.value)
-                        }
+                        placeholder="Rechercher équipements, utilisateurs, numéros de série..."
+                        value={globalFilter}
+                        onChange={(event) => setGlobalFilter(event.target.value)}
                         className="max-w-sm h-9"
                     />
                     <Select defaultValue="all">

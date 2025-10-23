@@ -35,21 +35,57 @@ async function getCurrentUserId(): Promise<string | null> {
 // ===================================================================
 
 /**
- * Get all stock models with statistics
+ * Get all stock models with statistics using direct table queries
  */
 export async function getStockModels() {
   try {
     const { data: models, error } = await supabaseAdmin
-      .from('stock_model_stats')
-      .select('*')
-      .order('active_assignments', { ascending: false })
+      .from('stock_models')
+      .select(`
+        *,
+        category:stock_categories(name, description, icon)
+      `)
+      .eq('is_active', true)
+      .order('name')
 
     if (error) {
       console.error("Error fetching stock models:", error)
       return []
     }
 
-    return models || []
+    // Get assignment counts for each model
+    const { data: assignments, error: assignError } = await supabaseAdmin
+      .from('stock_assignments')
+      .select('stock_model_id, status')
+
+    if (assignError) {
+      console.error("Error fetching assignments:", assignError)
+      return models || []
+    }
+
+    // Count assignments per model
+    const assignmentCounts = new Map<string, { total: number; active: number }>()
+    for (const assignment of assignments || []) {
+      const modelId = assignment.stock_model_id
+      if (!assignmentCounts.has(modelId)) {
+        assignmentCounts.set(modelId, { total: 0, active: 0 })
+      }
+      const counts = assignmentCounts.get(modelId)!
+      counts.total += 1
+      if (assignment.status === 'assigned') {
+        counts.active += 1
+      }
+    }
+
+    // Add assignment counts to models
+    const modelsWithStats = (models || []).map(model => ({
+      ...model,
+      category_name: model.category?.name || 'Unknown',
+      total_assignments: assignmentCounts.get(model.id)?.total || 0,
+      active_assignments: assignmentCounts.get(model.id)?.active || 0,
+    }))
+
+    return modelsWithStats
   } catch (error) {
     console.error("Error in getStockModels:", error)
     return []
@@ -532,29 +568,83 @@ export async function searchUsersForAssignment(query: string, limit: number = 10
 }
 
 /**
- * Get stock statistics
+ * Get stock statistics using direct table queries (consistent with categories page)
  */
 export async function getStockStatistics() {
   try {
-    const { data: stats, error } = await supabaseAdmin
-      .from('stock_model_stats')
-      .select('*')
+    // Fetch categories
+    const { data: categories, error: catErr } = await supabaseAdmin
+      .from('stock_categories')
+      .select('id, name')
+      .order('name')
 
-    if (error) {
-      console.error("Error fetching stock statistics:", error)
-      return {}
+    if (catErr) {
+      console.error('Error fetching categories:', catErr)
+      return { stats: [], totals: {} }
+    }
+
+    // Fetch models grouped by category
+    const { data: models, error: modelErr } = await supabaseAdmin
+      .from('stock_models')
+      .select('id, category_id')
+
+    if (modelErr) {
+      console.error('Error fetching models:', modelErr)
+      return { stats: [], totals: {} }
+    }
+
+    // Fetch assignments joined to models to count active per category
+    const { data: assignments, error: asgErr } = await supabaseAdmin
+      .from('stock_assignments')
+      .select('id, status, stock_model_id')
+
+    if (asgErr) {
+      console.error('Error fetching assignments:', asgErr)
+    }
+
+    const modelToCategory = new Map<string, string>()
+    for (const m of models || []) {
+      if (m.id && m.category_id) modelToCategory.set(m.id, m.category_id)
+    }
+
+    const modelCountByCategory = new Map<string, number>()
+    for (const m of models || []) {
+      const cid = m.category_id
+      if (!cid) continue
+      modelCountByCategory.set(cid, (modelCountByCategory.get(cid) || 0) + 1)
+    }
+
+    const assignedCountByCategory = new Map<string, number>()
+    for (const a of assignments || []) {
+      if (!a.status || a.status !== 'assigned') continue
+      const cid = modelToCategory.get(a.stock_model_id as any)
+      if (!cid) continue
+      assignedCountByCategory.set(cid, (assignedCountByCategory.get(cid) || 0) + 1)
     }
 
     // Calculate totals
+    const totalModels = models?.length || 0
+    const totalAssignments = assignments?.length || 0
+    const activeAssignments = assignments?.filter(a => a.status === 'assigned').length || 0
+
     const totals = {
-      total_models: stats?.length || 0,
-      total_assignments: stats?.reduce((sum, model) => sum + (model.total_assignments || 0), 0) || 0,
-      active_assignments: stats?.reduce((sum, model) => sum + (model.active_assignments || 0), 0) || 0,
-      total_value: stats?.reduce((sum, model) => sum + (model.total_value || 0), 0) || 0,
-      purchase_price: stats?.reduce((sum, model) => sum + (model.purchase_price || 0), 0) || 0,
+      total_models: totalModels,
+      total_assignments: totalAssignments,
+      active_assignments: activeAssignments,
+      total_value: 0, // Will be calculated if needed
+      purchase_price: 0, // Will be calculated if needed
     }
 
-    return { stats: stats || [], totals }
+    // Create stats array with category breakdown
+    const stats = (categories || []).map((c) => ({
+      id: c.id,
+      category_name: c.name,
+      total_models: modelCountByCategory.get(c.id) || 0,
+      active_assignments: assignedCountByCategory.get(c.id) || 0,
+      total_assignments: assignedCountByCategory.get(c.id) || 0, // For now, same as active
+    }))
+
+    return { stats, totals }
   } catch (error) {
     console.error("Error in getStockStatistics:", error)
     return { stats: [], totals: {} }

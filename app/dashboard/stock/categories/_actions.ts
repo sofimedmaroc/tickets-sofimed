@@ -79,7 +79,7 @@ export async function getStockCategoriesWithStats() {
 
     const assignedCountByCategory = new Map<string, number>()
     for (const a of assignments || []) {
-      if (a.status && a.status !== 'assigned') continue
+      if (!a.status || a.status !== 'assigned') continue
       const cid = modelToCategory.get(a.stock_model_id as any)
       if (!cid) continue
       assignedCountByCategory.set(cid, (assignedCountByCategory.get(cid) || 0) + 1)
