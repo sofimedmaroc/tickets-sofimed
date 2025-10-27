@@ -201,6 +201,7 @@ export async function updateStockAssignment(assignmentId: string, formData: Form
     const ipAddress = formData.get("ip_address") as string
     const condition = formData.get("condition") as string
     const status = formData.get("status") as string
+    const assignedDate = formData.get("assigned_date") as string
     const notes = formData.get("notes") as string
 
     const updateData = {
@@ -210,6 +211,7 @@ export async function updateStockAssignment(assignmentId: string, formData: Form
       ip_address: ipAddress?.trim() || null,
       condition: condition || 'good',
       status: status || 'assigned',
+      assigned_date: assignedDate?.trim() || null,
       notes: notes?.trim() || null
     }
 

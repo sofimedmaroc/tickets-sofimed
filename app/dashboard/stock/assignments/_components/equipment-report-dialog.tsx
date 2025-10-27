@@ -425,7 +425,11 @@ export function EquipmentReportDialog() {
                       </div>
                       <div className="text-xs text-muted-foreground">
                         S/N: {selectedAssignment.serial_number || 'N/A'} • 
-                        Assigné le: {new Date(selectedAssignment.assigned_date).toLocaleDateString('fr-FR')}
+                        Assigné le: {new Date(selectedAssignment.assigned_date).toLocaleDateString('fr-FR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric'
+                        })}
                       </div>
                     </div>
                   </div>

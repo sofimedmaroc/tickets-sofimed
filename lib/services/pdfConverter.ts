@@ -88,22 +88,26 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
     const tempDir = path.join(process.cwd(), 'temp')
     await fs.mkdir(tempDir, { recursive: true })
     
-    const tempDocxPath = path.join(tempDir, `temp-${Date.now()}.docx`)
-    const tempPdfPath = path.join(tempDir, `temp-${Date.now()}.pdf`)
+    const timestamp = Date.now()
+    const tempDocxPath = path.join(tempDir, `temp-${timestamp}.docx`)
     
     // Write DOCX buffer to temporary file
     await fs.writeFile(tempDocxPath, docxBuffer)
     
-    // Convert to PDF
-    await convertToPdf(tempDocxPath, tempPdfPath)
+    // Convert to PDF - LibreOffice will create the PDF with the same base name
+    const baseName = path.basename(tempDocxPath, '.docx')
+    const expectedPdfPath = path.join(tempDir, `${baseName}.pdf`)
+    
+    // Use convertToPdf with the expected output path
+    await convertToPdf(tempDocxPath, expectedPdfPath)
     
     // Read the generated PDF
-    const pdfBuffer = await fs.readFile(tempPdfPath)
+    const pdfBuffer = await fs.readFile(expectedPdfPath)
     
     // Clean up temporary files
     try {
       await fs.unlink(tempDocxPath)
-      await fs.unlink(tempPdfPath)
+      await fs.unlink(expectedPdfPath)
     } catch (cleanupError) {
       console.warn('Failed to cleanup temporary files:', cleanupError)
     }

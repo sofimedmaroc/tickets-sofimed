@@ -73,6 +73,7 @@ import {
     IconFileDownload,
 } from "@tabler/icons-react"
 import { AssignmentCreateDialog } from "./assignment-create-dialog"
+import { AssignmentModifyDialog } from "./assignment-modify-dialog"
 import EquipmentReportForm from "./equipment-report-form"
 import { CategoryFilterDemo } from "./category-filter-demo"
 import { getSubsidiaryLogo, archiveStockAssignment, unarchiveStockAssignment } from "../_actions"
@@ -109,7 +110,11 @@ export interface StockAssignment {
   user_role: string
 }
 
-const columns: ColumnDef<StockAssignment>[] = [
+const createColumns = (
+    setSelectedAssignment: (assignment: StockAssignment | null) => void,
+    setModifyDialogOpen: (open: boolean) => void,
+    setData: React.Dispatch<React.SetStateAction<StockAssignment[]>>
+): ColumnDef<StockAssignment>[] => [
     {
         id: "select",
         header: ({ table }) => (
@@ -311,10 +316,17 @@ const columns: ColumnDef<StockAssignment>[] = [
     header: "Date d'Attribution",
     cell: ({ row }) => {
       const date = new Date(row.getValue("assigned_date"))
+      const formattedDate = date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      })
+      const weekday = date.toLocaleDateString('fr-FR', { weekday: 'short' })
+      
       return (
         <div className="flex flex-col">
-          <div className="font-medium">{date.toLocaleDateString()}</div>
-          <div className="text-sm text-muted-foreground">{date.toLocaleDateString('en-US', { weekday: 'short' })}</div>
+          <div className="font-medium">{formattedDate}</div>
+          <div className="text-sm text-muted-foreground">{weekday}</div>
         </div>
       )
     },
@@ -397,8 +409,14 @@ const columns: ColumnDef<StockAssignment>[] = [
                     
                     if (result?.success) {
                         toast.success('Attribution archivée avec succès!')
-                        // Refresh the page to show updated data
-                        window.location.reload()
+                        // Optimistically update the local data
+                        setData(prevData => 
+                            prevData.map(item => 
+                                item.id === assignment.id 
+                                    ? { ...item, status: 'archived' }
+                                    : item
+                            )
+                        )
                     } else {
                         toast.error(result?.error || 'Erreur lors de l\'archivage')
                     }
@@ -414,8 +432,14 @@ const columns: ColumnDef<StockAssignment>[] = [
                     
                     if (result?.success) {
                         toast.success('Attribution désarchivée avec succès!')
-                        // Refresh the page to show updated data
-                        window.location.reload()
+                        // Optimistically update the local data
+                        setData(prevData => 
+                            prevData.map(item => 
+                                item.id === assignment.id 
+                                    ? { ...item, status: 'assigned' }
+                                    : item
+                            )
+                        )
                     } else {
                         toast.error(result?.error || 'Erreur lors du désarchivage')
                     }
@@ -423,6 +447,11 @@ const columns: ColumnDef<StockAssignment>[] = [
                     console.error('Error unarchiving assignment:', error)
                     toast.error('Erreur lors du désarchivage de l\'attribution')
                 }
+            }
+
+            const handleModifyAssignment = () => {
+                setSelectedAssignment(assignment)
+                setModifyDialogOpen(true)
             }
 
             return (
@@ -442,7 +471,10 @@ const columns: ColumnDef<StockAssignment>[] = [
                             <IconEye className="h-4 w-4" />
                             <span>Voir les Détails</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="flex items-center gap-2 cursor-pointer">
+                        <DropdownMenuItem 
+                            onClick={handleModifyAssignment}
+                            className="flex items-center gap-2 cursor-pointer text-blue-600 focus:text-blue-600 focus:bg-blue-50"
+                        >
                             <IconEdit className="h-4 w-4" />
                             <span>Modifier l'Attribution</span>
                         </DropdownMenuItem>
@@ -490,7 +522,9 @@ export function AssignmentsDataTable({
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-    const [sorting, setSorting] = React.useState<SortingState>([])
+    const [sorting, setSorting] = React.useState<SortingState>([
+        { id: 'full_name', desc: false }
+    ])
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
@@ -499,6 +533,8 @@ export function AssignmentsDataTable({
     const [globalFilter, setGlobalFilter] = React.useState("")
     const [categories, setCategories] = React.useState<any[]>([])
     const [statusFilter, setStatusFilter] = React.useState("all")
+    const [modifyDialogOpen, setModifyDialogOpen] = React.useState(false)
+    const [selectedAssignment, setSelectedAssignment] = React.useState<StockAssignment | null>(null)
     const router = useRouter()
     const searchParams = useSearchParams()
 
@@ -591,7 +627,7 @@ export function AssignmentsDataTable({
 
     const table = useReactTable({
         data: filteredData,
-        columns,
+        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setData),
         state: {
             sorting,
             columnVisibility,
@@ -726,7 +762,7 @@ export function AssignmentsDataTable({
                         ) : (
                             <TableRow>
                                 <TableCell
-                                    colSpan={columns.length}
+                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setData).length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
                                     Aucune attribution trouvée.
@@ -808,6 +844,26 @@ export function AssignmentsDataTable({
                     </div>
                 </div>
             </div>
+            
+            {/* Modify Assignment Dialog */}
+            <AssignmentModifyDialog
+                assignment={selectedAssignment}
+                isOpen={modifyDialogOpen}
+                onClose={() => {
+                    setModifyDialogOpen(false)
+                    setSelectedAssignment(null)
+                }}
+                onSuccess={(updatedAssignment) => {
+                    // Optimistically update the local data
+                    setData(prevData => 
+                        prevData.map(item => 
+                            item.id === updatedAssignment.id 
+                                ? { ...item, ...updatedAssignment }
+                                : item
+                        )
+                    )
+                }}
+            />
     </div>
   )
 } 
