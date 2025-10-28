@@ -301,6 +301,45 @@ export async function deleteStockModel(modelId: string): Promise<ActionState> {
   }
 }
 
+/**
+ * Toggle stock model status (active/inactive)
+ */
+export async function toggleStockModelStatus(modelId: string): Promise<ActionState> {
+  try {
+    // Get current status
+    const { data: model, error: fetchError } = await supabaseAdmin
+      .from('stock_models')
+      .select('is_active')
+      .eq('id', modelId)
+      .single()
+
+    if (fetchError) {
+      console.error("Error fetching model:", fetchError)
+      return { error: fetchError.message }
+    }
+
+    const newStatus = !model.is_active
+
+    const { error } = await supabaseAdmin
+      .from('stock_models')
+      .update({ is_active: newStatus })
+      .eq('id', modelId)
+
+    if (error) {
+      console.error("Error updating model status:", error)
+      return { error: error.message }
+    }
+
+    revalidatePath("/dashboard/stock")
+    revalidatePath("/dashboard/stock/models")
+    return { success: true }
+    
+  } catch (error) {
+    console.error("Error in toggleStockModelStatus:", error)
+    return { error: "Failed to update model status" }
+  }
+}
+
 // ===================================================================
 // STOCK CATEGORIES ACTIONS
 // ===================================================================

@@ -5,6 +5,9 @@
 export function getDispositionTemplateForSubsidiary(subsidiaryName: string): string {
   const normalizedName = subsidiaryName.toLowerCase()
   
+  console.log('Normalized subsidiary name:', normalizedName)
+
+  
   if (normalizedName.includes('sofimed')) {
     return 'disposition_sofimed.docx'
   } else if (normalizedName.includes('petronaco')) {

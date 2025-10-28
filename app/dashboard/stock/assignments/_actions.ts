@@ -852,4 +852,27 @@ export async function getEquipmentReportsBySubsidiary(subsidiary: string) {
     console.error("Error in getEquipmentReportsBySubsidiary:", error)
     return []
   }
+}
+
+// Get equipment reports statistics
+export async function getEquipmentReportsStatistics() {
+  try {
+    const { data: reports, error } = await supabaseAdmin
+      .from('equipment_reports')
+      .select('id, report_status')
+
+    if (error) {
+      console.error("Error fetching equipment reports statistics:", error)
+      return { total_reports: 0 }
+    }
+
+    const totalReports = reports?.length || 0
+
+    return {
+      total_reports: totalReports
+    }
+  } catch (error) {
+    console.error("Error in getEquipmentReportsStatistics:", error)
+    return { total_reports: 0 }
+  }
 } 

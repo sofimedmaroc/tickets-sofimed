@@ -74,6 +74,7 @@ import {
 } from "@tabler/icons-react"
 import { AssignmentCreateDialog } from "./assignment-create-dialog"
 import { AssignmentModifyDialog } from "./assignment-modify-dialog"
+import { AssignmentDetailsDialog } from "./assignment-details-dialog"
 import EquipmentReportForm from "./equipment-report-form"
 import { CategoryFilterDemo } from "./category-filter-demo"
 import { getSubsidiaryLogo, archiveStockAssignment, unarchiveStockAssignment } from "../_actions"
@@ -113,6 +114,8 @@ export interface StockAssignment {
 const createColumns = (
     setSelectedAssignment: (assignment: StockAssignment | null) => void,
     setModifyDialogOpen: (open: boolean) => void,
+    setSelectedAssignmentForDetails: (assignment: StockAssignment | null) => void,
+    setDetailsDialogOpen: (open: boolean) => void,
     setData: React.Dispatch<React.SetStateAction<StockAssignment[]>>
 ): ColumnDef<StockAssignment>[] => [
     {
@@ -467,7 +470,13 @@ const createColumns = (
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuItem className="flex items-center gap-2 cursor-pointer">
+                        <DropdownMenuItem 
+                            onClick={() => {
+                                setSelectedAssignmentForDetails(assignment)
+                                setDetailsDialogOpen(true)
+                            }}
+                            className="flex items-center gap-2 cursor-pointer"
+                        >
                             <IconEye className="h-4 w-4" />
                             <span>Voir les Détails</span>
                         </DropdownMenuItem>
@@ -534,7 +543,9 @@ export function AssignmentsDataTable({
     const [categories, setCategories] = React.useState<any[]>([])
     const [statusFilter, setStatusFilter] = React.useState("all")
     const [modifyDialogOpen, setModifyDialogOpen] = React.useState(false)
+    const [detailsDialogOpen, setDetailsDialogOpen] = React.useState(false)
     const [selectedAssignment, setSelectedAssignment] = React.useState<StockAssignment | null>(null)
+    const [selectedAssignmentForDetails, setSelectedAssignmentForDetails] = React.useState<StockAssignment | null>(null)
     const router = useRouter()
     const searchParams = useSearchParams()
 
@@ -627,7 +638,7 @@ export function AssignmentsDataTable({
 
     const table = useReactTable({
         data: filteredData,
-        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setData),
+        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData),
         state: {
             sorting,
             columnVisibility,
@@ -762,7 +773,7 @@ export function AssignmentsDataTable({
                         ) : (
                             <TableRow>
                                 <TableCell
-                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setData).length}
+                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData).length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
                                     Aucune attribution trouvée.
@@ -862,6 +873,16 @@ export function AssignmentsDataTable({
                                 : item
                         )
                     )
+                }}
+            />
+            
+            {/* Assignment Details Dialog */}
+            <AssignmentDetailsDialog
+                assignment={selectedAssignmentForDetails}
+                isOpen={detailsDialogOpen}
+                onClose={() => {
+                    setDetailsDialogOpen(false)
+                    setSelectedAssignmentForDetails(null)
                 }}
             />
     </div>

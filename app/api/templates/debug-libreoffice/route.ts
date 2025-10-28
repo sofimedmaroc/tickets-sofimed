@@ -14,7 +14,7 @@ export async function GET() {
         USER: process.env.USER,
         HOME: process.env.HOME
       },
-      libreOfficeTests: {}``
+      libreOfficeTests: {} as Record<string, { success: boolean; error?: string; code?: number; stdout?: string; stderr?: string }>
     }
 
     // Test different LibreOffice commands

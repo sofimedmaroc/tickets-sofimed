@@ -49,6 +49,7 @@ import {
     VisibilityState,
 } from "@tanstack/react-table"
 import { toast } from "sonner"
+import { useRouter } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -90,6 +91,9 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { StockCreateDialog } from "./stock-create-dialog"
+import { StockEditDialog } from "./stock-edit-dialog"
+import { deleteStockModel, toggleStockModelStatus } from "../_actions"
+import { getStockCategories } from "../_actions"
 
 // User type definition
 // export interface User {
@@ -109,6 +113,7 @@ import { StockCreateDialog } from "./stock-create-dialog"
 
 export interface StockModel {
     id: string
+    name: string
     brand: string
     model: string
     model_number: string
@@ -120,6 +125,9 @@ export interface StockModel {
     category_name: string
     is_active: boolean
     description: string
+    category_id: string
+    characteristics?: string
+    specifications?: any
 }
 
 
@@ -339,17 +347,17 @@ const columns: ColumnDef<StockModel>[] = [
         size: 40,
     },
     {
-        accessorKey: "full_name",
+        accessorKey: "name",
         header: "Nom",
         cell: ({ row }) => {
-            const user = row.original
+            const model = row.original
             return (
-                <div className={`flex items-center gap-3 py-2 ${user.is_active ? '' : 'grayscale-100'}`}>
-                    <span className="text-lg text-muted-foreground">{user.category_icon}</span>
+                <div className={`flex items-center gap-3 py-2 ${model.is_active ? '' : 'grayscale-100'}`}>
+                    <span className="text-lg text-muted-foreground">{model.category_icon}</span>
 
                     <div className="flex flex-col min-w-0">
-                        <span className="font-medium text-foreground truncate">{user.model}</span>
-                        <span className="text-xs text-muted-foreground truncate">{user.brand}</span>
+                        <span className="font-medium text-foreground truncate">{model.name}</span>
+                        <span className="text-xs text-muted-foreground truncate">{model.brand} {model.model}</span>
                     </div>
                 </div>
             )
@@ -368,6 +376,13 @@ const columns: ColumnDef<StockModel>[] = [
         header: "Modèle",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.model}</span>
+        ),
+    },
+    {
+        accessorKey: "category_name",
+        header: "Catégorie",
+        cell: ({ row }) => (
+            <span className="text-sm text-muted-foreground">{row.original.category_name}</span>
         ),
     },
     {
@@ -393,13 +408,50 @@ const columns: ColumnDef<StockModel>[] = [
     {
         accessorKey: "is_active",
         header: "Statut",
-        cell: ({ row }) => (
-            <div className="flex items-center gap-2">
-                <Badge variant="outline" className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-red-500 grayscale-100'}`}>
-                    {row.original.is_active ? "Actif" : "Inactif"}
-                </Badge>
-            </div>
-        ),
+        cell: ({ row }) => {
+            const [isToggling, setIsToggling] = React.useState(false)
+            const router = useRouter()
+            
+            const handleStatusToggle = async () => {
+                if (isToggling) return
+                
+                setIsToggling(true)
+                
+                try {
+                    const result = await toggleStockModelStatus(row.original.id)
+                    
+                    if (result?.error) {
+                        toast.error(result.error)
+                    } else {
+                        toast.success(`Modèle ${row.original.is_active ? 'désactivé' : 'activé'} avec succès`)
+                        router.refresh()
+                    }
+                } catch (error) {
+                    toast.error('Erreur lors du changement de statut')
+                } finally {
+                    setIsToggling(false)
+                }
+            }
+            
+            return (
+                <div className="flex items-center gap-2">
+                    <Badge 
+                        variant="outline" 
+                        className={`text-xs cursor-pointer transition-colors ${row.original.is_active ? 'text-green-500 hover:bg-green-50' : 'text-red-500 grayscale-100 hover:bg-red-50'} ${isToggling ? 'opacity-50' : ''}`}
+                        onClick={handleStatusToggle}
+                    >
+                        {isToggling ? (
+                            <div className="flex items-center gap-1">
+                                <div className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
+                                <span>...</span>
+                            </div>
+                        ) : (
+                            row.original.is_active ? "Actif" : "Inactif"
+                        )}
+                    </Badge>
+                </div>
+            )
+        },
     },
     {
         accessorKey: "updated_at",
@@ -429,7 +481,7 @@ const columns: ColumnDef<StockModel>[] = [
         id: "actions",
         header: "Actions",
         cell: ({ row }) => {
-            const user = row.original
+            const model = row.original
             return (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -444,19 +496,28 @@ const columns: ColumnDef<StockModel>[] = [
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
                         <DropdownMenuItem asChild>
+                            <StockEditDialog model={model} onSuccess={() => window.location.reload()} />
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className="text-red-600 focus:text-red-600"
-                            onClick={() => {
-                                toast.promise(
-                                    new Promise((resolve) => setTimeout(resolve, 1000)),
-                                    {
-                                        loading: `Suppression de ${user.brand}...`,
-                                        success: "Modèle supprimé avec succès",
-                                        error: "Échec de la suppression du modèle",
+                            onClick={async () => {
+                                if (!confirm(`Êtes-vous sûr de vouloir supprimer le modèle "${model.name}" ?`)) {
+                                    return
+                                }
+                                
+                                try {
+                                    const result = await deleteStockModel(model.id)
+                                    
+                                    if (result?.error) {
+                                        toast.error(result.error)
+                                    } else {
+                                        toast.success("Modèle supprimé avec succès")
+                                        window.location.reload()
                                     }
-                                )
+                                } catch (error) {
+                                    toast.error("Échec de la suppression du modèle")
+                                }
                             }}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
@@ -508,6 +569,8 @@ export function StockDataTable({
         pageIndex: 0,
         pageSize: 10,
     })
+    const [categories, setCategories] = React.useState<Array<{ id: string; name: string; icon?: string }>>([])
+    const [isLoadingCategories, setIsLoadingCategories] = React.useState(false)
 
     const sortableId = React.useId()
     const sensors = useSensors(
@@ -515,6 +578,25 @@ export function StockDataTable({
         useSensor(TouchSensor, {}),
         useSensor(KeyboardSensor, {})
     )
+
+    React.useEffect(() => {
+        let mounted = true
+        const load = async () => {
+            try {
+                setIsLoadingCategories(true)
+                const cats = await getStockCategories()
+                if (mounted && Array.isArray(cats)) {
+                    setCategories(cats.map((c: any) => ({ id: c.id, name: c.name, icon: c.icon })))
+                }
+            } catch (e) {
+                // no-op
+            } finally {
+                setIsLoadingCategories(false)
+            }
+        }
+        load()
+        return () => { mounted = false }
+    }, [])
 
     const dataIds = React.useMemo<UniqueIdentifier[]>(
         () => data?.map(({ id }) => id) || [],
@@ -570,14 +652,28 @@ export function StockDataTable({
                         }
                         className="max-w-sm h-9"
                     />
-                    <Select defaultValue="all">
+                    <Select defaultValue="all" onValueChange={(value) => {
+                        const col = table.getColumn("category_name")
+                        if (!col) return
+                        if (value === "all") {
+                            col.setFilterValue("")
+                        } else {
+                            col.setFilterValue(value)
+                        }
+                    }}>
                         <SelectTrigger className="w-40 h-9">
                             <SelectValue placeholder="Toutes les Catégories" />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">Toutes les Catégories</SelectItem>
-                            <SelectItem value="phones">Téléphones</SelectItem>
-                            <SelectItem value="computers">Ordinateurs</SelectItem>
+                            {categories.map((cat) => (
+                                <SelectItem key={cat.id} value={cat.name}>
+                                    <span className="flex items-center gap-2">
+                                        <span className="text-sm">{cat.icon || "📦"}</span>
+                                        {cat.name}
+                                    </span>
+                                </SelectItem>
+                            ))}
                         </SelectContent>
                     </Select>
                 </div>
