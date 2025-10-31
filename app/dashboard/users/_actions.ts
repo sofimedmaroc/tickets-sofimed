@@ -289,4 +289,81 @@ export async function getUserForPasswordReset(userId: string) {
     console.error("Error in getUserForPasswordReset:", error)
     return null
   }
+}
+
+/**
+ * Update user information
+ * Updates both Supabase Auth user metadata and the profiles table
+ */
+export async function updateUser(userId: string, formData: FormData): Promise<ActionState> {
+  try {
+    const fullName = formData.get("full_name") as string
+    const department = formData.get("department") as string
+    const subsidiary = formData.get("subsidiary") as string
+    const jobTitle = formData.get("job_title") as string
+    const phoneNumber = formData.get("phone_number") as string
+    const role = formData.get("role") as string
+    const isActive = formData.get("is_active") === "true"
+
+    if (!fullName || !department || !subsidiary || !role) {
+      return { error: "Full name, department, subsidiary, and role are required" }
+    }
+
+    // Prepare the update data for profiles table
+    const updateData = {
+      full_name: fullName.trim(),
+      department: department.trim(),
+      subsidiary: subsidiary.trim(),
+      job_title: jobTitle?.trim() || null,
+      phone_number: phoneNumber?.trim() || null,
+      role: role as 'user' | 'agent' | 'admin',
+      is_active: isActive,
+      updated_at: new Date().toISOString()
+    }
+
+    // First, update the profiles table
+    const { data: updatedProfile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .update(updateData)
+      .eq('id', userId)
+      .select()
+      .single()
+
+    if (profileError) {
+      console.error("Error updating profile:", profileError)
+      return { error: profileError.message }
+    }
+
+    // Then update the auth user metadata to keep them in sync
+    const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
+      userId,
+      {
+        user_metadata: {
+          full_name: fullName.trim(),
+          department: department.trim(),
+          subsidiary: subsidiary.trim(),
+          job_title: jobTitle?.trim() || null,
+          phone_number: phoneNumber?.trim() || null,
+          role: role as 'user' | 'agent' | 'admin',
+        },
+        app_metadata: {
+          is_active: isActive,
+        }
+      }
+    )
+
+    if (authError) {
+      console.error("Error updating auth user:", authError)
+      // Don't return error here - profile was updated successfully
+      // Auth metadata is secondary
+      console.warn("Profile updated but auth metadata sync failed:", authError.message)
+    }
+
+    revalidatePath("/dashboard/users")
+    return { success: true, data: updatedProfile }
+    
+  } catch (error) {
+    console.error("Error in updateUser:", error)
+    return { error: "Failed to update user" }
+  }
 } 

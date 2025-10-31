@@ -91,7 +91,7 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
-import { sendPasswordResetForUser } from "@/app/dashboard/users/_actions"
+import { sendPasswordResetForUser, updateUser } from "@/app/dashboard/users/_actions"
 
 // User type definition
 export interface User {
@@ -138,11 +138,50 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
 }) {
   const [open, setOpen] = React.useState(false)
   const [formData, setFormData] = React.useState(user)
+  const [isLoading, setIsLoading] = React.useState(false)
 
-  const handleSave = () => {
-    onSave(formData)
-    setOpen(false)
-    toast.success("Utilisateur mis à jour avec succès")
+  const handleSave = async () => {
+    if (isLoading) return
+    
+    setIsLoading(true)
+    
+    // Give React time to render the loading state
+    await new Promise(resolve => setTimeout(resolve, 100))
+    
+    // Use toast.promise for automatic loading/success/error states
+    await toast.promise(
+      (async () => {
+        // Create FormData from state
+        const formDataObj = new FormData()
+        formDataObj.append("full_name", formData.full_name)
+        formDataObj.append("department", formData.department)
+        formDataObj.append("subsidiary", formData.subsidiary)
+        formDataObj.append("job_title", formData.job_title || '')
+        formDataObj.append("phone_number", formData.phone_number || '')
+        formDataObj.append("role", formData.role)
+        formDataObj.append("is_active", formData.is_active.toString())
+        
+        const result = await updateUser(user.id, formDataObj)
+        
+        // Check if the action returned an error
+        if (result && result.error) {
+          throw new Error(result.error)
+        }
+        
+        // Success! Close dialog and trigger success callback
+        setOpen(false)
+        onSave(formData)
+        
+        return result
+      })(),
+      {
+        loading: 'Mise à jour de l\'utilisateur...',
+        success: 'Utilisateur mis à jour avec succès! ✅',
+        error: (err) => `Échec de la mise à jour: ${err.message}`
+      }
+    )
+    
+    setIsLoading(false)
   }
 
   return (
@@ -171,6 +210,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
                 value={formData.full_name}
                 onChange={(e) => setFormData(prev => ({ ...prev, full_name: e.target.value }))}
                 className="border-gray-400 rounded-sm"
+                disabled={isLoading}
               />
             </div>
             <div className="space-y-2">
@@ -178,8 +218,8 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
               <Input
                 id="email"
                 value={formData.email}
-                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                className="border-gray-400 rounded-sm"
+                disabled
+                className="border-gray-400 rounded-sm bg-muted"
               />
             </div>
           </div>
@@ -188,7 +228,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
               <Label htmlFor="department">Département *</Label>
-              <Select value={formData.department} onValueChange={(value) => setFormData(prev => ({ ...prev, department: value }))}>
+              <Select value={formData.department} onValueChange={(value) => setFormData(prev => ({ ...prev, department: value }))} disabled={isLoading}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -201,7 +241,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
             </div>
             <div className="space-y-2">
               <Label htmlFor="subsidiary">Filiale *</Label>
-              <Select value={formData.subsidiary} onValueChange={(value) => setFormData(prev => ({ ...prev, subsidiary: value }))}>
+              <Select value={formData.subsidiary} onValueChange={(value) => setFormData(prev => ({ ...prev, subsidiary: value }))} disabled={isLoading}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -222,6 +262,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
               value={formData.job_title || ''}
               onChange={(e) => setFormData(prev => ({ ...prev, job_title: e.target.value }))}
               className="border-gray-400 rounded-sm"
+              disabled={isLoading}
             />
           </div>
 
@@ -234,11 +275,12 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
                 value={formData.phone_number || ''}
                 onChange={(e) => setFormData(prev => ({ ...prev, phone_number: e.target.value }))}
                 className="border-gray-400 rounded-sm"
+                disabled={isLoading}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="role">Rôle *</Label>
-              <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value as User['role'] }))}>
+              <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value as User['role'] }))} disabled={isLoading}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -255,7 +297,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="space-y-2">
               <Label htmlFor="is_active">Statut *</Label>
-              <Select value={formData.is_active.toString()} onValueChange={(value) => setFormData(prev => ({ ...prev, is_active: value === 'true' }))}>
+              <Select value={formData.is_active.toString()} onValueChange={(value) => setFormData(prev => ({ ...prev, is_active: value === 'true' }))} disabled={isLoading}>
                 <SelectTrigger className="w-full border-gray-400 rounded-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -272,11 +314,11 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
         </DialogBody>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
+          <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm" disabled={isLoading}>
             Annuler
           </Button>
-          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-            Enregistrer
+          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm" disabled={isLoading}>
+            {isLoading ? 'Enregistrement...' : 'Enregistrer'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -299,7 +341,7 @@ const getInitials = (name: string) => {
   return name.split(" ").map(n => n[0]).join("").toUpperCase()
 }
 
-const createColumns = (subsidiaries: any[], departments: any[]): ColumnDef<User>[] => [
+const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (userId: string, updatedData: Partial<User>) => void): ColumnDef<User>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -374,6 +416,10 @@ const createColumns = (subsidiaries: any[], departments: any[]): ColumnDef<User>
         {row.original.role === 'admin' ? 'Administrateur' : row.original.role === 'agent' ? 'Agent' : 'Utilisateur'}
       </Badge>
     ),
+    sortingFn: (rowA, rowB) => {
+      const roleOrder = { 'admin': 0, 'agent': 1, 'user': 2 }
+      return roleOrder[rowA.original.role as keyof typeof roleOrder] - roleOrder[rowB.original.role as keyof typeof roleOrder]
+    },
   },
   {
     accessorKey: "is_active",
@@ -435,7 +481,7 @@ const createColumns = (subsidiaries: any[], departments: any[]): ColumnDef<User>
                 subsidiaries={subsidiaries}
                 departments={departments}
                 onSave={(updatedUser) => {
-                  console.log("Updated user:", updatedUser)
+                  onUserUpdate(user.id, updatedUser)
                 }}
               />
             </DropdownMenuItem>
@@ -514,7 +560,10 @@ export function UsersDataTable({
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [sorting, setSorting] = React.useState<SortingState>([
+    { id: 'role', desc: false },
+    { id: 'full_name', desc: false }
+  ])
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
     pageSize: 10,
@@ -532,7 +581,16 @@ export function UsersDataTable({
     [data]
   )
 
-  const columns = React.useMemo(() => createColumns(subsidiaries, departments), [subsidiaries, departments])
+  // Optimistic update handler
+  const handleUserUpdate = React.useCallback((userId: string, updatedData: Partial<User>) => {
+    setData(prevData => 
+      prevData.map(user => 
+        user.id === userId ? { ...user, ...updatedData } : user
+      )
+    )
+  }, [])
+
+  const columns = React.useMemo(() => createColumns(subsidiaries, departments, handleUserUpdate), [subsidiaries, departments, handleUserUpdate])
 
   const table = useReactTable({
     data,

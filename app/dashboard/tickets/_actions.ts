@@ -177,7 +177,7 @@ export async function createTicket(state: ActionState, formData: FormData): Prom
     const supabase = await createClient()
     const { data: userProfile } = await supabase
       .from('profiles')
-      .select('department, subsidiary, email')
+      .select('department, subsidiary, email, full_name')
       .eq('id', currentUserId)
       .single()
 
@@ -249,6 +249,71 @@ export async function createTicket(state: ActionState, formData: FormData): Prom
     }
 
     console.log("Ticket created successfully:", ticket)
+    
+    // Send email notifications (non-blocking)
+    try {
+      const { sendEmailToRecipients, sendEmail, getAdminEmails } = await import('@/lib/services/email-service')
+      const { 
+        getTicketCreatedAdminEmail, 
+        getTicketCreatedCreatorEmail 
+      } = await import('@/lib/services/email-templates')
+      
+      // Get admin emails
+      const adminEmails = await getAdminEmails()
+      
+      // Get creator email
+      const creatorEmail = userProfile?.email
+      
+      // Send admin notification email
+      if (adminEmails.length > 0) {
+        const adminEmailHtml = getTicketCreatedAdminEmail({
+          ticketNumber: ticket.ticket_number || `#${ticket.id.slice(0, 8)}`,
+          title: ticket.title,
+          ownerName: userProfile?.full_name || 'Unknown',
+          ownerEmail: creatorEmail || 'unknown@internal.com',
+          ticketId: ticket.id,
+        })
+        
+        const adminResults = await sendEmailToRecipients(
+          adminEmails,
+          `Nouveau ticket créé: ${ticket.ticket_number || ticket.title}`,
+          adminEmailHtml
+        )
+        
+        const adminSuccessCount = adminResults.filter(r => r.success).length
+        if (adminSuccessCount > 0) {
+          console.log(`✅ Email notifications sent to ${adminSuccessCount} admin(s)`)
+        }
+        if (adminSuccessCount < adminResults.length) {
+          console.warn(`⚠️ Failed to send emails to ${adminResults.length - adminSuccessCount} admin(s)`)
+        }
+      }
+      
+      // Send creator confirmation email (only if not admin)
+      if (creatorEmail && !adminEmails.includes(creatorEmail)) {
+        const creatorEmailHtml = getTicketCreatedCreatorEmail({
+          ticketNumber: ticket.ticket_number || `#${ticket.id.slice(0, 8)}`,
+          title: ticket.title,
+          ticketId: ticket.id,
+        })
+        
+        const creatorResult = await sendEmail({
+          to: creatorEmail,
+          subject: `Votre ticket a été créé: ${ticket.ticket_number || ticket.title}`,
+          html: creatorEmailHtml,
+        })
+        
+        if (creatorResult.success) {
+          console.log(`✅ Confirmation email sent to ticket creator`)
+        } else {
+          console.warn(`⚠️ Failed to send confirmation email to creator: ${creatorResult.error}`)
+        }
+      }
+    } catch (emailError) {
+      // Don't block ticket creation if email fails
+      console.error('⚠️ Error sending email notifications:', emailError)
+    }
+    
     revalidatePath("/dashboard/tickets")
     revalidatePath(`/dashboard/tickets/${ticket.id}`)
     
@@ -958,6 +1023,77 @@ export async function addTicketParticipant(
     } catch (logError) {
       console.warn('⚠️ Failed to log participant addition:', logError)
       // Don't fail the main operation if logging fails
+    }
+
+    // Send email notification to participant (if user type)
+    if (type === 'user') {
+      try {
+        const { sendEmail } = await import('@/lib/services/email-service')
+        const { getParticipantAddedEmail } = await import('@/lib/services/email-templates')
+        
+        // Get ticket details
+        const { data: ticketData, error: ticketError } = await supabaseAdmin
+          .from('tickets')
+          .select('title, ticket_number, created_by')
+          .eq('id', ticketId)
+          .single()
+        
+        if (!ticketError && ticketData) {
+          // Get creator profile
+          const { data: creatorProfile } = await supabaseAdmin
+            .from('profiles')
+            .select('full_name')
+            .eq('id', ticketData.created_by)
+            .single()
+          
+          // Get participant email
+          const { data: participantProfile } = await supabaseAdmin
+            .from('profiles')
+            .select('email, full_name')
+            .eq('id', value)
+            .single()
+          
+          // Get who added them
+          let addedByName = 'System'
+          if (actionUserId) {
+            const { data: addedByProfile } = await supabaseAdmin
+              .from('profiles')
+              .select('full_name')
+              .eq('id', actionUserId)
+              .single()
+            
+            if (addedByProfile?.full_name) {
+              addedByName = addedByProfile.full_name
+            }
+          }
+          
+          // Send email if participant has email
+          if (participantProfile?.email) {
+            const emailHtml = getParticipantAddedEmail({
+              ticketNumber: ticketData.ticket_number || `#${ticketId.slice(0, 8)}`,
+              title: ticketData.title,
+              ownerName: creatorProfile?.full_name || 'Unknown',
+              addedBy: addedByName,
+              ticketId: ticketId,
+            })
+            
+            const emailResult = await sendEmail({
+              to: participantProfile.email,
+              subject: `Vous avez été ajouté au ticket: ${ticketData.ticket_number || ticketData.title}`,
+              html: emailHtml,
+            })
+            
+            if (emailResult.success) {
+              console.log(`✅ Participant notification email sent to ${participantProfile.email}`)
+            } else {
+              console.warn(`⚠️ Failed to send participant notification email: ${emailResult.error}`)
+            }
+          }
+        }
+      } catch (emailError) {
+        // Don't block participant addition if email fails
+        console.error('⚠️ Error sending participant notification email:', emailError)
+      }
     }
 
     revalidatePath('/dashboard/tickets')
