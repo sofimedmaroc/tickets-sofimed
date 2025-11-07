@@ -31,8 +31,9 @@ import {
   IconLayoutColumns,
   IconPlus,
   IconEdit,
-  IconTrash,
   IconKey,
+  IconUserOff,
+  IconUserCheck,
 } from "@tabler/icons-react"
 import {
   ColumnDef,
@@ -91,7 +92,8 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
-import { sendPasswordResetForUser, updateUser } from "@/app/dashboard/users/_actions"
+import { sendPasswordResetForUser, updateUser, setUserActiveState } from "@/app/dashboard/users/_actions"
+import { Switch } from "@/components/ui/switch"
 
 // User type definition
 export interface User {
@@ -499,22 +501,63 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
               Réinitialiser le mot de passe
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-red-600 focus:text-red-600"
-              onClick={() => {
-                toast.promise(
-                  new Promise((resolve) => setTimeout(resolve, 1000)),
-                  {
-                    loading: `Suppression de ${user.full_name}...`,
-                    success: "Utilisateur supprimé avec succès",
-                    error: "Échec de la suppression de l'utilisateur",
-                  }
-                )
-              }}
-            >
-              <IconTrash className="h-4 w-4 mr-2" />
-              Supprimer
-            </DropdownMenuItem>
+            {user.is_active ? (
+              <DropdownMenuItem
+                className="text-orange-600 focus:text-orange-600"
+                onClick={(event) => {
+                  event.preventDefault()
+                  toast.promise(
+                    (async () => {
+                      const result = await setUserActiveState(user.id, false)
+                      if (result?.error) {
+                        throw new Error(result.error)
+                      }
+                      onUserUpdate(user.id, {
+                        is_active: false,
+                        updated_at: new Date().toISOString(),
+                      })
+                      return result
+                    })(),
+                    {
+                      loading: `Désactivation de ${user.full_name}...`,
+                      success: `${user.full_name} a été désactivé`,
+                      error: (err) => `Échec de la désactivation : ${err.message}`,
+                    }
+                  )
+                }}
+              >
+                <IconUserOff className="h-4 w-4 mr-2" />
+                Désactiver
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                className="text-green-600 focus:text-green-600"
+                onClick={(event) => {
+                  event.preventDefault()
+                  toast.promise(
+                    (async () => {
+                      const result = await setUserActiveState(user.id, true)
+                      if (result?.error) {
+                        throw new Error(result.error)
+                      }
+                      onUserUpdate(user.id, {
+                        is_active: true,
+                        updated_at: new Date().toISOString(),
+                      })
+                      return result
+                    })(),
+                    {
+                      loading: `Réactivation de ${user.full_name}...`,
+                      success: `${user.full_name} a été réactivé`,
+                      error: (err) => `Échec de la réactivation : ${err.message}`,
+                    }
+                  )
+                }}
+              >
+                <IconUserCheck className="h-4 w-4 mr-2" />
+                Réactiver
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )
@@ -556,7 +599,7 @@ export function UsersDataTable({
   subsidiaries: any[]
   departments: any[]
 }) {
-  const [data, setData] = React.useState(() => initialData)
+  const [users, setUsers] = React.useState(() => initialData)
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -568,6 +611,7 @@ export function UsersDataTable({
     pageIndex: 0,
     pageSize: 10,
   })
+  const [showInactive, setShowInactive] = React.useState(false)
 
   const sortableId = React.useId()
   const sensors = useSensors(
@@ -576,14 +620,19 @@ export function UsersDataTable({
     useSensor(KeyboardSensor, {})
   )
 
+  const visibleUsers = React.useMemo(
+    () => (showInactive ? users : users.filter(user => user.is_active)),
+    [users, showInactive]
+  )
+
   const dataIds = React.useMemo<UniqueIdentifier[]>(
-    () => data?.map(({ id }) => id) || [],
-    [data]
+    () => visibleUsers?.map(({ id }) => id) || [],
+    [visibleUsers]
   )
 
   // Optimistic update handler
   const handleUserUpdate = React.useCallback((userId: string, updatedData: Partial<User>) => {
-    setData(prevData => 
+    setUsers(prevData => 
       prevData.map(user => 
         user.id === userId ? { ...user, ...updatedData } : user
       )
@@ -593,7 +642,7 @@ export function UsersDataTable({
   const columns = React.useMemo(() => createColumns(subsidiaries, departments, handleUserUpdate), [subsidiaries, departments, handleUserUpdate])
 
   const table = useReactTable({
-    data,
+    data: visibleUsers,
     columns,
     state: {
       sorting,
@@ -620,10 +669,14 @@ export function UsersDataTable({
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
     if (active && over && active.id !== over.id) {
-      setData((data) => {
-        const oldIndex = dataIds.indexOf(active.id)
-        const newIndex = dataIds.indexOf(over.id)
-        return arrayMove(data, oldIndex, newIndex)
+      setUsers((currentUsers) => {
+        const currentIds = currentUsers.map(({ id }) => id)
+        const oldIndex = currentIds.indexOf(active.id as string)
+        const newIndex = currentIds.indexOf(over.id as string)
+        if (oldIndex === -1 || newIndex === -1) {
+          return currentUsers
+        }
+        return arrayMove(currentUsers, oldIndex, newIndex)
       })
     }
   }
@@ -632,7 +685,7 @@ export function UsersDataTable({
     <div className="w-full space-y-4 ">
       {/* Header Controls */}
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-3">
           <Input
             placeholder="Filtrer les utilisateurs..."
             value={(table.getColumn("full_name")?.getFilterValue() as string) ?? ""}
@@ -641,16 +694,12 @@ export function UsersDataTable({
             }
             className="max-w-sm h-9"
           />
-          <Select defaultValue="all">
-            <SelectTrigger className="w-40 h-9">
-              <SelectValue placeholder="Tous les Utilisateurs" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tous les Utilisateurs</SelectItem>
-              <SelectItem value="active">Actifs</SelectItem>
-              <SelectItem value="inactive">Inactifs</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5">
+            <Switch id="toggle-inactive" checked={showInactive} onCheckedChange={setShowInactive} />
+            <Label htmlFor="toggle-inactive" className="text-sm text-muted-foreground">
+              Afficher les utilisateurs désactivés
+            </Label>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <DropdownMenu>

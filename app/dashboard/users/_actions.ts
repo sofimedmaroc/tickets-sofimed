@@ -334,31 +334,6 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
       return { error: profileError.message }
     }
 
-    // Then update the auth user metadata to keep them in sync
-    const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
-      userId,
-      {
-        user_metadata: {
-          full_name: fullName.trim(),
-          department: department.trim(),
-          subsidiary: subsidiary.trim(),
-          job_title: jobTitle?.trim() || null,
-          phone_number: phoneNumber?.trim() || null,
-          role: role as 'user' | 'agent' | 'admin',
-        },
-        app_metadata: {
-          is_active: isActive,
-        }
-      }
-    )
-
-    if (authError) {
-      console.error("Error updating auth user:", authError)
-      // Don't return error here - profile was updated successfully
-      // Auth metadata is secondary
-      console.warn("Profile updated but auth metadata sync failed:", authError.message)
-    }
-
     revalidatePath("/dashboard/users")
     return { success: true, data: updatedProfile }
     
@@ -367,3 +342,32 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
     return { error: "Failed to update user" }
   }
 } 
+
+/**
+ * Met à jour l'état d'activation d'un utilisateur
+ */
+export async function setUserActiveState(userId: string, isActive: boolean): Promise<ActionState> {
+  try {
+    const { data: updatedProfile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .update({
+        is_active: isActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId)
+      .select('id, email, full_name, department, subsidiary, job_title, phone_number, role, is_active, updated_at, avatar_url')
+      .single()
+
+    if (profileError || !updatedProfile) {
+      console.error("Error updating profile active state:", profileError)
+      return { error: profileError?.message || 'Failed to update user status' }
+    }
+
+    revalidatePath("/dashboard/users")
+
+    return { success: true, data: updatedProfile }
+  } catch (error) {
+    console.error("Error in setUserActiveState:", error)
+    return { error: "Failed to update user status" }
+  }
+}
