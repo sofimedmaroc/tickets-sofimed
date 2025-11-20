@@ -69,9 +69,16 @@ async function StockStats() {
   ])
 
   const totalModels = models.length
+  const activeModels = models.filter(model => model.is_active)
+  const activeModelsCount = activeModels.length
   const activeAssignments = (stats.totals as any)?.active_assignments || 0
   const totalAssignments = (stats.totals as any)?.total_assignments || 0
-  const totalValue = (stats.totals as any)?.total_value || 0
+  
+  // Calculate total value of active models
+  const totalValueActive = activeModels.reduce((sum, model) => {
+    const purchasePrice = model.purchase_price || 0
+    return sum + purchasePrice
+  }, 0)
   
   return (
     <div className="grid gap-4 md:grid-cols-4">
@@ -82,7 +89,7 @@ async function StockStats() {
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">{totalModels}</h3>
-          <span className="text-sm text-gray-500">modèles</span>
+          <span className="text-sm text-gray-500">modèles ({activeModelsCount} actifs)</span>
         </div>
       </div>
       
@@ -111,16 +118,16 @@ async function StockStats() {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <DollarSign className="h-5 w-5 text-purple-600" />
-          <p className="text-sm font-medium text-gray-600">Valeur Totale</p>
+          <p className="text-sm font-medium text-gray-600">Valeur Totale (Actifs)</p>
         </div>
         <div className="flex items-baseline gap-2">
           <h3 className="text-3xl font-bold text-gray-900">
             {new Intl.NumberFormat('fr-FR', {
               style: 'currency',
-              currency: 'EUR',
+              currency: 'MAD',
               minimumFractionDigits: 0,
               maximumFractionDigits: 0
-            }).format(totalValue)}
+            }).format(totalValueActive)}
           </h3>
         </div>
       </div>

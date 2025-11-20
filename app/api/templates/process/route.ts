@@ -112,8 +112,17 @@ export async function POST(request: NextRequest) {
         
         // Generate filename for both local and Supabase storage
         const date = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
+        
+        // Sanitize filename to remove invalid characters (/, \, :, *, ?, ", <, >, |)
+        const sanitizeFilename = (name: string) => {
+          return name.replace(/[/\\:*?"<>|]/g, '-').replace(/\s+/g, '_')
+        }
+        
+        const sanitizedUsername = username ? sanitizeFilename(username) : ''
+        const sanitizedEquipmentName = equipmentName ? sanitizeFilename(equipmentName) : ''
+        
         const fileName = uploadToSupabase && username && equipmentName 
-          ? `${username}-${equipmentName}-${date}-${uniqueId}.pdf`
+          ? `${sanitizedUsername}-${sanitizedEquipmentName}-${date}-${uniqueId}.pdf`
           : `output-${timestamp}-${uniqueId}.pdf`
         
         const pdfOutputPath = path.join(outputsDir, fileName)

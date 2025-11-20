@@ -32,6 +32,8 @@ import {
     IconPlus,
     IconEdit,
     IconTrash,
+    IconUserOff,
+    IconUserCheck,
 } from "@tabler/icons-react"
 import {
     ColumnDef,
@@ -74,6 +76,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import {
     Select,
     SelectContent,
@@ -320,7 +323,9 @@ const getInitials = (name: string) => {
     return name.split(" ").map(n => n[0]).join("").toUpperCase()
 }
 
-const columns: ColumnDef<StockModel>[] = [
+const createColumns = (
+    setData: React.Dispatch<React.SetStateAction<StockModel[]>>
+): ColumnDef<StockModel>[] => [
     {
         id: "select",
         header: ({ table }) => (
@@ -398,7 +403,7 @@ const columns: ColumnDef<StockModel>[] = [
         cell: ({ row }) => (
             <span className={`text-sm text-primary font-semibold ${row.original.is_active ? '' : 'grayscale-100'}`}>
                 {
-                    new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
+                    new Intl.NumberFormat("fr-FR", { style: "currency", currency: "mad" }).format(
                         row.original.purchase_price,
                     )
             }
@@ -408,50 +413,14 @@ const columns: ColumnDef<StockModel>[] = [
     {
         accessorKey: "is_active",
         header: "Statut",
-        cell: ({ row }) => {
-            const [isToggling, setIsToggling] = React.useState(false)
-            const router = useRouter()
-            
-            const handleStatusToggle = async () => {
-                if (isToggling) return
-                
-                setIsToggling(true)
-                
-                try {
-                    const result = await toggleStockModelStatus(row.original.id)
-                    
-                    if (result?.error) {
-                        toast.error(result.error)
-                    } else {
-                        toast.success(`Modèle ${row.original.is_active ? 'désactivé' : 'activé'} avec succès`)
-                        router.refresh()
-                    }
-                } catch (error) {
-                    toast.error('Erreur lors du changement de statut')
-                } finally {
-                    setIsToggling(false)
-                }
-            }
-            
-            return (
-                <div className="flex items-center gap-2">
-                    <Badge 
-                        variant="outline" 
-                        className={`text-xs cursor-pointer transition-colors ${row.original.is_active ? 'text-green-500 hover:bg-green-50' : 'text-red-500 grayscale-100 hover:bg-red-50'} ${isToggling ? 'opacity-50' : ''}`}
-                        onClick={handleStatusToggle}
-                    >
-                        {isToggling ? (
-                            <div className="flex items-center gap-1">
-                                <div className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" />
-                                <span>...</span>
-                            </div>
-                        ) : (
-                            row.original.is_active ? "Actif" : "Inactif"
-                        )}
-                    </Badge>
-                </div>
-            )
-        },
+        cell: ({ row }) => (
+            <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${row.original.is_active ? 'bg-green-500' : 'bg-gray-500'}`} />
+                <span className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-gray-500'}`}>
+                    {row.original.is_active ? "Actif" : "Inactif"}
+                </span>
+            </div>
+        ),
     },
     {
         accessorKey: "updated_at",
@@ -482,6 +451,33 @@ const columns: ColumnDef<StockModel>[] = [
         header: "Actions",
         cell: ({ row }) => {
             const model = row.original
+            const router = useRouter()
+            
+            const handleToggleStatus = async () => {
+                const loadingToast = toast.loading(model.is_active ? 'Désactivation du modèle...' : 'Activation du modèle...')
+                
+                try {
+                    const result = await toggleStockModelStatus(model.id)
+                    
+                    if (result?.error) {
+                        toast.error(result.error, { id: loadingToast })
+                    } else {
+                        toast.success(`Modèle ${model.is_active ? 'désactivé' : 'activé'} avec succès!`, { id: loadingToast })
+                        // Optimistically update the local data
+                        setData(prevData => 
+                            prevData.map(item => 
+                                item.id === model.id 
+                                    ? { ...item, is_active: !item.is_active }
+                                    : item
+                            )
+                        )
+                        router.refresh()
+                    }
+                } catch (error) {
+                    toast.error('Erreur lors du changement de statut', { id: loadingToast })
+                }
+            }
+            
             return (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -494,10 +490,34 @@ const columns: ColumnDef<StockModel>[] = [
                             <span className="sr-only">Ouvrir le menu</span>
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuContent align="end" className="w-48">
                         <DropdownMenuItem asChild>
                             <StockEditDialog model={model} onSuccess={() => window.location.reload()} />
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {model.is_active ? (
+                            <DropdownMenuItem
+                                className="text-orange-600 focus:text-orange-600"
+                                onClick={(e) => {
+                                    e.preventDefault()
+                                    handleToggleStatus()
+                                }}
+                            >
+                                <IconUserOff className="h-4 w-4 mr-2" />
+                                Désactiver
+                            </DropdownMenuItem>
+                        ) : (
+                            <DropdownMenuItem
+                                className="text-green-600 focus:text-green-600"
+                                onClick={(e) => {
+                                    e.preventDefault()
+                                    handleToggleStatus()
+                                }}
+                            >
+                                <IconUserCheck className="h-4 w-4 mr-2" />
+                                Activer
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className="text-red-600 focus:text-red-600"
@@ -560,7 +580,7 @@ export function StockDataTable({
 }: {
     data: StockModel[]
 }) {
-    const [data, setData] = React.useState(() => initialData)
+    const [models, setModels] = React.useState(() => initialData)
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -571,6 +591,7 @@ export function StockDataTable({
     })
     const [categories, setCategories] = React.useState<Array<{ id: string; name: string; icon?: string }>>([])
     const [isLoadingCategories, setIsLoadingCategories] = React.useState(false)
+    const [showInactive, setShowInactive] = React.useState(false)
 
     const sortableId = React.useId()
     const sensors = useSensors(
@@ -598,13 +619,20 @@ export function StockDataTable({
         return () => { mounted = false }
     }, [])
 
-    const dataIds = React.useMemo<UniqueIdentifier[]>(
-        () => data?.map(({ id }) => id) || [],
-        [data]
+    const visibleModels = React.useMemo(
+        () => (showInactive ? models : models.filter(model => model.is_active)),
+        [models, showInactive]
     )
 
+    const dataIds = React.useMemo<UniqueIdentifier[]>(
+        () => visibleModels?.map(({ id }) => id) || [],
+        [visibleModels]
+    )
+
+    const columns = React.useMemo(() => createColumns(setModels), [])
+
     const table = useReactTable({
-        data,
+        data: visibleModels,
         columns,
         state: {
             sorting,
@@ -631,10 +659,14 @@ export function StockDataTable({
     function handleDragEnd(event: DragEndEvent) {
         const { active, over } = event
         if (active && over && active.id !== over.id) {
-            setData((data) => {
-                const oldIndex = dataIds.indexOf(active.id)
-                const newIndex = dataIds.indexOf(over.id)
-                return arrayMove(data, oldIndex, newIndex)
+            setModels((currentModels) => {
+                const currentIds = currentModels.map(({ id }) => id)
+                const oldIndex = currentIds.indexOf(active.id as string)
+                const newIndex = currentIds.indexOf(over.id as string)
+                if (oldIndex === -1 || newIndex === -1) {
+                    return currentModels
+                }
+                return arrayMove(currentModels, oldIndex, newIndex)
             })
         }
     }
@@ -643,7 +675,7 @@ export function StockDataTable({
         <div className="w-full space-y-4 ">
             {/* Header Controls */}
             <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center space-x-2">
+                <div className="flex w-full items-center gap-3">
                     <Input
                         placeholder="Filtrer les modèles..."
                         value={(table.getColumn("model")?.getFilterValue() as string) ?? ""}
@@ -676,6 +708,12 @@ export function StockDataTable({
                             ))}
                         </SelectContent>
                     </Select>
+                    <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5">
+                        <Switch id="toggle-inactive" checked={showInactive} onCheckedChange={setShowInactive} />
+                        <Label htmlFor="toggle-inactive" className="text-sm text-muted-foreground">
+                            Afficher les modèles désactivés
+                        </Label>
+                    </div>
                 </div>
                 <div className="flex items-center gap-2">
                     <DropdownMenu>
@@ -758,7 +796,7 @@ export function StockDataTable({
                                         colSpan={columns.length}
                                         className="h-24 text-center text-muted-foreground"
                                     >
-                                        No users found.
+                                        Aucun modèle trouvé.
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -770,12 +808,12 @@ export function StockDataTable({
             {/* Pagination */}
             <div className="flex items-center justify-between">
                 <div className="text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} user(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+                    {table.getFilteredRowModel().rows.length} modèle(s) sélectionné(s).
                 </div>
                 <div className="flex items-center gap-6">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Rows per page</span>
+                        <span className="text-sm text-muted-foreground">Lignes par page</span>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
                             onValueChange={(value) => {
@@ -795,7 +833,7 @@ export function StockDataTable({
                         </Select>
                     </div>
                     <div className="text-sm text-muted-foreground">
-                        Page {table.getState().pagination.pageIndex + 1} of{" "}
+                        Page {table.getState().pagination.pageIndex + 1} sur{" "}
                         {table.getPageCount()}
                     </div>
                     <div className="flex items-center gap-2">

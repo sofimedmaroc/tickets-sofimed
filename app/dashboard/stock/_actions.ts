@@ -45,7 +45,6 @@ export async function getStockModels() {
         *,
         category:stock_categories(name, description, icon)
       `)
-      .eq('is_active', true)
       .order('name')
 
     if (error) {

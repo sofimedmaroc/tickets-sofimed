@@ -16,7 +16,7 @@ import {
     useReactTable,
     VisibilityState,
 } from "@tanstack/react-table"
-import { toast } from "sonner"
+import { toast } from "react-hot-toast"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Loader, Trash2 } from "lucide-react"
 
@@ -345,6 +345,8 @@ const createColumns = (
             const assignment = row.original
             
             const handleDownloadDisposition = async () => {
+                const loadingToast = toast.loading('Génération du PDF de disposition...')
+                console.log("downloading disposition")
                 try {
                     // Fetch subsidiary logo
                     let subsidiaryLogo = ''
@@ -398,14 +400,15 @@ const createColumns = (
                     if (result.files?.pdf) {
                         // Download the generated PDF
                         window.open(`/api/templates/download/${result.files.pdf.filename}`)
-                        toast.success('Disposition PDF généré avec succès!')
+                        toast.success('Disposition PDF généré avec succès!', { id: loadingToast })
                     } else {
                         throw new Error('Disposition PDF generation failed')
                     }
                     
                 } catch (error) {
                     console.error('Error generating disposition PDF:', error)
-                    toast.error('Erreur lors de la génération du PDF de disposition')
+                    const errorMessage = error instanceof Error ? error.message : 'Erreur lors de la génération du PDF de disposition'
+                    toast.error(errorMessage, { id: loadingToast })
                 }
             }
 
