@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-table"
 import { toast } from "sonner"
 import { useRouter, useSearchParams } from "next/navigation"
+import { Loader, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -77,7 +78,7 @@ import { AssignmentModifyDialog } from "./assignment-modify-dialog"
 import { AssignmentDetailsDialog } from "./assignment-details-dialog"
 import EquipmentReportForm from "./equipment-report-form"
 import { CategoryFilterDemo } from "./category-filter-demo"
-import { getSubsidiaryLogo, archiveStockAssignment, unarchiveStockAssignment } from "../_actions"
+import { getSubsidiaryLogo, archiveStockAssignment, unarchiveStockAssignment, deleteStockAssignment } from "../_actions"
 import { getDispositionTemplateForSubsidiary, prepareDispositionData } from "./disposition-utils"
 
 export interface StockAssignment {
@@ -116,7 +117,10 @@ const createColumns = (
     setModifyDialogOpen: (open: boolean) => void,
     setSelectedAssignmentForDetails: (assignment: StockAssignment | null) => void,
     setDetailsDialogOpen: (open: boolean) => void,
-    setData: React.Dispatch<React.SetStateAction<StockAssignment[]>>
+    setData: React.Dispatch<React.SetStateAction<StockAssignment[]>>,
+    isAdmin: boolean,
+    setSelectedAssignmentForDelete: (assignment: StockAssignment | null) => void,
+    setShowDeleteDialog: (open: boolean) => void
 ): ColumnDef<StockAssignment>[] => [
     {
         id: "select",
@@ -452,6 +456,11 @@ const createColumns = (
                 }
             }
 
+            const handleDeleteClick = () => {
+                setSelectedAssignmentForDelete(assignment)
+                setShowDeleteDialog(true)
+            }
+
             const handleModifyAssignment = () => {
                 setSelectedAssignment(assignment)
                 setModifyDialogOpen(true)
@@ -513,6 +522,18 @@ const createColumns = (
                             <IconFileDownload className="h-4 w-4" />
                             <span>Télécharger Disposition</span>
                         </DropdownMenuItem>
+                        {isAdmin && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    onClick={handleDeleteClick}
+                                    className="flex items-center gap-2 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                                >
+                                    <IconTrash className="h-4 w-4" />
+                                    <span>Supprimer</span>
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             )
@@ -522,11 +543,14 @@ const createColumns = (
 
 export function AssignmentsDataTable({ 
   data: initialData, 
-  initialCategoryId 
+  initialCategoryId,
+  userRole 
 }: { 
   data: StockAssignment[]
-  initialCategoryId?: string 
+  initialCategoryId?: string
+  userRole?: string | null
 }) {
+    const isAdmin = userRole === 'admin'
     const [data, setData] = React.useState(() => initialData)
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
@@ -546,6 +570,9 @@ export function AssignmentsDataTable({
     const [detailsDialogOpen, setDetailsDialogOpen] = React.useState(false)
     const [selectedAssignment, setSelectedAssignment] = React.useState<StockAssignment | null>(null)
     const [selectedAssignmentForDetails, setSelectedAssignmentForDetails] = React.useState<StockAssignment | null>(null)
+    const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
+    const [selectedAssignmentForDelete, setSelectedAssignmentForDelete] = React.useState<StockAssignment | null>(null)
+    const [isDeleting, setIsDeleting] = React.useState(false)
     const router = useRouter()
     const searchParams = useSearchParams()
 
@@ -636,9 +663,33 @@ export function AssignmentsDataTable({
         return filtered
     }, [data, selectedCategory, globalFilter, statusFilter])
 
+    const handleDeleteAssignment = async () => {
+        if (!selectedAssignmentForDelete) return
+
+        setIsDeleting(true)
+        try {
+            const result = await deleteStockAssignment(selectedAssignmentForDelete.id)
+            
+            if (result?.success) {
+                toast.success('Attribution supprimée avec succès!')
+                // Remove from local data
+                setData(prevData => prevData.filter(item => item.id !== selectedAssignmentForDelete.id))
+                setShowDeleteDialog(false)
+                setSelectedAssignmentForDelete(null)
+            } else {
+                toast.error(result?.error || 'Erreur lors de la suppression')
+            }
+        } catch (error) {
+            console.error('Error deleting assignment:', error)
+            toast.error('Erreur lors de la suppression de l\'attribution')
+        } finally {
+            setIsDeleting(false)
+        }
+    }
+
     const table = useReactTable({
         data: filteredData,
-        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData),
+        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData, isAdmin, setSelectedAssignmentForDelete, setShowDeleteDialog),
         state: {
             sorting,
             columnVisibility,
@@ -773,7 +824,7 @@ export function AssignmentsDataTable({
                         ) : (
                             <TableRow>
                                 <TableCell
-                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData).length}
+                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData, isAdmin, setSelectedAssignmentForDelete, setShowDeleteDialog).length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
                                     Aucune attribution trouvée.
@@ -885,6 +936,64 @@ export function AssignmentsDataTable({
                     setSelectedAssignmentForDetails(null)
                 }}
             />
+
+            {/* Delete Confirmation Dialog */}
+            {isAdmin && selectedAssignmentForDelete && (
+                <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+                    <DialogContent showCloseButton={false} className="max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="text-red-600 flex items-center gap-2">
+                                <Trash2 className="h-5 w-5" />
+                                Supprimer l'attribution
+                            </DialogTitle>
+                            <DialogDescription asChild>
+                                <div className="space-y-3 pt-2">
+                                    <p className="text-gray-700">Cette action est <span className="font-semibold text-red-600">irréversible</span>. L'attribution sera définitivement supprimée.</p>
+                                    <div className="bg-gray-50 p-3 rounded-md border">
+                                        <div className="text-sm text-gray-600 space-y-1">
+                                            <div className="block"><strong>Équipement :</strong> <span className="font-mono text-red-600">{selectedAssignmentForDelete.model} {selectedAssignmentForDelete.brand}</span></div>
+                                            <div className="block"><strong>Utilisateur :</strong> {selectedAssignmentForDelete.full_name}</div>
+                                            <div className="block"><strong>Numéro de série :</strong> {selectedAssignmentForDelete.serial_number || 'N/A'}</div>
+                                            <div className="block"><strong>Statut :</strong> <span className="font-semibold">{selectedAssignmentForDelete.status}</span></div>
+                                            <div className="block"><strong>Date d'attribution :</strong> {selectedAssignmentForDelete.assigned_date ? new Date(selectedAssignmentForDelete.assigned_date).toLocaleDateString('fr-FR') : 'N/A'}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setShowDeleteDialog(false)
+                                    setSelectedAssignmentForDelete(null)
+                                }}
+                                disabled={isDeleting}
+                                className="bg-white"
+                            >
+                                Annuler
+                            </Button>
+                            <Button
+                                onClick={handleDeleteAssignment}
+                                disabled={isDeleting}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                            >
+                                {isDeleting ? (
+                                    <>
+                                        <Loader className="h-4 w-4 animate-spin mr-2" />
+                                        Suppression...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="h-4 w-4 mr-2" />
+                                        Supprimer définitivement
+                                    </>
+                                )}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
     </div>
   )
 } 

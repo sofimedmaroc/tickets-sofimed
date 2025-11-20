@@ -8,6 +8,7 @@ import { getStockCategories } from "../_actions"
 import { Separator } from "@/components/ui/separator"
 import { AssignmentsDataTable } from "./_components/assignments-table"
 import Link from "next/link"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 
 export const metadata: Metadata = {
   title: 'Assignments',
@@ -130,7 +131,7 @@ async function AssignmentStats() {
 }
 
 // Assignments table component
-async function AssignmentsTable({ initialCategoryId }: { initialCategoryId?: string }) {
+async function AssignmentsTable({ initialCategoryId, userRole }: { initialCategoryId?: string, userRole?: string }) {
   const assignments = await getStockAssignments()
   // console.log('asignmensts' , assignments)
   // if (assignments.length === 0) {
@@ -147,7 +148,7 @@ async function AssignmentsTable({ initialCategoryId }: { initialCategoryId?: str
   //   )
   // }
 
-  return <AssignmentsDataTable data={assignments} initialCategoryId={initialCategoryId} />
+  return <AssignmentsDataTable data={assignments} initialCategoryId={initialCategoryId} userRole={userRole} />
 }
 
 export default async function AssignmentsPage({ 
@@ -157,6 +158,8 @@ export default async function AssignmentsPage({
 }) {
   const resolvedSearchParams = await searchParams
   const initialCategoryId = resolvedSearchParams.category
+  const userProfile = await getCurrentUserProfile()
+  const userRole = userProfile?.role || null
 
   return (
     <div className="space-y-6">
@@ -193,7 +196,7 @@ export default async function AssignmentsPage({
       */}
       {/* Assignments Table with Suspense */}
       <Suspense fallback={<AssignmentsTableSkeleton />}>
-        <AssignmentsTable initialCategoryId={initialCategoryId} />
+        <AssignmentsTable initialCategoryId={initialCategoryId} userRole={userRole} />
       </Suspense>
     </div>
   )
