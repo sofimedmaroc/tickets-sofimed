@@ -45,7 +45,7 @@ export async function getStockModels() {
         *,
         category:stock_categories(name, description, icon)
       `)
-      .order('name')
+      .order('updated_at', { ascending: false })
 
     if (error) {
       console.error("Error fetching stock models:", error)
@@ -257,6 +257,46 @@ export async function updateStockModel(modelId: string, formData: FormData): Pro
   } catch (error) {
     console.error("Error in updateStockModel:", error)
     return { error: "Failed to update stock model" }
+  }
+}
+
+/**
+ * Get assignments for a specific stock model with user details
+ */
+export async function getAssignmentsForStockModel(modelId: string) {
+  try {
+    const { data: assignments, error } = await supabaseAdmin
+      .from('stock_assignments')
+      .select(`
+        id,
+        serial_number,
+        status,
+        assigned_date,
+        profiles:user_id (
+          full_name,
+          email
+        )
+      `)
+      .eq('stock_model_id', modelId)
+      .order('assigned_date', { ascending: false })
+
+    if (error) {
+      console.error("Error fetching assignments for stock model:", error)
+      return []
+    }
+
+    // Flatten the data structure
+    return (assignments || []).map((assignment: any) => ({
+      id: assignment.id,
+      serial_number: assignment.serial_number,
+      status: assignment.status,
+      assigned_date: assignment.assigned_date,
+      full_name: assignment.profiles?.full_name || 'N/A',
+      email: assignment.profiles?.email || 'N/A',
+    }))
+  } catch (error) {
+    console.error("Error in getAssignmentsForStockModel:", error)
+    return []
   }
 }
 

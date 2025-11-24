@@ -95,8 +95,10 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { StockCreateDialog } from "./stock-create-dialog"
 import { StockEditDialog } from "./stock-edit-dialog"
-import { deleteStockModel, toggleStockModelStatus } from "../_actions"
+import { deleteStockModel, toggleStockModelStatus, getAssignmentsForStockModel } from "../_actions"
 import { getStockCategories } from "../_actions"
+import { deleteStockAssignment } from "../assignments/_actions"
+import { Loader, Trash2 } from "lucide-react"
 
 // User type definition
 // export interface User {
@@ -324,7 +326,8 @@ const getInitials = (name: string) => {
 }
 
 const createColumns = (
-    setData: React.Dispatch<React.SetStateAction<StockModel[]>>
+    setData: React.Dispatch<React.SetStateAction<StockModel[]>>,
+    onDeleteClick: (model: StockModel) => void
 ): ColumnDef<StockModel>[] => [
     {
         id: "select",
@@ -370,17 +373,10 @@ const createColumns = (
         enableHiding: false,
     },
     {
-        accessorKey: "brand",
-        header: "Marque",
+        id: "brand_model",
+        header: "Marque/Modèle",
         cell: ({ row }) => (
-            <span className="text-sm text-muted-foreground">{row.original.brand}</span>
-        ),
-    },
-    {
-        accessorKey: "model",
-        header: "Modèle",
-        cell: ({ row }) => (
-            <span className="text-sm text-muted-foreground">{row.original.model}</span>
+            <span className="text-sm text-muted-foreground">{row.original.brand} {row.original.model}</span>
         ),
     },
     {
@@ -388,6 +384,15 @@ const createColumns = (
         header: "Catégorie",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.category_name}</span>
+        ),
+    },
+    {
+        id: "internal_ref",
+        header: "Réf Interne",
+        cell: ({ row }) => (
+            <span className="text-sm text-muted-foreground font-mono">
+                {row.original.specifications?.internal_ref || "—"}
+            </span>
         ),
     },
     {
@@ -521,23 +526,9 @@ const createColumns = (
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className="text-red-600 focus:text-red-600"
-                            onClick={async () => {
-                                if (!confirm(`Êtes-vous sûr de vouloir supprimer le modèle "${model.name}" ?`)) {
-                                    return
-                                }
-                                
-                                try {
-                                    const result = await deleteStockModel(model.id)
-                                    
-                                    if (result?.error) {
-                                        toast.error(result.error)
-                                    } else {
-                                        toast.success("Modèle supprimé avec succès")
-                                        window.location.reload()
-                                    }
-                                } catch (error) {
-                                    toast.error("Échec de la suppression du modèle")
-                                }
+                            onClick={(e) => {
+                                e.preventDefault()
+                                onDeleteClick(model)
                             }}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
@@ -592,6 +583,20 @@ export function StockDataTable({
     const [categories, setCategories] = React.useState<Array<{ id: string; name: string; icon?: string }>>([])
     const [isLoadingCategories, setIsLoadingCategories] = React.useState(false)
     const [showInactive, setShowInactive] = React.useState(false)
+    const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
+    const [selectedModelForDelete, setSelectedModelForDelete] = React.useState<StockModel | null>(null)
+    const [assignmentsForDelete, setAssignmentsForDelete] = React.useState<Array<{
+        id: string
+        serial_number: string | null
+        status: string
+        assigned_date: string | null
+        full_name: string
+        email: string
+    }>>([])
+    const [isLoadingAssignments, setIsLoadingAssignments] = React.useState(false)
+    const [isDeleting, setIsDeleting] = React.useState(false)
+    const [deletingAssignmentId, setDeletingAssignmentId] = React.useState<string | null>(null)
+    const router = useRouter()
 
     const sortableId = React.useId()
     const sensors = useSensors(
@@ -629,7 +634,76 @@ export function StockDataTable({
         [visibleModels]
     )
 
-    const columns = React.useMemo(() => createColumns(setModels), [])
+    const handleDeleteClick = React.useCallback(async (model: StockModel) => {
+        setSelectedModelForDelete(model)
+        setIsLoadingAssignments(true)
+        setShowDeleteDialog(true)
+        
+        try {
+            const assignments = await getAssignmentsForStockModel(model.id)
+            setAssignmentsForDelete(assignments)
+        } catch (error) {
+            console.error('Error loading assignments:', error)
+            setAssignmentsForDelete([])
+        } finally {
+            setIsLoadingAssignments(false)
+        }
+    }, [])
+
+    const handleDeleteAssignment = React.useCallback(async (assignmentId: string) => {
+        setDeletingAssignmentId(assignmentId)
+        const loadingToast = toast.loading('Suppression de l\'attribution...')
+        
+        try {
+            const result = await deleteStockAssignment(assignmentId)
+            
+            if (result?.error) {
+                toast.error(result.error, { id: loadingToast })
+            } else {
+                toast.success('Attribution supprimée avec succès!', { id: loadingToast })
+                // Remove from local assignments list
+                setAssignmentsForDelete(prev => prev.filter(a => a.id !== assignmentId))
+                // Refresh assignments list
+                if (selectedModelForDelete) {
+                    const assignments = await getAssignmentsForStockModel(selectedModelForDelete.id)
+                    setAssignmentsForDelete(assignments)
+                }
+            }
+        } catch (error) {
+            console.error('Error deleting assignment:', error)
+            toast.error('Erreur lors de la suppression de l\'attribution', { id: loadingToast })
+        } finally {
+            setDeletingAssignmentId(null)
+        }
+    }, [selectedModelForDelete])
+
+    const handleDeleteModel = React.useCallback(async () => {
+        if (!selectedModelForDelete) return
+
+        setIsDeleting(true)
+        try {
+            const result = await deleteStockModel(selectedModelForDelete.id)
+            
+            if (result?.error) {
+                toast.error(result.error)
+            } else {
+                toast.success("Modèle supprimé avec succès")
+                // Remove from local data
+                setModels(prevData => prevData.filter(item => item.id !== selectedModelForDelete.id))
+                setShowDeleteDialog(false)
+                setSelectedModelForDelete(null)
+                setAssignmentsForDelete([])
+                router.refresh()
+            }
+        } catch (error) {
+            console.error('Error deleting model:', error)
+            toast.error("Échec de la suppression du modèle")
+        } finally {
+            setIsDeleting(false)
+        }
+    }, [selectedModelForDelete, router])
+
+    const columns = React.useMemo(() => createColumns(setModels, handleDeleteClick), [handleDeleteClick])
 
     const table = useReactTable({
         data: visibleModels,
@@ -678,9 +752,9 @@ export function StockDataTable({
                 <div className="flex w-full items-center gap-3">
                     <Input
                         placeholder="Filtrer les modèles..."
-                        value={(table.getColumn("model")?.getFilterValue() as string) ?? ""}
+                        value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
                         onChange={(event) =>
-                            table.getColumn("model")?.setFilterValue(event.target.value)
+                            table.getColumn("name")?.setFilterValue(event.target.value)
                         }
                         className="max-w-sm h-9"
                     />
@@ -876,6 +950,115 @@ export function StockDataTable({
                     </div>
                 </div>
             </div>
+
+            {/* Delete Confirmation Dialog */}
+            {selectedModelForDelete && (
+                <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+                    <DialogContent showCloseButton={false} className="max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="text-red-600 flex items-center gap-2">
+                                <Trash2 className="h-5 w-5" />
+                                Supprimer le modèle
+                            </DialogTitle>
+                            <DialogDescription asChild>
+                                <div className="space-y-3 pt-2">
+                                    <p className="text-gray-700">
+                                        Cette action est <span className="font-semibold text-red-600">irréversible</span>. 
+                                        Le modèle sera définitivement supprimé.
+                                    </p>
+                                    <div className="bg-gray-50 p-3 rounded-md border">
+                                        <div className="text-sm text-gray-600 space-y-1">
+                                            <div className="block"><strong>Nom :</strong> <span className="font-mono text-red-600">{selectedModelForDelete.name}</span></div>
+                                            <div className="block"><strong>Marque/Modèle :</strong> {selectedModelForDelete.brand} {selectedModelForDelete.model}</div>
+                                            <div className="block"><strong>Catégorie :</strong> {selectedModelForDelete.category_name}</div>
+                                        </div>
+                                    </div>
+                                    
+                                    {isLoadingAssignments ? (
+                                        <div className="flex items-center justify-center py-4">
+                                            <Loader className="h-4 w-4 animate-spin mr-2" />
+                                            <span className="text-sm text-gray-600">Chargement des attributions...</span>
+                                        </div>
+                                    ) : assignmentsForDelete.length > 0 ? (
+                                        <div className="bg-red-50 border border-red-200 p-3 rounded-md">
+                                            <p className="text-sm font-semibold text-red-800 mb-2">
+                                                ⚠️ Ce modèle a {assignmentsForDelete.length} attribution(s) active(s) :
+                                            </p>
+                                            <div className="max-h-48 overflow-y-auto space-y-2">
+                                                {assignmentsForDelete.map((assignment) => (
+                                                    <div key={assignment.id} className="bg-white p-2 rounded border border-red-200 text-xs flex items-start justify-between gap-2">
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="font-medium text-gray-900">{assignment.full_name}</div>
+                                                            <div className="text-gray-600">
+                                                                {assignment.serial_number && <span>N° Série: {assignment.serial_number} • </span>}
+                                                                Statut: <span className="font-semibold">{assignment.status}</span>
+                                                                {assignment.assigned_date && (
+                                                                    <> • Date: {new Date(assignment.assigned_date).toLocaleDateString('fr-FR')}</>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => handleDeleteAssignment(assignment.id)}
+                                                            disabled={deletingAssignmentId === assignment.id}
+                                                            className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
+                                                        >
+                                                            {deletingAssignmentId === assignment.id ? (
+                                                                <Loader className="h-3 w-3 animate-spin" />
+                                                            ) : (
+                                                                <Trash2 className="h-3 w-3" />
+                                                            )}
+                                                        </Button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            <p className="text-sm text-red-700 mt-2 font-medium">
+                                                Supprimez les attributions ci-dessus pour pouvoir supprimer ce modèle.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-gray-600">
+                                            Ce modèle n'a aucune attribution active. La suppression peut être effectuée.
+                                        </p>
+                                    )}
+                                </div>
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setShowDeleteDialog(false)
+                                    setSelectedModelForDelete(null)
+                                    setAssignmentsForDelete([])
+                                }}
+                                disabled={isDeleting || isLoadingAssignments}
+                                className="bg-white"
+                            >
+                                Annuler
+                            </Button>
+                            <Button
+                                onClick={handleDeleteModel}
+                                disabled={isDeleting || isLoadingAssignments || assignmentsForDelete.length > 0}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                            >
+                                {isDeleting ? (
+                                    <>
+                                        <Loader className="h-4 w-4 animate-spin mr-2" />
+                                        Suppression...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="h-4 w-4 mr-2" />
+                                        Supprimer définitivement
+                                    </>
+                                )}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </div>
     )
 } 
