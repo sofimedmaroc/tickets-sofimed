@@ -625,6 +625,9 @@ export function AssignmentsDataTable({
     const filteredData = React.useMemo(() => {
         let filtered = data
 
+        // Always exclude archived items (they have their own page)
+        filtered = filtered.filter(item => item.status !== 'archived')
+
         // Apply category filter
         if (selectedCategory?.id || selectedCategory?.name) {
             filtered = filtered.filter(item => {
@@ -739,7 +742,6 @@ export function AssignmentsDataTable({
                             <SelectItem value="returned">Retourné</SelectItem>
                             <SelectItem value="lost">Perdu</SelectItem>
                             <SelectItem value="stolen">Volé</SelectItem>
-                            <SelectItem value="archived">Archivé</SelectItem>
                         </SelectContent>
                     </Select>
                     <CategoryFilterDemo 
