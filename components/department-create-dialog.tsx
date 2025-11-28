@@ -2,6 +2,7 @@
 
 import React, { useState } from "react"
 import toast from "react-hot-toast"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,39 +17,43 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Plus, Loader } from "lucide-react"
+import { createDepartment } from "@/app/dashboard/departments/_actions"
 
-export function DepartmentCreateDialog() {
+export function DepartmentCreateDialog({ 
+  onSuccess 
+}: { 
+  onSuccess?: (newDepartment: { id: string; name: string; created_at: string; updated_at: string }) => void 
+}) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const router = useRouter()
 
   const handleCreateDepartment = async (formData: FormData) => {
     if (isLoading) return
     
-    console.log('🔄 Starting department creation, setting loading to true')
     setIsLoading(true)
-    
-    // Give React time to render the loading state
-    await new Promise(resolve => setTimeout(resolve, 100))
     
     // Show loading toast
     const loadingToast = toast.loading('Création du département...')
     
     try {
-      // TODO: Implement department creation backend
-      const departmentName = formData.get("name") as string
-      console.log("📤 Creating department:", departmentName)
+      const result = await createDepartment(formData)
       
-      // Simulate API call with longer delay to see loading state
-      await new Promise(resolve => setTimeout(resolve, 1500))
-      
-      // For now, show success (will be replaced with actual API call)
-      toast.success('Département créé avec succès! 🏢', { id: loadingToast })
-      
-      setIsDialogOpen(false)
-      setIsLoading(false)
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast })
+      } else {
+        toast.success('Département créé avec succès! 🏢', { id: loadingToast })
+        setIsDialogOpen(false)
+        // Optimistically update if callback provided
+        if (result.data && onSuccess) {
+          onSuccess(result.data)
+        }
+        router.refresh()
+      }
     } catch (error) {
       console.error('Error creating department:', error)
       toast.error('Échec de la création du département. Veuillez réessayer.', { id: loadingToast })
+    } finally {
       setIsLoading(false)
     }
   }

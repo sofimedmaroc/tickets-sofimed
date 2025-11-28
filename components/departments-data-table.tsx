@@ -49,6 +49,7 @@ import {
   VisibilityState,
 } from "@tanstack/react-table"
 import { toast } from "sonner"
+import { useRouter } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -90,6 +91,8 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DepartmentCreateDialog } from "@/components/department-create-dialog"
+import { updateDepartment, deleteDepartment, getUsersForDepartment } from "@/app/dashboard/departments/_actions"
+import { Trash2, Loader } from "lucide-react"
 
 // Department type definition
 export interface Department {
@@ -123,11 +126,35 @@ function DragHandle({ id }: { id: string }) {
 function DepartmentEditModal({ department, onSave }: { department: Department; onSave: (dept: Department) => void }) {
   const [open, setOpen] = React.useState(false)
   const [formData, setFormData] = React.useState(department)
+  const [isLoading, setIsLoading] = React.useState(false)
+  const router = useRouter()
 
-  const handleSave = () => {
-    onSave(formData)
-    setOpen(false)
-    toast.success("Département mis à jour avec succès")
+  const handleSave = async () => {
+    if (isLoading) return
+    
+    setIsLoading(true)
+    const loadingToast = toast.loading("Mise à jour du département...")
+    
+    try {
+      const formDataToSubmit = new FormData()
+      formDataToSubmit.append("name", formData.name)
+      
+      const result = await updateDepartment(department.id, formDataToSubmit)
+      
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast })
+      } else {
+        toast.success("Département mis à jour avec succès", { id: loadingToast })
+        setOpen(false)
+        onSave({ ...department, ...formData })
+        router.refresh()
+      }
+    } catch (error) {
+      console.error('Error updating department:', error)
+      toast.error("Échec de la mise à jour du département", { id: loadingToast })
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -158,20 +185,25 @@ function DepartmentEditModal({ department, onSave }: { department: Department; o
           </div>
         </DialogBody>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
-            Annuler
-          </Button>
-          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
-            Enregistrer
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isLoading} className="rounded-sm">
+              Annuler
+            </Button>
+            <Button type="button" onClick={handleSave} disabled={isLoading} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm disabled:opacity-50">
+              {isLoading ? "Enregistrement..." : "Enregistrer"}
+            </Button>
+          </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
-const columns: ColumnDef<Department>[] = [
+const createColumns = (
+  setData: React.Dispatch<React.SetStateAction<Department[]>>,
+  router: ReturnType<typeof useRouter>,
+  setSelectedDepartmentForDelete: (dept: Department | null) => void,
+  setShowDeleteDialog: (open: boolean) => void
+): ColumnDef<Department>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -266,7 +298,11 @@ const columns: ColumnDef<Department>[] = [
               <DepartmentEditModal 
                 department={department} 
                 onSave={(updatedDept) => {
-                  console.log("Updated department:", updatedDept)
+                  setData(prevData => 
+                    prevData.map(item => 
+                      item.id === updatedDept.id ? updatedDept : item
+                    )
+                  )
                 }} 
               />
             </DropdownMenuItem>
@@ -274,14 +310,8 @@ const columns: ColumnDef<Department>[] = [
             <DropdownMenuItem 
               className="text-red-600 focus:text-red-600"
               onClick={() => {
-                toast.promise(
-                  new Promise((resolve) => setTimeout(resolve, 1000)),
-                  {
-                    loading: `Suppression de ${department.name}...`,
-                    success: "Département supprimé avec succès",
-                    error: "Échec de la suppression du département",
-                  }
-                )
+                setSelectedDepartmentForDelete(department)
+                setShowDeleteDialog(true)
               }}
             >
               <IconTrash className="h-4 w-4 mr-2" />
@@ -333,6 +363,64 @@ export function DepartmentsDataTable({
     pageIndex: 0,
     pageSize: 10,
   })
+  const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
+  const [selectedDepartmentForDelete, setSelectedDepartmentForDelete] = React.useState<Department | null>(null)
+  const [usersForDelete, setUsersForDelete] = React.useState<Array<{
+    id: string
+    full_name: string
+    email: string
+    role: string
+    is_active: boolean
+  }>>([])
+  const [isLoadingUsers, setIsLoadingUsers] = React.useState(false)
+  const [isDeleting, setIsDeleting] = React.useState(false)
+  const router = useRouter()
+
+  // Load users when delete dialog opens
+  React.useEffect(() => {
+    if (showDeleteDialog && selectedDepartmentForDelete) {
+      setIsLoadingUsers(true)
+      getUsersForDepartment(selectedDepartmentForDelete.name)
+        .then(users => {
+          setUsersForDelete(users)
+        })
+        .catch(error => {
+          console.error('Error loading users:', error)
+          setUsersForDelete([])
+        })
+        .finally(() => {
+          setIsLoadingUsers(false)
+        })
+    }
+  }, [showDeleteDialog, selectedDepartmentForDelete])
+
+  const handleDeleteDepartment = React.useCallback(async () => {
+    if (!selectedDepartmentForDelete) return
+
+    setIsDeleting(true)
+    const loadingToast = toast.loading('Suppression du département...')
+    
+    try {
+      const result = await deleteDepartment(selectedDepartmentForDelete.id)
+      
+      if (result?.error) {
+        toast.error(result.error, { id: loadingToast })
+      } else {
+        toast.success("Département supprimé avec succès", { id: loadingToast })
+        // Optimistically update local data
+        setData(prevData => prevData.filter(item => item.id !== selectedDepartmentForDelete.id))
+        setShowDeleteDialog(false)
+        setSelectedDepartmentForDelete(null)
+        setUsersForDelete([])
+        router.refresh()
+      }
+    } catch (error) {
+      console.error('Error deleting department:', error)
+      toast.error("Échec de la suppression du département", { id: loadingToast })
+    } finally {
+      setIsDeleting(false)
+    }
+  }, [selectedDepartmentForDelete, router])
   
   const sortableId = React.useId()
   const sensors = useSensors(
@@ -348,7 +436,7 @@ export function DepartmentsDataTable({
 
   const table = useReactTable({
     data,
-    columns,
+    columns: createColumns(setData, router, setSelectedDepartmentForDelete, setShowDeleteDialog),
     state: {
       sorting,
       columnVisibility,
@@ -439,7 +527,12 @@ export function DepartmentsDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <DepartmentCreateDialog />
+          <DepartmentCreateDialog 
+            onSuccess={(newDepartment) => {
+              // Optimistically add new department to local data
+              setData(prevData => [...prevData, newDepartment])
+            }}
+          />
         </div>
       </div>
 
@@ -484,7 +577,7 @@ export function DepartmentsDataTable({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={columns.length}
+                    colSpan={table.getAllColumns().length}
                     className="h-24 text-center text-muted-foreground"
                   >
                     Aucun département trouvé.
@@ -567,6 +660,96 @@ export function DepartmentsDataTable({
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      {selectedDepartmentForDelete && (
+        <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <DialogContent showCloseButton={false} className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-red-600 flex items-center gap-2">
+                <Trash2 className="h-5 w-5" />
+                Supprimer le département
+              </DialogTitle>
+              <DialogDescription asChild>
+                <div className="space-y-3 pt-2">
+                  <p className="text-gray-700">
+                    Cette action est <span className="font-semibold text-red-600">irréversible</span>. 
+                    Le département sera définitivement supprimé.
+                  </p>
+                  <div className="bg-gray-50 p-3 rounded-md border">
+                    <div className="text-sm text-gray-600 space-y-1">
+                      <div className="block"><strong>Nom :</strong> <span className="font-mono text-red-600">{selectedDepartmentForDelete.name}</span></div>
+                      <div className="block"><strong>Créé le :</strong> {new Date(selectedDepartmentForDelete.created_at).toLocaleDateString('fr-FR')}</div>
+                    </div>
+                  </div>
+                  
+                  {isLoadingUsers ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader className="h-4 w-4 animate-spin mr-2" />
+                      <span className="text-sm text-gray-600">Chargement des utilisateurs...</span>
+                    </div>
+                  ) : usersForDelete.length > 0 ? (
+                    <div className="bg-red-50 border border-red-200 p-3 rounded-md">
+                      <p className="text-sm font-semibold text-red-800 mb-2">
+                        ⚠️ Ce département contient {usersForDelete.length} utilisateur(s) :
+                      </p>
+                      <div className="max-h-48 overflow-y-auto space-y-2">
+                        {usersForDelete.map((user) => (
+                          <div key={user.id} className="bg-white p-2 rounded border border-red-200 text-xs">
+                            <div className="font-medium text-gray-900">{user.full_name}</div>
+                            <div className="text-gray-600">
+                              {user.email} • <span className="font-semibold">{user.role}</span>
+                              {!user.is_active && <span className="text-red-600"> • Inactif</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-sm text-red-700 mt-2 font-medium">
+                        Vous ne pouvez pas supprimer ce département tant qu'il contient des utilisateurs.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-600">
+                      Ce département n'a aucun utilisateur. La suppression peut être effectuée.
+                    </p>
+                  )}
+                </div>
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowDeleteDialog(false)
+                  setSelectedDepartmentForDelete(null)
+                  setUsersForDelete([])
+                }}
+                disabled={isDeleting || isLoadingUsers}
+                className="bg-white"
+              >
+                Annuler
+              </Button>
+              <Button
+                onClick={handleDeleteDepartment}
+                disabled={isDeleting || isLoadingUsers || usersForDelete.length > 0}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader className="h-4 w-4 animate-spin mr-2" />
+                    Suppression...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Supprimer définitivement
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 } 
