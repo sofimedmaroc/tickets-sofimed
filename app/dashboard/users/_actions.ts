@@ -124,10 +124,28 @@ export async function createUser(state: ActionState, formData: FormData): Promis
     }
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser(userData)
-    
+
     if (error) {
       console.error("Error creating user:", error)
       return { error: error.message }
+    }
+
+    // The trigger only copies full_name — update the profile with all other fields
+    const { error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .update({
+        department: formData.get("department") as string,
+        subsidiary: formData.get("subsidiary") as string,
+        job_title: formData.get("job_title") as string || null,
+        phone_number: formData.get("phone_number") as string || null,
+        role: formData.get("role") as string,
+        avatar_url: avatarUrl,
+      })
+      .eq('id', userId)
+
+    if (profileError) {
+      console.error("Error updating profile after creation:", profileError)
+      // User was created but profile update failed — not critical, log and continue
     }
 
     console.log("User created successfully:", data)
@@ -316,7 +334,7 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
       subsidiary: subsidiary.trim(),
       job_title: jobTitle?.trim() || null,
       phone_number: phoneNumber?.trim() || null,
-      role: role as 'user' | 'agent' | 'admin',
+      role: role as 'user' | 'agent' | 'admin' | 'manager',
       is_active: isActive,
       updated_at: new Date().toISOString()
     }

@@ -1,23 +1,28 @@
 'use server'
 
 import { createClient } from '@/utils/supabase/server'
+import { supabaseAdmin } from '@/lib/supabase-admin'
+import { unstable_noStore as noStore } from 'next/cache'
 import { cache } from 'react'
 
 // Cached function to get current user profile
 export const getCurrentUserProfile = cache(async () => {
+  // Opt out of Next.js data cache so role changes are always reflected immediately
+  noStore()
+
   try {
     const supabase = await createClient()
-    
-    // Get current user
+
+    // Get current user via cookie-based auth
     const { data: { user }, error: userError } = await supabase.auth.getUser()
-    
+
     if (userError || !user) {
       console.error('Error getting user:', userError)
       return null
     }
 
-    // Get user profile from profiles table
-    const { data: profile, error: profileError } = await supabase
+    // Use supabaseAdmin to bypass RLS and always fetch the correct role
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .select('*')
       .eq('id', user.id)
@@ -25,15 +30,7 @@ export const getCurrentUserProfile = cache(async () => {
 
     if (profileError) {
       console.error('Error fetching user profile:', profileError)
-      // Return basic user data if profile doesn't exist
-      return {
-        id: user.id,
-        email: user.email || '',
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
-        avatar_url: user.user_metadata?.avatar_url || null,
-        created_at: user.created_at,
-        updated_at: new Date().toISOString()
-      }
+      return null
     }
 
     return profile

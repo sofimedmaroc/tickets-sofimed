@@ -125,7 +125,7 @@ async function UsersStats() {
 }
 
 // Users table component that fetches data
-async function UsersTable() {
+async function UsersTable({ readOnly }: { readOnly: boolean }) {
   const users = await getUsers()
   const subsidiaries = await getSubsidiaries()
   const departments = await getDepartments()
@@ -139,14 +139,14 @@ async function UsersTable() {
     subsidiary: user.subsidiary || '',
     job_title: user.job_title,
     phone_number: user.phone_number,
-    role: user.role as 'user' | 'agent' | 'admin',
+    role: user.role as 'user' | 'agent' | 'admin' | 'manager',
     avatar_url: user.avatar_url,
     is_active: user.is_active ?? true,
     created_at: user.created_at,
     updated_at: user.updated_at,
   }))
 
-  return <UsersDataTable data={transformedUsers} subsidiaries={subsidiaries} departments={departments} />
+  return <UsersDataTable data={transformedUsers} subsidiaries={subsidiaries} departments={departments} readOnly={readOnly} />
 }
 
 export default async function UsersPage() {
@@ -159,24 +159,16 @@ export default async function UsersPage() {
   }
   
   if (userProfile.role !== 'admin') {
-    // Redirect non-admin users to tickets page
     redirect('/dashboard/tickets')
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <ResetPasswordButton />
 
-    
       <Separator className="my-4" />
-        {/* Stats Cards with Suspense */}
-      {/* <Suspense fallback={<StatsCardsSkeleton />}>
-        <UsersStats />
-      </Suspense> */}
-      {/* Advanced Data Table with Suspense */}
       <Suspense fallback={<UsersTableSkeleton />}>
-        <UsersTable />
+        <UsersTable readOnly={false} />
       </Suspense>
     </div>
   )

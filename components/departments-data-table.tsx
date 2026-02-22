@@ -202,7 +202,8 @@ const createColumns = (
   setData: React.Dispatch<React.SetStateAction<Department[]>>,
   router: ReturnType<typeof useRouter>,
   setSelectedDepartmentForDelete: (dept: Department | null) => void,
-  setShowDeleteDialog: (open: boolean) => void
+  setShowDeleteDialog: (open: boolean) => void,
+  readOnly: boolean = false
 ): ColumnDef<Department>[] => [
   {
     id: "select",
@@ -276,10 +277,10 @@ const createColumns = (
       )
     },
   },
-  {
+  ...(readOnly ? [] : [{
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => {
+    cell: ({ row }: { row: Row<Department> }) => {
       const department = row.original
       return (
         <DropdownMenu>
@@ -295,19 +296,19 @@ const createColumns = (
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
             <DropdownMenuItem asChild>
-              <DepartmentEditModal 
-                department={department} 
+              <DepartmentEditModal
+                department={department}
                 onSave={(updatedDept) => {
-                  setData(prevData => 
-                    prevData.map(item => 
+                  setData(prevData =>
+                    prevData.map(item =>
                       item.id === updatedDept.id ? updatedDept : item
                     )
                   )
-                }} 
+                }}
               />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem 
+            <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onClick={() => {
                 setSelectedDepartmentForDelete(department)
@@ -321,7 +322,7 @@ const createColumns = (
         </DropdownMenu>
       )
     },
-  },
+  }] as ColumnDef<Department>[]),
 ]
 
 function DraggableRow({ row }: { row: Row<Department> }) {
@@ -351,8 +352,10 @@ function DraggableRow({ row }: { row: Row<Department> }) {
 
 export function DepartmentsDataTable({
   data: initialData,
+  readOnly = false,
 }: {
   data: Department[]
+  readOnly?: boolean
 }) {
   const [data, setData] = React.useState(() => initialData)
   const [rowSelection, setRowSelection] = React.useState({})
@@ -436,7 +439,7 @@ export function DepartmentsDataTable({
 
   const table = useReactTable({
     data,
-    columns: createColumns(setData, router, setSelectedDepartmentForDelete, setShowDeleteDialog),
+    columns: createColumns(setData, router, setSelectedDepartmentForDelete, setShowDeleteDialog, readOnly),
     state: {
       sorting,
       columnVisibility,
@@ -527,12 +530,14 @@ export function DepartmentsDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <DepartmentCreateDialog 
-            onSuccess={(newDepartment) => {
-              // Optimistically add new department to local data
-              setData(prevData => [...prevData, newDepartment])
-            }}
-          />
+          {!readOnly && (
+            <DepartmentCreateDialog
+              onSuccess={(newDepartment) => {
+                // Optimistically add new department to local data
+                setData(prevData => [...prevData, newDepartment])
+              }}
+            />
+          )}
         </div>
       </div>
 

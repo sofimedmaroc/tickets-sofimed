@@ -568,8 +568,10 @@ function DraggableRow({ row }: { row: Row<StockModel> }) {
 
 export function StockDataTable({
     data: initialData,
+    readOnly = false,
 }: {
     data: StockModel[]
+    readOnly?: boolean
 }) {
     const [models, setModels] = React.useState(() => initialData)
     const [rowSelection, setRowSelection] = React.useState({})
@@ -703,7 +705,10 @@ export function StockDataTable({
         }
     }, [selectedModelForDelete, router])
 
-    const columns = React.useMemo(() => createColumns(setModels, handleDeleteClick), [handleDeleteClick])
+    const columns = React.useMemo(() => {
+        const cols = createColumns(setModels, handleDeleteClick)
+        return readOnly ? cols.filter(col => col.id !== 'actions') : cols
+    }, [handleDeleteClick, readOnly])
 
     const table = useReactTable({
         data: visibleModels,
@@ -822,7 +827,7 @@ export function StockDataTable({
                                 })}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <StockCreateDialog />
+                    {!readOnly && <StockCreateDialog />}
                 </div>
             </div>
 

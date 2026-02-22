@@ -22,46 +22,15 @@ import {
   BarChart3
 } from "lucide-react"
 import Link from "next/link"
-import { 
+import {
   getEnhancedDashboardStats
 } from '@/lib/supabase-server'
-import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 
 export const metadata: Metadata = {
   title: 'Tableau de bord',
   description: 'Tableau de bord principal du système de tickets internes'
-}
-
-/**
- * Get current user profile with role information
- */
-async function getCurrentUserProfile() {
-  try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    
-    if (authError || !user) {
-      console.error('Error getting current user:', authError)
-      return null
-    }
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, role, department, subsidiary')
-      .eq('id', user.id)
-      .single()
-
-    if (profileError) {
-      console.error('Error getting current user profile:', profileError)
-      return null
-    }
-
-    return profile
-  } catch (error) {
-    console.error('Exception getting current user profile:', error)
-    return null
-  }
 }
 
 // Loading components
@@ -219,10 +188,12 @@ export default async function DashboardPage() {
     redirect('/auth/login')
   }
   
-  if (userProfile.role !== 'admin') {
-    // Redirect non-admin users to tickets page
+  if (userProfile.role !== 'admin' && userProfile.role !== 'manager') {
+    // Redirect non-admin/non-manager users to tickets page
     redirect('/dashboard/tickets')
   }
+
+  const isManager = userProfile.role === 'manager'
 
   return (
     <div className="space-y-6">
@@ -240,8 +211,8 @@ export default async function DashboardPage() {
         <DashboardStats />
       </Suspense>
 
-      {/* Quick Actions */}
-      <QuickActions />
+      {/* Quick Actions - admin only */}
+      {!isManager && <QuickActions />}
 
 
     </div>

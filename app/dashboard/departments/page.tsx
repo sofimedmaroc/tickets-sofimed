@@ -118,7 +118,7 @@ async function DepartmentsStats() {
 }
 
 // Departments table component that fetches data
-async function DepartmentsTable() {
+async function DepartmentsTable({ readOnly }: { readOnly: boolean }) {
   const departments = await getDepartments()
 
   // Transform the data to match the expected interface
@@ -129,22 +129,24 @@ async function DepartmentsTable() {
     updated_at: dept.updated_at,
   }))
 
-  return <DepartmentsDataTable data={transformedDepartments} />
+  return <DepartmentsDataTable data={transformedDepartments} readOnly={readOnly} />
 }
 
 export default async function DepartmentsPage() {
-  // Check user role and redirect if not admin
+  // Check user role and redirect if not admin or manager
   const userProfile = await getCurrentUserProfile()
-  
+
   if (!userProfile) {
     // If no profile found, redirect to login
     redirect('/auth/login')
   }
-  
+
   if (userProfile.role !== 'admin') {
-    // Redirect non-admin users to tickets page
+    // Redirect non-admin/non-manager users to tickets page
     redirect('/dashboard/tickets')
   }
+
+  const isManager = userProfile.role === 'manager'
 
   return (
     <div className="space-y-6">
@@ -166,7 +168,7 @@ export default async function DepartmentsPage() {
       </Suspense> */}
       {/* Advanced Data Table with Suspense */}
       <Suspense fallback={<DepartmentsTableSkeleton />}>
-        <DepartmentsTable />
+        <DepartmentsTable readOnly={isManager} />
       </Suspense>
     </div>
   )

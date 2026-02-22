@@ -14,8 +14,8 @@ export default async function StockLayout({
     redirect('/auth/login')
   }
   
-  if (userProfile.role !== 'admin') {
-    // Redirect non-admin users to tickets page
+  if (userProfile.role !== 'admin' && userProfile.role !== 'manager') {
+    // Redirect non-admin/non-manager users to tickets page
     redirect('/dashboard/tickets')
   }
 

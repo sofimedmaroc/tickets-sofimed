@@ -693,9 +693,14 @@ export function AssignmentsDataTable({
         }
     }
 
+    const tableColumns = React.useMemo(() => {
+        const cols = createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData, isAdmin, setSelectedAssignmentForDelete, setShowDeleteDialog)
+        return isAdmin ? cols : cols.filter(col => col.id !== 'actions')
+    }, [isAdmin])
+
     const table = useReactTable({
         data: filteredData,
-        columns: createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData, isAdmin, setSelectedAssignmentForDelete, setShowDeleteDialog),
+        columns: tableColumns,
         state: {
             sorting,
             columnVisibility,
@@ -782,8 +787,8 @@ export function AssignmentsDataTable({
                                 })}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <EquipmentReportForm />
-                    <AssignmentCreateDialog />
+                    {isAdmin && <EquipmentReportForm />}
+                    {isAdmin && <AssignmentCreateDialog />}
                 </div>
             </div>
 
@@ -829,7 +834,7 @@ export function AssignmentsDataTable({
                         ) : (
                             <TableRow>
                                 <TableCell
-                                    colSpan={createColumns(setSelectedAssignment, setModifyDialogOpen, setSelectedAssignmentForDetails, setDetailsDialogOpen, setData, isAdmin, setSelectedAssignmentForDelete, setShowDeleteDialog).length}
+                                    colSpan={tableColumns.length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
                                     Aucune attribution trouvée.

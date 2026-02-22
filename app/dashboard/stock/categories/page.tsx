@@ -7,6 +7,7 @@ import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
 import { getStockCategoriesWithStats, getCategoryStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import { CategoriesDataTable } from "./_components/categories-table"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 
 export const metadata: Metadata = {
   title: 'Categories',
@@ -129,10 +130,9 @@ async function CategoriesStats() {
 }
 
 // Categories table component
-async function CategoriesTable() {
+async function CategoriesTable({ readOnly }: { readOnly: boolean }) {
   const categories = await getStockCategoriesWithStats()
-  console.log(categories)
-  
+
   if (categories.length === 0) {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
@@ -141,22 +141,27 @@ async function CategoriesTable() {
         <p className="mt-1 text-sm text-gray-500">
           Commencez par créer votre première catégorie.
         </p>
-        <div className="mt-6">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Ajouter une Catégorie
-          </Button>
-        </div>
+        {!readOnly && (
+          <div className="mt-6">
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Ajouter une Catégorie
+            </Button>
+          </div>
+        )}
       </div>
     )
   }
 
   return (
-    <CategoriesDataTable data={categories} />
+    <CategoriesDataTable data={categories} readOnly={readOnly} />
   )
 }
 
 export default async function CategoriesPage() {
+  const userProfile = await getCurrentUserProfile()
+  const isManager = userProfile?.role === 'manager'
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -178,7 +183,7 @@ export default async function CategoriesPage() {
       
       {/* Categories Table with Suspense */}
       <Suspense fallback={<CategoriesTableSkeleton />}>
-        <CategoriesTable />
+        <CategoriesTable readOnly={isManager} />
       </Suspense>
     </div>
   )

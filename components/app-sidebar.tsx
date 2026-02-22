@@ -110,42 +110,42 @@ const getNavigationData = (userRole: string = 'user') => {
       url: "/dashboard",
       icon: BarChart, // Better represents analytics and overview
       isActive: true,
-      roles: ['admin'] // Only admin can see dashboard
+      roles: ['admin', 'manager'] // Admin and manager can see dashboard
     },
     {
       title: "Tickets",
       url: "/dashboard/tickets",
       icon: TicketIcon, // More specific to ticket system
       isActive: false,
-      roles: ['admin', 'agent', 'user'] // All roles can see tickets
+      roles: ['admin', 'agent', 'user', 'manager'] // All roles can see tickets
     },
     {
       title: "Stock",
       url: "/dashboard/stock",
       icon: Package, // Good for inventory/stock management
       isActive: false,
-      roles: ['admin'] // Only admin can see stock
+      roles: ['admin', 'manager'] // Admin and manager can see stock
     },
     {
       title: "Utilisateurs",
       url: "/dashboard/users",
-      icon: Users, // Perfect for user management
+      icon: Users,
       isActive: false,
-      roles: ['admin'] // Only admin can see users
+      roles: ['admin']
     },
     {
       title: "Départements",
       url: "/dashboard/departments",
-      icon: Building2, // Better represents organizational structure
+      icon: Building2,
       isActive: false,
-      roles: ['admin'] // Only admin can see departments
+      roles: ['admin']
     },
     {
       title: "Filiales",
       url: "/dashboard/subsidiaries",
-      icon: Building, // Represents company branches/subsidiaries
+      icon: Building,
       isActive: false,
-      roles: ['admin'] // Only admin can see subsidiaries
+      roles: ['admin']
     },
   ]
 

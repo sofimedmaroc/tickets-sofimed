@@ -185,7 +185,7 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
   )
 }
 
-const columns: ColumnDef<Subsidiary>[] = [
+const createColumns = (readOnly: boolean = false): ColumnDef<Subsidiary>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -285,10 +285,10 @@ const columns: ColumnDef<Subsidiary>[] = [
       )
     },
   },
-  {
+  ...(readOnly ? [] : [{
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => {
+    cell: ({ row }: { row: Row<Subsidiary> }) => {
       const subsidiary = row.original
       return (
         <DropdownMenu>
@@ -304,15 +304,15 @@ const columns: ColumnDef<Subsidiary>[] = [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
             <DropdownMenuItem asChild>
-              <SubsidiaryEditModal 
-                subsidiary={subsidiary} 
+              <SubsidiaryEditModal
+                subsidiary={subsidiary}
                 onSave={(updatedSubsidiary) => {
                   console.log("Updated subsidiary:", updatedSubsidiary)
-                }} 
+                }}
               />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem 
+            <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onClick={() => {
                 toast.promise(
@@ -332,7 +332,7 @@ const columns: ColumnDef<Subsidiary>[] = [
         </DropdownMenu>
       )
     },
-  },
+  }] as ColumnDef<Subsidiary>[]),
 ]
 
 function DraggableRow({ row }: { row: Row<Subsidiary> }) {
@@ -362,8 +362,10 @@ function DraggableRow({ row }: { row: Row<Subsidiary> }) {
 
 export function SubsidiariesDataTable({
   data: initialData,
+  readOnly = false,
 }: {
   data: Subsidiary[]
+  readOnly?: boolean
 }) {
   const [data, setData] = React.useState(() => initialData)
   const [rowSelection, setRowSelection] = React.useState({})
@@ -386,6 +388,8 @@ export function SubsidiariesDataTable({
     () => data?.map(({ id }) => id) || [],
     [data]
   )
+
+  const columns = React.useMemo(() => createColumns(readOnly), [readOnly])
 
   const table = useReactTable({
     data,
@@ -480,7 +484,7 @@ export function SubsidiariesDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <SubsidiaryCreateDialog />
+          {!readOnly && <SubsidiaryCreateDialog />}
         </div>
       </div>
 

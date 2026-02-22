@@ -119,7 +119,7 @@ async function SubsidiariesStats() {
 }
 
 // Subsidiaries table component that fetches data
-async function SubsidiariesTable() {
+async function SubsidiariesTable({ readOnly }: { readOnly: boolean }) {
   const subsidiaries = await getSubsidiaries()
 
   // Transform the data to match the expected interface
@@ -131,22 +131,24 @@ async function SubsidiariesTable() {
     updated_at: sub.updated_at,
   }))
 
-  return <SubsidiariesDataTable data={transformedSubsidiaries} />
+  return <SubsidiariesDataTable data={transformedSubsidiaries} readOnly={readOnly} />
 }
 
 export default async function SubsidiariesPage() {
-  // Check user role and redirect if not admin
+  // Check user role and redirect if not admin or manager
   const userProfile = await getCurrentUserProfile()
-  
+
   if (!userProfile) {
     // If no profile found, redirect to login
     redirect('/auth/login')
   }
-  
+
   if (userProfile.role !== 'admin') {
-    // Redirect non-admin users to tickets page
+    // Redirect non-admin/non-manager users to tickets page
     redirect('/dashboard/tickets')
   }
+
+  const isManager = userProfile.role === 'manager'
 
   return (
     <div className="space-y-6">
@@ -160,7 +162,7 @@ export default async function SubsidiariesPage() {
         </div>
       </div>
 
-     
+
       <Separator className="my-4" />
        {/* Stats Cards with Suspense */}
       {/* <Suspense fallback={<StatsCardsSkeleton />}>
@@ -168,7 +170,7 @@ export default async function SubsidiariesPage() {
       </Suspense> */}
       {/* Advanced Data Table with Suspense */}
       <Suspense fallback={<SubsidiariesTableSkeleton />}>
-        <SubsidiariesTable />
+        <SubsidiariesTable readOnly={isManager} />
       </Suspense>
     </div>
   )

@@ -287,8 +287,10 @@ function DraggableRow({ row }: { row: Row<StockCategory> }) {
 
 export function CategoriesDataTable({
     data: initialData,
+    readOnly = false,
 }: {
     data: StockCategory[]
+    readOnly?: boolean
 }) {
     const [data, setData] = React.useState(() => initialData)
     const [rowSelection, setRowSelection] = React.useState({})
@@ -312,9 +314,14 @@ export function CategoriesDataTable({
         [data]
     )
 
+    const activeColumns = React.useMemo(
+        () => readOnly ? columns.filter(col => col.id !== 'actions') : columns,
+        [readOnly]
+    )
+
     const table = useReactTable({
         data,
-        columns,
+        columns: activeColumns,
         state: {
             sorting,
             columnVisibility,
@@ -395,7 +402,7 @@ export function CategoriesDataTable({
                                 })}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <CategoryCreateDialog />
+                    {!readOnly && <CategoryCreateDialog />}
                 </div>
             </div>
 
@@ -440,7 +447,7 @@ export function CategoriesDataTable({
                             ) : (
                                 <TableRow>
                                     <TableCell
-                                        colSpan={columns.length}
+                                        colSpan={activeColumns.length}
                                         className="h-24 text-center text-muted-foreground"
                                     >
                                         Aucune catégorie trouvée.

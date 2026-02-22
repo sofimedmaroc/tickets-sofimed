@@ -7,6 +7,7 @@ import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
 import { getStockModels, getStockStatistics } from '../_actions'
 import { Separator } from "@/components/ui/separator"
 import { StockDataTable } from "../_components/stock-table"
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 
 export const metadata: Metadata = {
   title: 'Models',
@@ -136,7 +137,7 @@ async function StockStats() {
 }
 
 // Simple stock table component
-async function StockTable() {
+async function StockTable({ readOnly }: { readOnly: boolean }) {
   const models = await getStockModels()
   
   // if (models.length === 0) {
@@ -158,11 +159,14 @@ async function StockTable() {
   // }
 
   return (
-    <StockDataTable data={models} />
+    <StockDataTable data={models} readOnly={readOnly} />
   )
 }
 
 export default async function StockModelsPage() {
+  const userProfile = await getCurrentUserProfile()
+  const isManager = userProfile?.role === 'manager'
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -184,7 +188,7 @@ export default async function StockModelsPage() {
       
       {/* Stock Table with Suspense */}
       <Suspense fallback={<StockTableSkeleton />}>
-        <StockTable />
+        <StockTable readOnly={isManager} />
       </Suspense>
     </div>
   )

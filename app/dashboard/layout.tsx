@@ -1,21 +1,9 @@
-import { AppSidebar } from "@/components/app-sidebar"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
 import { getTickets } from "@/app/dashboard/tickets/_actions"
 import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 import DashboardLayout from "./dashboard-layout-client"
+
+// Always render dynamically so role changes are reflected immediately
+export const dynamic = 'force-dynamic'
 
 export default async function Layout({children}: {children: React.ReactNode}) {
   // Fetch tickets and user profile data on the server

@@ -104,7 +104,7 @@ export interface User {
   subsidiary: string
   job_title?: string
   phone_number?: string
-  role: 'user' | 'agent' | 'admin'
+  role: 'user' | 'agent' | 'admin' | 'manager'
   is_active: boolean
   created_at: string
   updated_at: string
@@ -290,6 +290,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
                   <SelectItem value="user">Utilisateur</SelectItem>
                   <SelectItem value="agent">Agent</SelectItem>
                   <SelectItem value="admin">Administrateur</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -334,6 +335,8 @@ const getRoleColor = (role: string) => {
       return "bg-red-500/10 text-red-400 border-red-500/20"
     case "agent":
       return "bg-blue-500/10 text-blue-400 border-blue-500/20"
+    case "manager":
+      return "bg-purple-500/10 text-purple-400 border-purple-500/20"
     default:
       return "bg-gray-500/10 text-gray-400 border-gray-500/20"
   }
@@ -343,7 +346,7 @@ const getInitials = (name: string) => {
   return name.split(" ").map(n => n[0]).join("").toUpperCase()
 }
 
-const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (userId: string, updatedData: Partial<User>) => void): ColumnDef<User>[] => [
+const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (userId: string, updatedData: Partial<User>) => void, readOnly: boolean = false): ColumnDef<User>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -415,7 +418,7 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
     header: "Rôle",
     cell: ({ row }) => (
       <Badge variant="outline" className={`text-xs ${getRoleColor(row.original.role)}`}>
-        {row.original.role === 'admin' ? 'Administrateur' : row.original.role === 'agent' ? 'Agent' : 'Utilisateur'}
+        {row.original.role === 'admin' ? 'Administrateur' : row.original.role === 'agent' ? 'Agent' : row.original.role === 'manager' ? 'Manager' : 'Utilisateur'}
       </Badge>
     ),
     sortingFn: (rowA, rowB) => {
@@ -459,10 +462,10 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
       )
     },
   },
-  {
+  ...(readOnly ? [] : [{
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => {
+    cell: ({ row }: { row: Row<User> }) => {
       const user = row.original
       return (
         <DropdownMenu>
@@ -562,7 +565,7 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
         </DropdownMenu>
       )
     },
-  },
+  }] as ColumnDef<User>[]),
 ]
 
 function DraggableRow({ row }: { row: Row<User> }) {
@@ -594,10 +597,12 @@ export function UsersDataTable({
   data: initialData,
   subsidiaries,
   departments,
+  readOnly = false,
 }: {
   data: User[]
   subsidiaries: any[]
   departments: any[]
+  readOnly?: boolean
 }) {
   const [users, setUsers] = React.useState(() => initialData)
   const [rowSelection, setRowSelection] = React.useState({})
@@ -639,7 +644,7 @@ export function UsersDataTable({
     )
   }, [])
 
-  const columns = React.useMemo(() => createColumns(subsidiaries, departments, handleUserUpdate), [subsidiaries, departments, handleUserUpdate])
+  const columns = React.useMemo(() => createColumns(subsidiaries, departments, handleUserUpdate, readOnly), [subsidiaries, departments, handleUserUpdate, readOnly])
 
   const table = useReactTable({
     data: visibleUsers,
@@ -734,7 +739,7 @@ export function UsersDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <UserCreateDialog subsidiaries={subsidiaries} departments={departments} />
+          {!readOnly && <UserCreateDialog subsidiaries={subsidiaries} departments={departments} />}
         </div>
       </div>
 

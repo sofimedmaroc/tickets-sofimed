@@ -275,6 +275,7 @@ export function UserCreateDialog({ subsidiaries, departments }: { subsidiaries: 
                       <SelectItem value="user">Utilisateur</SelectItem>
                       <SelectItem value="agent">Agent</SelectItem>
                       <SelectItem value="admin">Administrateur</SelectItem>
+                      <SelectItem value="manager">Manager</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
