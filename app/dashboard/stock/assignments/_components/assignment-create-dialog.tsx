@@ -56,6 +56,10 @@ export function AssignmentCreateDialog() {
   const [createdAssignment, setCreatedAssignment] = useState<any>(null)
   const [stockModels, setStockModels] = useState<StockModel[]>([])
   const [selectedStockModel, setSelectedStockModel] = useState<string>("")
+  const [stockModelQuery, setStockModelQuery] = useState("")
+  const [isLoadingStockModels, setIsLoadingStockModels] = useState(false)
+  const [isStockModelListOpen, setIsStockModelListOpen] = useState(false)
+  const [activeStockModelIndex, setActiveStockModelIndex] = useState(0)
   const [selectedUser, setSelectedUser] = useState<string>("")
   const [userDepartment, setUserDepartment] = useState<string>("")
   const [userSubsidiary, setUserSubsidiary] = useState<string>("")
@@ -91,11 +95,15 @@ export function AssignmentCreateDialog() {
   }, [searchQuery])
 
   const loadStockModels = async () => {
+    setIsLoadingStockModels(true)
     try {
       const models = await getStockModels()
       setStockModels(models)
     } catch (error) {
       console.error('Error loading stock models:', error)
+      toast.error('Erreur lors du chargement des modèles de stock.')
+    } finally {
+      setIsLoadingStockModels(false)
     }
   }
 
@@ -257,6 +265,8 @@ export function AssignmentCreateDialog() {
   const resetDialog = () => {
     setIsDialogOpen(false)
     setSelectedStockModel("")
+    setStockModelQuery("")
+    setIsStockModelListOpen(false)
     setSelectedUser("")
     setUserDepartment("")
     setUserSubsidiary("")
@@ -279,6 +289,37 @@ export function AssignmentCreateDialog() {
   }
 
   const selectedModel = stockModels.find(model => model.id === selectedStockModel)
+  const filteredStockModels = stockModels.filter((model) => {
+    const selectedModelLabel = selectedModel?.name === stockModelQuery ? "" : stockModelQuery
+    const query = selectedModelLabel.trim().toLocaleLowerCase()
+    return !query || [
+      model.name,
+      model.brand,
+      model.model,
+      model.model_number,
+      model.category_name,
+    ].some((value) => value?.toLocaleLowerCase().includes(query))
+  })
+  const selectStockModel = (model: StockModel) => {
+    setSelectedStockModel(model.id)
+    setStockModelQuery(model.name)
+    setIsStockModelListOpen(false)
+  }
+  const handleStockModelKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setIsStockModelListOpen(false)
+    } else if (event.key === "ArrowDown" && filteredStockModels.length > 0) {
+      event.preventDefault()
+      setIsStockModelListOpen(true)
+      setActiveStockModelIndex(index => Math.min(index + 1, filteredStockModels.length - 1))
+    } else if (event.key === "ArrowUp" && filteredStockModels.length > 0) {
+      event.preventDefault()
+      setActiveStockModelIndex(index => Math.max(index - 1, 0))
+    } else if (event.key === "Enter" && isStockModelListOpen && filteredStockModels[activeStockModelIndex]) {
+      event.preventDefault()
+      selectStockModel(filteredStockModels[activeStockModelIndex])
+    }
+  }
   const categoryNameLower = selectedModel?.category_name.toLowerCase() || ''
   const isPhoneCategory = categoryNameLower.includes('phone') || 
                           categoryNameLower.includes('portable') || 
@@ -384,25 +425,76 @@ export function AssignmentCreateDialog() {
                   <Package className="h-4 w-4" />
                   Modèle de Stock *
                 </Label>
-                <Select 
-                  value={selectedStockModel}
-                  onValueChange={setSelectedStockModel}
+                <div
+                  className="relative space-y-1"
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setIsStockModelListOpen(false)
+                    }
+                  }}
                 >
-                  <SelectTrigger className="w-full border-gray-400 rounded-sm">
-                    <SelectValue placeholder="Sélectionner un modèle de stock" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stockModels.map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
-                        <span className="flex items-center gap-2">
-                          <span>{model.category_icon}</span>
-                          <span>{model.name}</span>
-                          <span className="text-muted-foreground">({model.brand} {model.model})</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <Input
+                    id="stock_model"
+                    role="combobox"
+                    aria-expanded={isStockModelListOpen}
+                    aria-controls={isStockModelListOpen ? "stock-model-options" : undefined}
+                    aria-activedescendant={
+                      isStockModelListOpen && filteredStockModels[activeStockModelIndex]
+                        ? `stock-model-option-${filteredStockModels[activeStockModelIndex].id}`
+                        : undefined
+                    }
+                    aria-autocomplete="list"
+                    autoComplete="off"
+                    value={stockModelQuery}
+                    onFocus={() => setIsStockModelListOpen(true)}
+                    onKeyDown={handleStockModelKeyDown}
+                    onChange={(event) => {
+                      setStockModelQuery(event.target.value)
+                      setSelectedStockModel("")
+                      setActiveStockModelIndex(0)
+                      setIsStockModelListOpen(true)
+                    }}
+                    placeholder={isLoadingStockModels ? "Chargement des modèles..." : "Rechercher un modèle de stock"}
+                    className="border-gray-400 rounded-sm"
+                  />
+                  {isStockModelListOpen && (
+                    <div
+                      id="stock-model-options"
+                      role="listbox"
+                      aria-label="Modèles de stock disponibles"
+                      className="max-h-48 overflow-y-auto rounded-md border bg-popover p-1 shadow-md"
+                    >
+                      {isLoadingStockModels ? (
+                        <p className="px-3 py-2 text-sm text-muted-foreground">Chargement des modèles...</p>
+                      ) : filteredStockModels.length > 0 ? (
+                        filteredStockModels.map((model) => (
+                          <button
+                            key={model.id}
+                            id={`stock-model-option-${model.id}`}
+                            type="button"
+                            role="option"
+                            aria-selected={selectedStockModel === model.id}
+                            onMouseEnter={() => setActiveStockModelIndex(filteredStockModels.indexOf(model))}
+                            onClick={() => selectStockModel(model)}
+                            className={`flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground ${
+                              activeStockModelIndex === filteredStockModels.indexOf(model) ? "bg-accent" : ""
+                            }`}
+                          >
+                            <span>{model.category_icon}</span>
+                            <span className="font-medium">{model.name}</span>
+                            <span className="text-muted-foreground">({model.brand} {model.model})</span>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="px-3 py-2 text-sm text-muted-foreground">
+                          {stockModels.length === 0
+                            ? "Aucun modèle de stock disponible."
+                            : "Aucun modèle ne correspond à cette recherche."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {selectedModel && (

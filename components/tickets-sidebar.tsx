@@ -40,7 +40,10 @@ export function TicketsSidebar() {
         <SidebarGroup className="px-0">
           <SidebarGroupContent>
             {tickets.length > 0 ? (
-              tickets.map((ticket) => (
+              tickets.map((ticket) => {
+                const unreadCount = ticket.unread_count ?? 0
+
+                return (
                 <Link
                   href={`/dashboard/tickets/${ticket.id}`}
                   key={ticket.id}
@@ -63,9 +66,9 @@ export function TicketsSidebar() {
                   <div className="w-full">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-medium truncate">{ticket.title}</span>
-                      {ticket.unread_count > 0 && (
+                      {unreadCount > 0 && (
                         <Badge variant="secondary" className="text-xs h-4 px-1">
-                          {ticket.unread_count}
+                          {unreadCount}
                         </Badge>
                       )}
                     </div>
@@ -85,7 +88,8 @@ export function TicketsSidebar() {
                     </div>
                   </div>
                 </Link>
-              ))
+                )
+              })
             ) : (
               <div className="p-4 text-center text-sm text-gray-500">
                 <div className="space-y-2">

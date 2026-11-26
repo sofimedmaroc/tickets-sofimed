@@ -165,4 +165,36 @@ To migrate to full Supabase Auth:
 - ✅ Server-side rendering optimized
 - 🔄 Ready for production auth migration
 
-Ready to test your chat-style ticket system! 🎉 
+Ready to test your chat-style ticket system.
+
+## Ticket status emails and closed conversations
+
+Status-change emails are sent by the `ticket-status-email` Supabase Edge Function
+through the Resend HTTP API. This is separate from the existing Microsoft SMTP
+transport used by the Next.js email service.
+
+1. Verify a sender domain in Resend and create an API key.
+2. In Supabase Dashboard → Edge Functions → Secrets, configure:
+   - `RESEND_API_KEY`
+   - `TICKET_STATUS_EMAIL_FROM` with the verified sender address
+   - `TICKET_STATUS_EMAIL_FUNCTION_SECRET` with a long random secret
+3. Configure the same `TICKET_STATUS_EMAIL_FUNCTION_SECRET` in the Next.js
+   server environment. Do not use a `NEXT_PUBLIC_` prefix or expose it to the
+   browser.
+4. Confirm `_db/08_add_participants_column.sql` has been applied; it defines
+   the access check used for tickets with JSONB participants. Run or re-run
+   `_db/12_secure_ticket_messages.sql` in the Supabase SQL Editor to protect
+   message insertion and prevent the ticket owner from messaging after
+   confirming the resolution.
+5. Configure `ADMIN_EMAILS` and the existing Next.js SMTP settings
+   (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`) to send resolution
+   confirmation emails to administrators.
+6. Link the Supabase CLI to the project and deploy:
+
+   ```sh
+   supabase functions deploy ticket-status-email --project-ref <PROJECT_REF>
+   ```
+
+The application changes a ticket's status first and reports an email failure
+separately; email delivery failures do not undo the status update. The sender
+address is looked up from the ticket creator's `profiles.email` value.

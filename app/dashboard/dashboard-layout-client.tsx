@@ -1,6 +1,6 @@
 "use client"
 
-import { AppSidebar } from "@/components/app-sidebar"
+import { AppSidebar, type SidebarProfile } from "@/components/app-sidebar"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,22 +17,35 @@ import {
 } from "@/components/ui/sidebar"
 import { usePathname } from 'next/navigation'
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
-import { useEffect, useState } from 'react'
-import { createClient } from "@/utils/supabase/client"
+import React, { useEffect, useState } from 'react'
 import Image from "next/image"
+import Link from "next/link"
+import { Bell, Search } from "lucide-react"
+import { NavUser } from "@/components/nav-user"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 interface DashboardLayoutClientProps {
   tickets: Ticket[]
-  userProfile: any
+  userProfile: SidebarProfile | null
   children: React.ReactNode
 }
 
 export default function DashboardLayoutClient({ tickets, userProfile, children }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const isTicketsPage = pathname.includes('tickets')
-  const sidebarWidth = isTicketsPage ? "520px" : "50px"
+  const sidebarWidth = isTicketsPage ? "min(520px, 42vw)" : "64px"
   const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
   const [isLoadingLogo, setIsLoadingLogo] = useState(false)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
 
   console.log("🏠 DashboardLayoutClient - tickets received:", tickets?.length || 0)
 
@@ -78,17 +91,39 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
     loadSubsidiaryLogo()
   }, [userProfile?.subsidiary])
 
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        setIsSearchOpen(true)
+      }
+    }
+
+    window.addEventListener("keydown", handleShortcut)
+    return () => window.removeEventListener("keydown", handleShortcut)
+  }, [])
+
   // Generate breadcrumb items based on current path
   const generateBreadcrumbs = () => {
     const pathSegments = pathname.split('/').filter(Boolean)
     const breadcrumbs = []
 
-    // Always start with Dashboard
+    // Keep the current workspace clear in the hierarchy.
     breadcrumbs.push({
-      label: 'Dashboard',
+      label: userProfile?.role === "admin" || userProfile?.role === "manager"
+        ? 'Espace Administration'
+        : 'Espace utilisateur',
       href: '/dashboard',
-      isLink: true
+      isLink: pathname !== '/dashboard'
     })
+
+    if (pathname === '/dashboard') {
+      breadcrumbs.push({
+        label: 'Tableau de bord',
+        href: undefined,
+        isLink: false
+      })
+    }
 
     // Process each path segment
     for (let i = 1; i < pathSegments.length; i++) {
@@ -101,16 +136,36 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
       // Customize labels for specific segments
       switch (segment) {
         case 'tickets':
-          label = 'Tickets'
+          label = userProfile?.role === "admin" || userProfile?.role === "manager"
+            ? 'Tickets'
+            : 'Mes tickets'
+          break
+        case 'profile':
+          label = 'Profil'
           break
         case 'users':
-          label = 'Users'
+          label = 'Utilisateurs'
           break
         case 'departments':
-          label = 'Departments'
+          label = 'Départements'
           break
         case 'subsidiaries':
-          label = 'Subsidiaries'
+          label = 'Filiales'
+          break
+        case 'stock':
+          label = 'Stock'
+          break
+        case 'assignments':
+          label = 'Attributions'
+          break
+        case 'categories':
+          label = 'Catégories'
+          break
+        case 'models':
+          label = 'Modèles'
+          break
+        case 'reports':
+          label = 'Rapports'
           break
         default:
           // For dynamic segments like ticket IDs, try to get ticket info
@@ -139,64 +194,193 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
   }
 
   const breadcrumbs = generateBreadcrumbs()
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase()
+  const searchResults = normalizedQuery
+    ? tickets.filter((ticket) => [
+        ticket.ticket_number,
+        ticket.title,
+        ticket.creator_name,
+        ticket.department,
+        ticket.subsidiary,
+      ].some((value) => value?.toLocaleLowerCase().includes(normalizedQuery))).slice(0, 8)
+    : []
+  const unreadTicketCount = tickets.reduce(
+    (total, ticket) => total + (ticket.unread_count || 0),
+    0
+  )
 
   return (
     <SidebarProvider
       style={
         {
           "--sidebar-width": sidebarWidth,
+          "--sidebar-width-icon": "4rem",
         } as React.CSSProperties
       }
     >
       <AppSidebar tickets={tickets} userProfile={userProfile} />
       <SidebarInset>
-        <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
-          {isTicketsPage && <SidebarTrigger className="-ml-1" />}
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <div className="flex items-center">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white/95 px-3 backdrop-blur sm:px-5 lg:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <SidebarTrigger
+              className="size-9 shrink-0 rounded-lg text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 md:hidden"
+              aria-label="Ouvrir la navigation"
+            />
             {isLoadingLogo ? (
-              <div className="w-6 h-6 bg-gray-200 animate-pulse rounded"></div>
+              <div className="hidden h-7 w-24 animate-pulse rounded-md bg-slate-100 lg:block" />
             ) : subsidiaryLogo ? (
               <Image
                 src={subsidiaryLogo}
-                alt={`${userProfile?.subsidiary || 'Company'} Logo`}
-                className="h-6 w-auto object-contain"
+                alt={`${userProfile?.subsidiary || 'Entreprise'} — logo`}
+                className="hidden h-7 w-auto max-w-28 object-contain lg:block"
                 width={150}
                 height={60}
               />
             ) : null}
+            {subsidiaryLogo && (
+              <Separator orientation="vertical" className="hidden h-6 lg:block" />
+            )}
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold text-slate-800 md:hidden">
+                {breadcrumbs[breadcrumbs.length - 1]?.label}
+              </h1>
+              <Breadcrumb className="hidden md:block">
+                <BreadcrumbList className="flex-nowrap gap-2">
+                  {breadcrumbs.map((breadcrumb, index) => (
+                    <React.Fragment key={`${breadcrumb.label}-${index}`}>
+                      {index > 0 && <BreadcrumbSeparator className="text-slate-300" />}
+                      <BreadcrumbItem className="min-w-0">
+                        {breadcrumb.isLink ? (
+                          <BreadcrumbLink
+                            href={breadcrumb.href}
+                            className="whitespace-nowrap text-slate-500 transition-colors hover:text-blue-700"
+                          >
+                            {breadcrumb.label}
+                          </BreadcrumbLink>
+                        ) : (
+                          <BreadcrumbPage className="truncate font-semibold text-slate-800">
+                            {breadcrumb.label}
+                          </BreadcrumbPage>
+                        )}
+                      </BreadcrumbItem>
+                    </React.Fragment>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
+            </div>
           </div>
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <Breadcrumb>
-            <BreadcrumbList>
-              {breadcrumbs.map((breadcrumb, index) => (
-                <div key={index} className="flex items-center">
-                  {index > 0 && <BreadcrumbSeparator className="hidden md:block" />}
-                  <BreadcrumbItem className="hidden md:block">
-                    {breadcrumb.isLink ? (
-                      <BreadcrumbLink href={breadcrumb.href}>
-                        {breadcrumb.label}
-                      </BreadcrumbLink>
-                    ) : (
-                      <BreadcrumbPage>{breadcrumb.label}</BreadcrumbPage>
-                    )}
-                  </BreadcrumbItem>
-                </div>
-              ))}
-              {/* Subsidiary Logo after breadcrumb separator */}
-            </BreadcrumbList>
-          </Breadcrumb>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setIsSearchOpen(true)}
+              className="h-9 gap-2 rounded-lg px-2.5 text-slate-500 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-800 sm:border sm:border-[#E5E7EB] sm:bg-slate-50"
+              aria-label="Rechercher un ticket"
+            >
+              <Search className="size-[18px]" strokeWidth={1.75} />
+              <span className="hidden text-sm font-normal sm:inline">Rechercher</span>
+              <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 lg:inline">
+                Ctrl K
+              </kbd>
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="relative size-9 rounded-lg text-slate-500 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-800"
+            >
+              <Link
+                href="/dashboard/tickets"
+                aria-label={unreadTicketCount > 0
+                  ? `${unreadTicketCount} notifications non lues, ouvrir les tickets`
+                  : "Ouvrir le suivi des tickets"}
+                title="Suivi des tickets"
+              >
+                <Bell className="size-[18px]" strokeWidth={1.75} />
+                {unreadTicketCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white">
+                    {unreadTicketCount > 99 ? "99+" : unreadTicketCount}
+                  </span>
+                )}
+              </Link>
+            </Button>
+            <span className="mx-1 hidden h-6 w-px bg-[#E5E7EB] sm:block" />
+            <NavUser
+              variant="header"
+              user={{
+                name: userProfile?.full_name || userProfile?.email || "Utilisateur",
+                email: userProfile?.email || "",
+                avatar: userProfile?.avatar_url || null,
+                role: userProfile?.role || undefined,
+              }}
+            />
+          </div>
         </header>
         <div className="flex flex-1 flex-col gap-4 p-4 container mx-auto">
           {children}
         </div>
       </SidebarInset>
+      <Dialog
+        open={isSearchOpen}
+        onOpenChange={(open) => {
+          setIsSearchOpen(open)
+          if (!open) setSearchQuery("")
+        }}
+      >
+        <DialogContent className="overflow-hidden rounded-2xl border-[#E5E7EB] p-0 shadow-2xl sm:max-w-xl">
+          <DialogHeader className="border-b border-slate-100 bg-white px-5 py-4">
+            <DialogTitle className="text-base font-semibold text-slate-900">
+              Recherche rapide
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-500">
+              Recherchez par référence, titre, demandeur ou service.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-3 border-b border-slate-100 px-5">
+            <Search className="size-5 shrink-0 text-slate-400" strokeWidth={1.75} />
+            <input
+              autoFocus
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Ex. TCK-1042 ou imprimante..."
+              className="h-12 min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              aria-label="Rechercher dans les tickets"
+            />
+            <kbd className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400">ESC</kbd>
+          </div>
+          <div className="max-h-[min(60vh,24rem)] overflow-y-auto p-2">
+            {!normalizedQuery ? (
+              <p className="px-3 py-8 text-center text-sm text-slate-500">
+                Saisissez un terme pour rechercher dans les tickets accessibles.
+              </p>
+            ) : searchResults.length ? (
+              searchResults.map((ticket) => (
+                <DialogClose asChild key={ticket.id}>
+                  <Link
+                    href={`/dashboard/tickets/${ticket.id}`}
+                    className="flex min-w-0 items-center gap-3 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700">
+                      <Search className="size-4" strokeWidth={1.75} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-slate-800">{ticket.title}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">
+                        #{ticket.ticket_number} · {ticket.creator_name || "Ticket"}
+                      </span>
+                    </span>
+                  </Link>
+                </DialogClose>
+              ))
+            ) : (
+              <p className="px-3 py-8 text-center text-sm text-slate-500">
+                Aucun ticket accessible ne correspond à cette recherche.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   )
 }

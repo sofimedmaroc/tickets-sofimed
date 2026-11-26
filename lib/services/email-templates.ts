@@ -207,6 +207,41 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;')
 }
 
+export function getTicketResolutionConfirmedAdminEmail(data: {
+  ticketNumber: string
+  title: string
+  ownerName: string
+  confirmedAt: string
+  ticketId: string
+}): string {
+  const formattedDate = new Intl.DateTimeFormat('fr-FR', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'Europe/Paris',
+  }).format(new Date(data.confirmedAt))
+  const detailsHtml = `<tr><td align="left">
+<table cellpadding="0" cellspacing="0" style="Margin-left:0;Margin-right:auto;width:100%;"><tr><td width="320" style="width:320px;">
+<table cellpadding="0" cellspacing="0" width="100%" style="width:100%;background-color:#F8F9FA;border:1px solid #E5E7EB;border-radius:12px;overflow:hidden;"><tr><td style="padding:24px;">
+<table cellpadding="0" cellspacing="0" width="100%" style="width:100%;">
+<tr><td style="padding-bottom:16px;border-bottom:1px solid #E5E7EB;"><p style="margin:0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:12px;color:#6B7280;text-transform:uppercase;">Numéro de ticket</p><p style="margin:4px 0 0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:16px;font-weight:600;color:#111111;">${escapeHtml(data.ticketNumber)}</p></td></tr>
+<tr><td style="padding-top:16px;padding-bottom:16px;border-bottom:1px solid #E5E7EB;"><p style="margin:0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:12px;color:#6B7280;text-transform:uppercase;">Titre</p><p style="margin:4px 0 0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:15px;color:#111111;">${escapeHtml(data.title)}</p></td></tr>
+<tr><td style="padding-top:16px;padding-bottom:16px;border-bottom:1px solid #E5E7EB;"><p style="margin:0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:12px;color:#6B7280;text-transform:uppercase;">Utilisateur</p><p style="margin:4px 0 0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:15px;color:#111111;">${escapeHtml(data.ownerName)}</p></td></tr>
+<tr><td style="padding-top:16px;"><p style="margin:0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:12px;color:#6B7280;text-transform:uppercase;">Date de validation</p><p style="margin:4px 0 0;font-family:Inter,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;font-size:15px;color:#111111;">${escapeHtml(formattedDate)}</p></td></tr>
+</table>
+</td></tr></table>
+</td></tr></table>
+</td></tr>`
+
+  return getEmailWrapper(
+    'Confirmation de résolution du ticket',
+    `${escapeHtml(data.ownerName)} a confirmé la résolution du ticket.`,
+    detailsHtml,
+    'Voir le ticket',
+    `${getBaseUrl()}/dashboard/tickets/${encodeURIComponent(data.ticketId)}`,
+    'Vous recevez cet email car vous êtes administrateur du système de tickets SOFIMED.',
+  )
+}
+
 /**
  * Template for ticket created notification (sent to admins)
  */

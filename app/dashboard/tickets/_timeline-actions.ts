@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/utils/supabase/server"
+import { updateTicketStatus as transitionTicketStatus } from "./_actions"
 
 // import { createClient } from "@/lib/supabase-server"
 
@@ -44,6 +45,7 @@ export async function getTicketTimeline(ticketId: string) {
           )
         `)
         .or(`entity_id.eq.${ticketId},metadata->>ticket_id.eq.${ticketId}`)
+        .neq('action', 'ticket_resolution_confirmed')
         .order('created_at', { ascending: true }),
       
       // 2. Get ticket messages
@@ -307,66 +309,29 @@ export async function updateTicketStatus(
   newStatus: string, 
   reason?: string
 ) {
-  try {
-    const supabase = await createClient()
-    
-    // Get current ticket data
-    const { data: currentTicket, error: fetchError } = await supabase
-      .from('tickets')
-      .select('status, title, ticket_number')
-      .eq('id', ticketId)
-      .single()
-    
-    if (fetchError) {
-      return { success: false, error: 'Failed to fetch current ticket' }
-    }
-
-    // Update the ticket status (without triggering audit logs for now)
-    const { data, error } = await supabase
-      .from('tickets')
-      .update({ 
-        status: newStatus,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', ticketId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error('Error updating ticket status:', error)
-      return { success: false, error: error.message }
-    }
-
-    // The status change will be automatically logged by the existing trigger
-    // No need for explicit logging function call
-
-    return { success: true, data }
-  } catch (error) {
-    console.error('Error in updateTicketStatus:', error)
-    return { success: false, error: 'Failed to update ticket status' }
-  }
+  return transitionTicketStatus(ticketId, newStatus, reason)
 }
 
 export async function reopenTicket(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'open', reason || 'Ticket reopened')
+  return transitionTicketStatus(ticketId, 'open', reason)
 }
 
 export async function markInProgress(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'in_progress', reason || 'Ticket marked as in progress')
+  return transitionTicketStatus(ticketId, 'in_progress', reason)
 }
 
 export async function resolveTicket(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'resolved', reason || 'Ticket resolved')
+  return transitionTicketStatus(ticketId, 'resolved', reason)
 }
 
 export async function cancelTicket(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'cancelled', reason || 'Ticket cancelled')
+  return transitionTicketStatus(ticketId, 'cancelled', reason)
 }
 
 export async function closeTicket(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'closed', reason || 'Ticket closed')
+  return transitionTicketStatus(ticketId, 'closed', reason)
 }
 
 export async function setPending(ticketId: string, reason?: string) {
-  return updateTicketStatus(ticketId, 'pending', reason || 'Ticket marked as pending')
+  return transitionTicketStatus(ticketId, 'pending', reason)
 }

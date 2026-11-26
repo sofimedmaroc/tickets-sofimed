@@ -179,6 +179,7 @@ export interface Ticket {
   tags?: string[]
   attachments?: FileAttachment[]
   custom_fields?: Record<string, any>
+  participants?: { type: string; value: string; is_creator?: boolean }[]
   
   // Chat-specific fields
   last_message_at?: string

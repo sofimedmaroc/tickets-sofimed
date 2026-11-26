@@ -185,7 +185,7 @@ export const getEnhancedDashboardStats = cache(async () => {
     stockStatsResult
   ] = await Promise.allSettled([
     supabase.from('profiles').select('id, is_active, created_at', { count: 'exact' }),
-    supabase.from('tickets').select('id, status, priority, created_at', { count: 'exact' }),
+    supabase.from('tickets').select('id, status, priority, created_at, resolved_at, closed_at', { count: 'exact' }),
     supabase.from('departments').select('id', { count: 'exact' }),
     supabase.from('subsidiaries').select('id', { count: 'exact' }),
     supabase.from('equipment_reports').select('id, report_status, report_date', { count: 'exact' }),
@@ -205,6 +205,9 @@ export const getEnhancedDashboardStats = cache(async () => {
       closed: 0,
       high_priority: 0,
       newThisWeek: 0,
+      createdThisMonth: 0,
+      resolvedThisMonth: 0,
+      dailyCounts: [] as { day: string; count: number }[],
     },
     departments: {
       total: 0,
@@ -247,17 +250,49 @@ export const getEnhancedDashboardStats = cache(async () => {
 
   // Process tickets stats
   if (ticketsResult.status === 'fulfilled' && ticketsResult.value.data) {
+    const tickets = ticketsResult.value.data
     stats.tickets.total = ticketsResult.value.count || 0
-    stats.tickets.open = ticketsResult.value.data.filter(t => t.status === 'open').length
-    stats.tickets.closed = ticketsResult.value.data.filter(t => t.status === 'closed').length
-    stats.tickets.high_priority = ticketsResult.value.data.filter(t => t.priority === 'high').length
+    stats.tickets.open = tickets.filter(t => ['open', 'in_progress', 'pending'].includes(t.status)).length
+    stats.tickets.closed = tickets.filter(t => t.status === 'closed').length
+    stats.tickets.high_priority = tickets.filter(t => t.priority === 'high').length
     
     // New tickets this week
     const thisWeek = new Date()
     thisWeek.setDate(thisWeek.getDate() - 7)
-    stats.tickets.newThisWeek = ticketsResult.value.data.filter(t => 
+    stats.tickets.newThisWeek = tickets.filter(t =>
       new Date(t.created_at) >= thisWeek
     ).length
+
+    const thisMonth = new Date()
+    thisMonth.setDate(1)
+    thisMonth.setHours(0, 0, 0, 0)
+    stats.tickets.createdThisMonth = tickets.filter(ticket =>
+      new Date(ticket.created_at) >= thisMonth
+    ).length
+    stats.tickets.resolvedThisMonth = tickets.filter(ticket => {
+      if (
+        ticket.status !== 'resolved' &&
+        ticket.status !== 'closed'
+      ) return false
+      const resolvedAt = ticket.resolved_at || ticket.closed_at
+      return Boolean(resolvedAt && new Date(resolvedAt) >= thisMonth)
+    }).length
+
+    const localDayKey = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const dayCounts = new Map<string, number>()
+    for (let daysAgo = 6; daysAgo >= 0; daysAgo--) {
+      const date = new Date(today)
+      date.setDate(today.getDate() - daysAgo)
+      dayCounts.set(localDayKey(date), 0)
+    }
+    for (const ticket of tickets) {
+      const key = localDayKey(new Date(ticket.created_at))
+      if (dayCounts.has(key)) dayCounts.set(key, (dayCounts.get(key) || 0) + 1)
+    }
+    stats.tickets.dailyCounts = Array.from(dayCounts, ([day, count]) => ({ day, count }))
   }
 
   // Process departments stats

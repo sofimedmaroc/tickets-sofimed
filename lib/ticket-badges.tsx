@@ -1,13 +1,11 @@
 import { Badge } from "@/components/ui/badge"
 import { 
   Circle, 
-  Clock, 
   PlayCircle, 
   Pause, 
   CheckCircle, 
   XCircle, 
   Ban,
-  AlertTriangle,
   ArrowUp,
   Minus,
   ArrowDown,
@@ -22,16 +20,17 @@ import {
   Shield
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { TICKET_STATUS_LABELS } from "@/shared/ticket-status"
 
 // Status types and their configurations
 export const statusConfig = {
   open: {
-    label: "Open",
+    label: TICKET_STATUS_LABELS.open,
     icon: Circle,
     className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
   },
   in_progress: {
-    label: "In Progress",
+    label: TICKET_STATUS_LABELS.in_progress,
     icon: PlayCircle,
     className: "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
   },
@@ -41,12 +40,12 @@ export const statusConfig = {
     className: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
   },
   resolved: {
-    label: "Resolved",
+    label: TICKET_STATUS_LABELS.resolved,
     icon: CheckCircle,
     className: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
   },
   closed: {
-    label: "Closed",
+    label: TICKET_STATUS_LABELS.closed,
     icon: XCircle,
     className: "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
   },

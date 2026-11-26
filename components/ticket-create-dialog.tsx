@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useState } from "react"
-import { useRouter } from "next/navigation"
+import React, { useEffect, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
   SelectContent,
@@ -27,12 +26,29 @@ import {
 import { Plus, Loader } from "lucide-react"
 import { createTicketSimple } from "@/app/dashboard/tickets/_actions"
 
-export function TicketCreateDialog({ categories , smicIcon = false }: { categories: any[], smicIcon: boolean }) {
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
+type TicketCategory = { id: string; name: string }
+
+export function TicketCreateDialog({
+  categories,
+  smicIcon = false,
+  defaultOpen = false,
+  buttonClassName,
+}: {
+  categories: TicketCategory[]
+  smicIcon: boolean
+  defaultOpen?: boolean
+  buttonClassName?: string
+}) {
+  const [isDialogOpen, setIsDialogOpen] = useState(defaultOpen)
   const [category, setCategory] = useState<string>("")
   const [priority, setPriority] = useState<string>("medium")
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
+  const pathname = usePathname()
+
+  useEffect(() => {
+    if (defaultOpen) setIsDialogOpen(true)
+  }, [defaultOpen])
 
   const handleSubmit = async (formData: FormData) => {
     if (isLoading) return
@@ -88,14 +104,21 @@ export function TicketCreateDialog({ categories , smicIcon = false }: { categori
 
   const resetDialog = () => {
     setIsDialogOpen(false)
+    if (defaultOpen) router.replace(pathname)
     setCategory("")
     setPriority("medium")
   }
 
   return (
-    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+    <Dialog
+      open={isDialogOpen}
+      onOpenChange={(open) => {
+        setIsDialogOpen(open)
+        if (!open && defaultOpen) router.replace(pathname)
+      }}
+    >
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer   max-w-48 rounded-sm">
+        <Button className={buttonClassName ?? "gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer max-w-48 rounded-sm"}>
           <Plus className="h-4 w-4" />
         {smicIcon ? "" : "Nouveau Ticket"}
         </Button>

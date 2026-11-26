@@ -6,8 +6,23 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
 import { TicketTimeline } from "@/components/ticketui/ticket-timeline"
 import type { Message as TicketMessage } from "@/components/ticketui/types"
-import { sendTicketMessage } from "@/app/dashboard/tickets/_actions"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  confirmTicketResolution,
+  getTicketStatus,
+  sendTicketMessage,
+} from "@/app/dashboard/tickets/_actions"
 import { getTicketTimeline, type TimelineEvent } from "@/app/dashboard/tickets/_timeline-actions"
+import { isTicketConversationClosed } from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
 import { Loader } from "lucide-react"
 
@@ -18,9 +33,16 @@ interface TicketDetailProps {
 }
 
 export default function TicketDetail({ ticketId, ticketData, currentUserProfile }: TicketDetailProps) {
-  const [editorContent, setEditorContent] = useState("")
-  const [plainTextContent, setPlainTextContent] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const isCurrentUserTicketOwner = currentUserProfile?.id === ticketData.created_by
+  const hasConfirmedResolution =
+    isCurrentUserTicketOwner && Boolean(ticketData.resolution_confirmed_at)
+  const [isConversationClosed, setIsConversationClosed] = useState(
+    isTicketConversationClosed(ticketData.status) || hasConfirmedResolution,
+  )
+  const [isResolutionConfirmed, setIsResolutionConfirmed] = useState(hasConfirmedResolution)
+  const [isConfirmationDialogOpen, setIsConfirmationDialogOpen] = useState(false)
+  const [isConfirmingResolution, setIsConfirmingResolution] = useState(false)
   const [activeTab, setActiveTab] = useState("conversation")
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([])
   const [timelineLoading, setTimelineLoading] = useState(false)
@@ -29,8 +51,63 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
   const isAutoRefreshingRef = useRef(false)
   const router = useRouter()
 
-  // Debug: Log the raw message data
-  console.log("🔍 Raw ticketData.messages:", ticketData.messages)
+  useEffect(() => {
+    const confirmedByCurrentUser =
+      currentUserProfile?.id === ticketData.created_by &&
+      Boolean(ticketData.resolution_confirmed_at)
+    setIsResolutionConfirmed(confirmedByCurrentUser)
+    setIsConversationClosed(
+      isTicketConversationClosed(ticketData.status) || confirmedByCurrentUser,
+    )
+  }, [
+    currentUserProfile?.id,
+    ticketData.created_by,
+    ticketData.resolution_confirmed_at,
+    ticketData.status,
+  ])
+
+  useEffect(() => {
+    if (isConversationClosed) return
+
+    let active = true
+    const statusInterval = setInterval(async () => {
+      if (document.visibilityState !== "visible") return
+
+      const result = await getTicketStatus(ticketId)
+      if (!active) return
+      if (!result.success) {
+        console.error("Could not refresh conversation status:", result.error)
+        return
+      }
+
+      const ownerConfirmedResolution =
+        currentUserProfile?.id === ticketData.created_by &&
+        Boolean(result.resolutionConfirmedAt)
+      if (
+        result.status !== ticketData.status ||
+        ownerConfirmedResolution !== isResolutionConfirmed
+      ) {
+        setIsResolutionConfirmed(ownerConfirmedResolution)
+        setIsConversationClosed(
+          isTicketConversationClosed(result.status) || ownerConfirmedResolution,
+        )
+        router.refresh()
+      }
+    }, 10000)
+
+    return () => {
+      active = false
+      clearInterval(statusInterval)
+    }
+  }, [
+    currentUserProfile?.id,
+    isConversationClosed,
+    isResolutionConfirmed,
+    router,
+    ticketData.created_by,
+    ticketData.status,
+    ticketId,
+  ])
 
   // Auto-refresh mechanism for real-time updates
   useEffect(() => {
@@ -150,7 +227,56 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
       "?"
   } : null
 
+  const markConversationClosedFromError = (error?: string) => {
+    const resolutionConfirmed =
+      error?.includes("résolution de ce ticket a déjà été confirmée") === true
+    if (error?.includes("conversation est fermée") || resolutionConfirmed) {
+      if (resolutionConfirmed) setIsResolutionConfirmed(true)
+      setIsConversationClosed(true)
+      router.refresh()
+    }
+  }
+
+  const handleConfirmResolution = async () => {
+    if (isConfirmingResolution) return
+
+    setIsConfirmingResolution(true)
+    const loadingToast = toast.loading("Confirmation de la résolution...")
+    try {
+      const result = await confirmTicketResolution(ticketId)
+      if (!result.success) {
+        toast.error(result.error, { id: loadingToast })
+        return
+      }
+
+      setIsResolutionConfirmed(true)
+      setIsConversationClosed(true)
+      setIsConfirmationDialogOpen(false)
+      if (result.notificationError) {
+        toast.error(
+          `Confirmation enregistrée. ${result.notificationError}`,
+          { id: loadingToast },
+        )
+      } else {
+        toast.success("Vous avez confirmé la résolution de ce ticket.", { id: loadingToast })
+      }
+      router.refresh()
+    } catch (error) {
+      console.error("Error confirming ticket resolution:", error)
+      toast.error("La confirmation de la résolution a échoué. Veuillez réessayer.", {
+        id: loadingToast,
+      })
+    } finally {
+      setIsConfirmingResolution(false)
+    }
+  }
+
   const handleSubmitMessage = async (content: { html: string; plainText: string; attachments?: any[] }) => {
+    if (isConversationClosed || isTicketConversationClosed(ticketData.status)) {
+      setIsConversationClosed(true)
+      toast.error("Cette conversation est fermée. Vous ne pouvez plus envoyer de message.")
+      return
+    }
     if (isSubmitting || !content.plainText.trim()) return
     
     // Show loading toast
@@ -179,6 +305,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             attachmentData = uploadResult.attachments || []
             console.log("✅ Attachments uploaded successfully")
           } else {
+            markConversationClosedFromError(uploadResult.error)
             console.error("❌ Failed to upload attachments:", uploadResult.error)
             toast.error(uploadResult.error || "Échec du téléchargement des pièces jointes", { id: loadingToast })
             return
@@ -197,14 +324,12 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
         toast.success('Message envoyé avec succès! 💬', { id: loadingToast })
         
         // Clear the editor
-        setEditorContent("")
-        setPlainTextContent("")
-        
         // Trigger immediate page refresh for real-time updates
         console.log("🔄 Refreshing page for real-time updates...")
         lastRefreshRef.current = Date.now() // Reset the auto-refresh timer
         router.refresh()
       } else {
+        markConversationClosedFromError(result.error)
         console.error("Failed to send message:", result.error)
         toast.error(result.error || 'Échec de l\'envoi du message', { id: loadingToast })
       }
@@ -246,6 +371,33 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
     }
   }
 
+  useEffect(() => {
+    if (activeTab !== "timeline") return
+
+    let active = true
+    const refreshTimeline = async () => {
+      if (document.visibilityState !== "visible") return
+
+      try {
+        const result = await getTicketTimeline(ticketId)
+        if (!active) return
+        if (result.success) {
+          setTimelineEvents(result.timeline)
+        } else {
+          console.error("Could not refresh ticket timeline:", result.error)
+        }
+      } catch (error) {
+        if (active) console.error("Could not refresh ticket timeline:", error)
+      }
+    }
+
+    const interval = setInterval(refreshTimeline, 30000)
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  }, [activeTab, ticketId])
+
   return (
     <TooltipProvider>
       <div className="flex-1 bg-white relative">
@@ -278,17 +430,79 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             {/* Conversation Thread */}
             <MessageList messages={messages} />
 
-            {/* Fixed Editor */}
-            <TicketEditor
-              replyTo={ticketCreator || undefined}
-              placeholder={ticketCreator ? 
-                `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement` :
-                "Tapez votre message ici..."
-              }
-              onSubmit={handleSubmitMessage}
-              loading={isSubmitting}
-              onTagSomeone={handleTagSomeone}
-            />
+            {ticketData.status === "resolved" &&
+              isCurrentUserTicketOwner &&
+              !isResolutionConfirmed && (
+                <div className="border-t bg-slate-50 px-4 py-4 text-center">
+                  <Dialog
+                    open={isConfirmationDialogOpen}
+                    onOpenChange={(open) => {
+                      if (!isConfirmingResolution) setIsConfirmationDialogOpen(open)
+                    }}
+                  >
+                    <DialogTrigger asChild>
+                      <Button type="button" disabled={isConfirmingResolution}>
+                        Valider
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Valider</DialogTitle>
+                        <DialogDescription>
+                          Confirmez-vous que votre problème est résolu ?
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setIsConfirmationDialogOpen(false)}
+                          disabled={isConfirmingResolution}
+                        >
+                          Annuler
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={handleConfirmResolution}
+                          disabled={isConfirmingResolution}
+                        >
+                          {isConfirmingResolution ? "Confirmation..." : "Confirmer"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              )}
+
+            {isConversationClosed || isTicketConversationClosed(ticketData.status) ? (
+              isResolutionConfirmed ? (
+                <div
+                  role="status"
+                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                >
+                  <p>
+                    Vous avez confirmé la résolution de ce ticket.
+                  </p>
+                </div>
+              ) : (
+                <p
+                  role="status"
+                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                >
+                  Cette conversation est fermée. L’envoi de nouveaux messages est désactivé.
+                </p>
+              )
+            ) : (
+              <TicketEditor
+                replyTo={ticketCreator || undefined}
+                placeholder={ticketCreator
+                  ? `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement`
+                  : "Tapez votre message ici..."}
+                onSubmit={handleSubmitMessage}
+                loading={isSubmitting}
+                onTagSomeone={handleTagSomeone}
+              />
+            )}
           </>
         ) : (
           /* Timeline View */
@@ -319,10 +533,3 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
     </TooltipProvider>
   )
 }
-{/* Debug Output */ }
-{/* <div className="mt-4 p-4 bg-gray-50 rounded-lg text-xs">
-                <h4 className="font-semibold mb-2">HTML Output (for storage):</h4>
-                <pre className="whitespace-pre-wrap text-gray-600 mb-4">{editorContent}</pre>
-                <h4 className="font-semibold mb-2">Plain Text:</h4>
-                <pre className="whitespace-pre-wrap text-gray-600">{plainTextContent}</pre>
-              </div> */}

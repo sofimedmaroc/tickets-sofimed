@@ -4,11 +4,61 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { createClient } from "@/utils/supabase/server"
 import { revalidatePath } from "next/cache"
 import { v4 as uuidv4 } from 'uuid'
+import {
+  canTransitionTicket,
+  getNextWorkTicketStatus,
+  isTicketConversationClosed,
+  isTicketStatus,
+  isWorkTicketStatus,
+  type WorkTicketStatus,
+} from "@/shared/ticket-status"
+import type { Ticket } from "@/types/database"
+
+type MessageSender = Record<string, unknown> & { id?: string | null }
+type TicketMessageWithSender = Record<string, unknown> & {
+  sender?: MessageSender | null
+}
+type MessageAttachment = {
+  id: string
+  name: string
+  size: string
+  type: string
+  url: string
+  path?: string
+}
+type TicketParticipant = {
+  type: string
+  value: string
+  is_creator?: boolean
+}
+
+function readTicketParticipants(value: unknown): TicketParticipant[] {
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((entry): TicketParticipant[] => {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('type' in entry) ||
+      !('value' in entry) ||
+      typeof entry.type !== 'string' ||
+      typeof entry.value !== 'string'
+    ) {
+      return []
+    }
+
+    return [{
+      type: entry.type,
+      value: entry.value,
+      is_creator: 'is_creator' in entry && entry.is_creator === true
+    }]
+  })
+}
 
 type ActionState = {
   error?: string
   success?: boolean
-  ticket?: any
+  ticket?: Ticket
 } | null
 
 /**
@@ -29,6 +79,16 @@ export async function getCurrentUserId(): Promise<string | null> {
     console.error('Exception getting current user:', error)
     return null
   }
+}
+
+async function getTicketResolutionConfirmation(ticketId: string) {
+  return supabaseAdmin
+    .from("logs")
+    .select("created_at")
+    .eq("action", "ticket_resolution_confirmed")
+    .eq("entity_type", "ticket")
+    .eq("entity_id", ticketId)
+    .maybeSingle()
 }
 
 /**
@@ -62,10 +122,14 @@ export async function getCurrentUserProfile() {
 /**
  * Helper function to enhance messages with ticket creation counts
  */
-async function enhanceMessagesWithTicketCounts(messages: any[]): Promise<any[]> {
+async function enhanceMessagesWithTicketCounts(
+  messages: TicketMessageWithSender[]
+): Promise<TicketMessageWithSender[]> {
   try {
     // Get unique sender IDs
-    const senderIds = [...new Set(messages.map(msg => msg.sender?.id).filter(Boolean))]
+    const senderIds = [...new Set(messages
+      .map(msg => msg.sender?.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0))]
     
     if (senderIds.length === 0) return messages
     
@@ -82,13 +146,16 @@ async function enhanceMessagesWithTicketCounts(messages: any[]): Promise<any[]> 
     }
     
     // Enhance messages with ticket counts
-    return messages.map(msg => ({
-      ...msg,
-      sender: msg.sender ? {
-        ...msg.sender,
-        tickets_created: ticketCounts[msg.sender.id] || 0
-      } : msg.sender
-    }))
+    return messages.map(msg => {
+      if (!msg.sender?.id) return msg
+      return {
+        ...msg,
+        sender: {
+          ...msg.sender,
+          tickets_created: ticketCounts[msg.sender.id] || 0
+        }
+      }
+    })
   } catch (error) {
     console.error('Error enhancing messages with ticket counts:', error)
     return messages
@@ -112,7 +179,7 @@ function formatFileSize(bytes: number): string {
 async function uploadTicketAttachment(
   file: File,
   ticketId: string,
-  supabase: any
+  supabase: typeof supabaseAdmin
 ): Promise<{ url: string; path: string } | null> {
   try {
     // Validate file size (max 10MB)
@@ -136,7 +203,7 @@ async function uploadTicketAttachment(
     const filePath = `tickets/${ticketId}/${fileName}`
 
     // Upload file to Supabase storage
-    const { data, error } = await supabase.storage
+    const { error } = await supabase.storage
       .from('assets')
       .upload(filePath, buffer, {
         cacheControl: '3600',
@@ -336,6 +403,51 @@ export async function createTicketSimple(formData: FormData) {
  */
 export async function uploadTicketAttachments(ticketId: string, files: File[]) {
   try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { success: false, error: "Authentification requise." }
+    }
+
+    const { data: hasAccess, error: accessError } = await supabaseAdmin.rpc(
+      'can_user_access_ticket_simple',
+      { p_ticket_id: ticketId, p_user_id: currentUserId },
+    )
+    if (accessError) {
+      console.error("Error checking attachment access:", accessError)
+      return { success: false, error: "Impossible de vérifier l’accès à cette conversation." }
+    }
+    if (!hasAccess) {
+      return { success: false, error: "Vous n’avez pas accès à cette conversation." }
+    }
+
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('status, created_by')
+      .eq('id', ticketId)
+      .maybeSingle()
+    if (ticketError) {
+      console.error("Error checking ticket status for attachments:", ticketError)
+      return { success: false, error: "Impossible de vérifier le statut de cette conversation." }
+    }
+    if (!ticket) return { success: false, error: "Conversation introuvable." }
+    if (isTicketConversationClosed(ticket.status)) {
+      return { success: false, error: "Cette conversation est fermée. Les pièces jointes sont désactivées." }
+    }
+    if (ticket.created_by === currentUserId) {
+      const { data: confirmation, error: confirmationError } =
+        await getTicketResolutionConfirmation(ticketId)
+      if (confirmationError) {
+        console.error("Error checking resolution confirmation before attachments:", confirmationError)
+        return { success: false, error: "Impossible de vérifier l’état de cette conversation." }
+      }
+      if (confirmation) {
+        return {
+          success: false,
+          error: "La résolution de ce ticket a déjà été confirmée. Les pièces jointes sont désactivées.",
+        }
+      }
+    }
+
     console.log(`📁 Uploading ${files.length} attachments for ticket ${ticketId}`)
     
     const uploadPromises = files.map(async (file) => {
@@ -379,7 +491,7 @@ export async function getTickets() {
     // Get current user's role from profiles table
     const { data: currentUser, error: userError } = await supabaseAdmin
       .from('profiles')
-      .select('role')
+      .select('role, department, subsidiary')
       .eq('id', currentUserId)
       .single()
 
@@ -421,73 +533,90 @@ export async function getTickets() {
       return transformedTickets
     }
 
-    // Non-admin: Use existing logic for user-specific tickets
-    console.log("🔍 Regular user - fetching user-specific tickets")
-
-    // Try the database function, but be ready for fallback
-    let { data: tickets, error } = await supabaseAdmin
-      .rpc('get_user_accessible_tickets', { p_user_id: currentUserId })
-
-    if (error) {
-      console.error("❌ Error with RPC function:", error)
-      
-      // Fallback: Try direct query for tickets created by this user
-      console.log("🔄 Trying fallback query...")
-      const { data: fallbackTickets, error: fallbackError } = await supabaseAdmin
+    // Query tickets directly so this path does not depend on an optional SQL RPC.
+    const ticketSelection = `
+      *,
+      creator:profiles!tickets_created_by_fkey(full_name, avatar_url)
+    `
+    const accessibleTicketQueries = [
+      supabaseAdmin
         .from('tickets')
-        .select(`
-          *,
-          creator:profiles!tickets_created_by_fkey(full_name, avatar_url)
-        `)
-        .eq('created_by', currentUserId)
-        .order('created_at', { ascending: false })
+        .select(ticketSelection)
+        .or(`created_by.eq.${currentUserId},assigned_to.eq.${currentUserId}`)
+        .order('created_at', { ascending: false }),
+      supabaseAdmin
+        .from('tickets')
+        .select(ticketSelection)
+        .contains('participants', [{ type: 'user', value: currentUserId }])
+        .order('created_at', { ascending: false }),
+    ]
 
-      if (fallbackError) {
-        console.error("❌ Fallback query also failed:", fallbackError)
-        
-        // Final fallback: Basic ticket query
-        console.log("🔄 Trying basic ticket query...")
-        const { data: basicTickets, error: basicError } = await supabaseAdmin
+    if (currentUser.department) {
+      accessibleTicketQueries.push(
+        supabaseAdmin
           .from('tickets')
-          .select('*')
-          .eq('created_by', currentUserId)
-          .order('created_at', { ascending: false })
-
-        if (basicError) {
-          console.error("❌ Basic query also failed:", basicError)
-          return []
-        }
-
-        // Transform basic data
-        const basicTransformed = basicTickets?.map(ticket => ({
-          ...ticket,
-          creator_name: null,
-          creator_avatar: null,
-          last_message_preview: null,
-          participants: ticket.participants || []
-        })) || []
-
-        console.log("✅ Basic tickets found:", basicTransformed)
-        return basicTransformed
-      }
-
-      // Transform fallback data to match expected format
-      const transformedTickets = fallbackTickets?.map(ticket => ({
-        ...ticket,
-        creator_name: ticket.creator?.full_name || null,
-        creator_avatar: ticket.creator?.avatar_url || null,
-        last_message_preview: null,
-        participants: ticket.participants || []
-      })) || []
-
-      // console.log("✅ Fallback tickets found:", transformedTickets)
-      return transformedTickets
+          .select(ticketSelection)
+          .contains('participants', [{ type: 'department', value: currentUser.department }])
+          .order('created_at', { ascending: false }),
+      )
     }
 
-    console.log("✅ Fetched tickets via RPC:", tickets)
-    console.log("📊 Number of tickets:", tickets?.length || 0)
+    if (currentUser.subsidiary) {
+      accessibleTicketQueries.push(
+        supabaseAdmin
+          .from('tickets')
+          .select(ticketSelection)
+          .contains('participants', [{ type: 'subsidiary', value: currentUser.subsidiary }])
+          .order('created_at', { ascending: false }),
+      )
+    }
 
-    return tickets || []
+    const [creatorOrAssigneeResult, ...participantResults] = await Promise.all(
+      accessibleTicketQueries,
+    )
+    if (creatorOrAssigneeResult.error) {
+      console.error("Error fetching created or assigned tickets:", creatorOrAssigneeResult.error)
+      return []
+    }
+
+    const participantError = participantResults.find((result) => result.error)?.error
+    if (participantError) {
+      console.warn(
+        "Participant ticket filters are unavailable; showing only tickets created by or assigned to this user.",
+        participantError,
+      )
+    }
+
+    const uniqueTickets = new Map(
+      [
+        ...(creatorOrAssigneeResult.data ?? []),
+        ...participantResults.flatMap((result) => result.data ?? []),
+      ]
+        .map((ticket) => [ticket.id, ticket]),
+    )
+    const tickets = Array.from(uniqueTickets.values()).sort((left, right) => {
+      const leftMessageDate = left.last_message_at
+        ? new Date(left.last_message_at).getTime()
+        : null
+      const rightMessageDate = right.last_message_at
+        ? new Date(right.last_message_at).getTime()
+        : null
+
+      if (leftMessageDate !== null && rightMessageDate !== null) {
+        return rightMessageDate - leftMessageDate
+      }
+      if (leftMessageDate !== null) return -1
+      if (rightMessageDate !== null) return 1
+      return new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
+    })
+
+    return tickets.map((ticket) => ({
+      ...ticket,
+      creator_name: ticket.creator?.full_name || null,
+      creator_avatar: ticket.creator?.avatar_url || null,
+      last_message_preview: null,
+      participants: ticket.participants || [],
+    }))
   } catch (error) {
     console.error("💥 Exception fetching tickets:", error)
     return []
@@ -504,167 +633,149 @@ export async function getTicketWithMessages(ticketId: string) {
       return null
     }
 
-    console.log("🔍 Getting ticket with messages:", ticketId)
+    const { data: hasAccess, error: accessError } = await supabaseAdmin.rpc(
+      'can_user_access_ticket_simple',
+      { p_ticket_id: ticketId, p_user_id: currentUserId },
+    )
+    if (accessError || !hasAccess) {
+      if (accessError) console.error("Error checking ticket access:", accessError)
+      return null
+    }
 
-    // Try the SQL function first
-    const { data: ticketData, error: rpcError } = await supabaseAdmin
-      .rpc('get_ticket_with_messages', { 
-        p_ticket_id: ticketId, 
-        p_user_id: currentUserId 
-      })
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('*')
+      .eq('id', ticketId)
+      .maybeSingle()
 
-    if (rpcError) {
-      console.error("❌ RPC function failed:", rpcError)
-      
-      // Fallback: Get ticket and messages separately
-      console.log("🔄 Using fallback approach...")
-      
-      // Get ticket details
-      const { data: ticket, error: ticketError } = await supabaseAdmin
-        .from('tickets')
-        .select(`
-          *,
-          creator:profiles!tickets_created_by_fkey(
-            id, full_name, email, avatar_url, role
-          ),
-          assignee:profiles!tickets_assigned_to_fkey(
-            id, full_name, email, avatar_url, role
-          )
-        `)
-        .eq('id', ticketId)
-        .single()
+    if (ticketError) {
+      console.error("Error fetching ticket:", ticketError)
+      return null
+    }
+    if (!ticket) return null
 
-      if (ticketError) {
-        console.error("❌ Error fetching ticket:", ticketError)
-        return null
-      }
-
-      // Get messages with enhanced sender details
-      const { data: messages, error: messagesError } = await supabaseAdmin
+    const [messagesResult, confirmationResult] = await Promise.all([
+      supabaseAdmin
         .from('ticket_messages')
-        .select(`
-          *,
-          sender:profiles!ticket_messages_sender_id_fkey(
-            id, full_name, email, avatar_url, role, department, created_at, subsidiary
-          )
-        `)
+        .select('*')
         .eq('ticket_id', ticketId)
         .is('deleted_at', null)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: true }),
+      getTicketResolutionConfirmation(ticketId),
+    ])
 
-      console.log("🔍 Messages:", messages)
-      if (messagesError) {
-        console.error("❌ Error fetching messages from view:", messagesError)
-        
-        // Fallback: Get messages directly with manual join
-        console.log("🔄 Trying direct message query...")
-        const { data: directMessages, error: directError } = await supabaseAdmin
-          .from('ticket_messages')
-          .select(`
-            *,
-            sender:profiles!ticket_messages_sender_id_fkey(
-              id, full_name, email, avatar_url, role, department, created_at
-            )
-          `)
-          .eq('ticket_id', ticketId)
-          .is('deleted_at', null)
-          .order('created_at', { ascending: true })
+    if (messagesResult.error) {
+      console.error("Error fetching ticket messages:", messagesResult.error)
+      return null
+    }
+    if (confirmationResult.error) {
+      console.error("Error fetching ticket resolution confirmation:", confirmationResult.error)
+      return null
+    }
+    const messages = messagesResult.data
 
-        if (directError) {
-          console.error("❌ Direct message query also failed:", directError)
-          return { ...ticket, messages: [] }
-        }
+    const profileIds = [...new Set([
+      ticket.created_by,
+      ticket.assigned_to,
+      ...(messages ?? []).map((message) => message.sender_id)
+    ].filter((id): id is string => typeof id === 'string' && id.length > 0))]
 
-        // Transform direct messages to match expected format
-        const transformedDirectMessages = directMessages?.map(msg => ({
-          ...msg,
-          sender: msg.sender || {
-            id: msg.sender_id,
-            full_name: null,
-            email: null,
-            avatar_url: null,
-            role: null,
-            department: null,
-            created_at: null
-          }
-        })) || []
-        
-        // Enhance with ticket counts
-        const enhancedDirectMessages = await enhanceMessagesWithTicketCounts(transformedDirectMessages)
-        
-        console.log("✅ Direct messages retrieved:", enhancedDirectMessages)
-        return { ...ticket, messages: enhancedDirectMessages }
-      }
+    const { data: profiles, error: profilesError } = profileIds.length > 0
+      ? await supabaseAdmin
+        .from('profiles')
+        .select('id, full_name, email, avatar_url, role, department, created_at, subsidiary')
+        .in('id', profileIds)
+      : { data: [], error: null }
 
-      // Enhance messages with ticket counts
-      const enhancedMessages = await enhanceMessagesWithTicketCounts(messages || [])
-      
-      console.log("✅ Fallback data retrieved:", { ticket, messages: enhancedMessages })
-      return { ...ticket, messages: enhancedMessages }
+    if (profilesError) {
+      console.error("Error fetching ticket participant profiles:", profilesError)
     }
 
-    // Process RPC data into structured format
-    if (ticketData && ticketData.length > 0) {
-      const firstRow = ticketData[0]
-      const ticket = {
-        id: firstRow.ticket_id,
-        ticket_number: firstRow.ticket_number,
-        title: firstRow.title,
-        description: firstRow.description,
-        status: firstRow.status,
-        priority: firstRow.priority,
-        department: firstRow.department,
-        subsidiary: firstRow.subsidiary,
-        category: firstRow.category,
-        created_by: firstRow.created_by,
-        assigned_to: firstRow.assigned_to,
-        created_at: firstRow.created_at,
-        updated_at: firstRow.updated_at,
-        participants: firstRow.participants,
-        creator: {
-          id: firstRow.created_by,
-          full_name: firstRow.creator_name,
-          email: firstRow.creator_email,
-          avatar_url: firstRow.creator_avatar
-        },
-        assignee: firstRow.assignee_name ? {
-          id: firstRow.assigned_to,
-          full_name: firstRow.assignee_name,
-          email: firstRow.assignee_email,
-          avatar_url: firstRow.assignee_avatar
-        } : null
+    const profilesById = new Map<string, NonNullable<typeof profiles>[number]>()
+    profiles?.forEach((profile) => profilesById.set(profile.id, profile))
+
+    const messagesWithSenders = (messages ?? []).map((message) => ({
+      ...message,
+      sender: profilesById.get(message.sender_id) ?? {
+        id: message.sender_id,
+        full_name: null,
+        email: null,
+        avatar_url: null,
+        role: null,
+        department: null,
+        created_at: null,
+        subsidiary: null
       }
+    }))
+    const enhancedMessages = await enhanceMessagesWithTicketCounts(messagesWithSenders)
 
-      const messages = ticketData
-        .filter((row: any) => row.message_id)
-        .map((row: any) => ({
-          id: row.message_id,
-          content: row.message_content,
-          content_html: row.message_content_html,
-          message_type: row.message_type,
-          created_at: row.message_created_at,
-          attachments: row.message_attachments,
-          reply_to_message_id: row.message_reply_to,
-          sender: {
-            id: row.sender_id,
-            full_name: row.sender_name,
-            email: row.sender_email,
-            avatar_url: row.sender_avatar,
-            role: row.sender_role
-          }
-        }))
-
-      // Enhance RPC messages with ticket counts
-      const enhancedRpcMessages = await enhanceMessagesWithTicketCounts(messages)
-      
-      console.log("✅ RPC data processed:", { ticket, messages: enhancedRpcMessages })
-      return { ...ticket, messages: enhancedRpcMessages }
+    return {
+      ...ticket,
+      creator: profilesById.get(ticket.created_by) ?? null,
+      assignee: ticket.assigned_to ? profilesById.get(ticket.assigned_to) ?? null : null,
+      resolution_confirmed_at: confirmationResult.data?.created_at ?? null,
+      messages: enhancedMessages
     }
-
-    return null
   } catch (error) {
     console.error("💥 Error fetching ticket with messages:", error)
     return null
+  }
+}
+
+type TicketStatusCheckResult =
+  | { success: true; status: string; resolutionConfirmedAt: string | null }
+  | { success: false; error: string }
+
+export async function getTicketStatus(
+  ticketId: string,
+): Promise<TicketStatusCheckResult> {
+  try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { success: false, error: "Authentification requise." }
+    }
+
+    const { data: hasAccess, error: accessError } = await supabaseAdmin.rpc(
+      "can_user_access_ticket_simple",
+      { p_ticket_id: ticketId, p_user_id: currentUserId },
+    )
+    if (accessError) {
+      console.error("Error checking conversation status access:", accessError)
+      return { success: false, error: "Impossible de vérifier l’accès à cette conversation." }
+    }
+    if (!hasAccess) {
+      return { success: false, error: "Vous n’avez pas accès à cette conversation." }
+    }
+
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from("tickets")
+      .select("status, created_by")
+      .eq("id", ticketId)
+      .maybeSingle()
+
+    if (ticketError) {
+      console.error("Error checking conversation status:", ticketError)
+      return { success: false, error: "Impossible de vérifier le statut de cette conversation." }
+    }
+    if (!ticket) {
+      return { success: false, error: "Conversation introuvable." }
+    }
+
+    let resolutionConfirmedAt: string | null = null
+    if (ticket.created_by === currentUserId) {
+      const { data: confirmation, error: confirmationError } =
+        await getTicketResolutionConfirmation(ticketId)
+      if (confirmationError) {
+        console.error("Error checking resolution confirmation status:", confirmationError)
+        return { success: false, error: "Impossible de vérifier l’état de cette conversation." }
+      }
+      resolutionConfirmedAt = confirmation?.created_at ?? null
+    }
+
+    return { success: true, status: ticket.status, resolutionConfirmedAt }
+  } catch (error) {
+    console.error("Unexpected error checking conversation status:", error)
+    return { success: false, error: "Impossible de vérifier le statut de cette conversation." }
   }
 }
 
@@ -673,67 +784,137 @@ export async function sendTicketMessage(
   ticketId: string,
   content: string,
   contentHtml?: string,
-  attachments?: any[],
+  attachments?: MessageAttachment[],
   replyToMessageId?: string
 ) {
   try {
-    // Get current authenticated user
+    if (!ticketId || !content?.trim()) {
+      return { success: false, error: "Ticket ID et message requis." }
+    }
+
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { success: false, error: "Authentication required" }
     }
 
-    console.log("📤 Sending message to ticket:", { ticketId, content: content.substring(0, 50) + "..." })
-
-    if (!ticketId || !content) {
-      return { success: false, error: "Ticket ID and content are required" }
+    const { data: hasAccess, error: accessError } = await supabaseAdmin.rpc(
+      'can_user_access_ticket_simple',
+      { p_ticket_id: ticketId, p_user_id: currentUserId },
+    )
+    if (accessError) {
+      console.error("Error checking message access:", accessError)
+      return { success: false, error: "Impossible de vérifier l’accès à cette conversation." }
+    }
+    if (!hasAccess) {
+      return { success: false, error: "Vous n’avez pas accès à cette conversation." }
     }
 
-    // Try the SQL function first
-    const { data: messageId, error: rpcError } = await supabaseAdmin
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('status, created_by')
+      .eq('id', ticketId)
+      .maybeSingle()
+    if (ticketError) {
+      console.error("Error checking ticket status before message:", ticketError)
+      return { success: false, error: "Impossible de vérifier le statut de cette conversation." }
+    }
+    if (!ticket) return { success: false, error: "Conversation introuvable." }
+    if (isTicketConversationClosed(ticket.status)) {
+      return { success: false, error: "Cette conversation est fermée. Vous ne pouvez plus envoyer de message." }
+    }
+    if (ticket.created_by === currentUserId) {
+      const { data: confirmation, error: confirmationError } =
+        await getTicketResolutionConfirmation(ticketId)
+      if (confirmationError) {
+        console.error("Error checking resolution confirmation before message:", confirmationError)
+        return { success: false, error: "Impossible de vérifier l’état de cette conversation." }
+      }
+      if (confirmation) {
+        return {
+          success: false,
+          error: "La résolution de ce ticket a déjà été confirmée. Vous ne pouvez plus envoyer de message.",
+        }
+      }
+    }
+
+    const supabase = await createClient()
+    const { data: rpcMessageId, error: rpcError } = await supabase
       .rpc('add_ticket_message', {
         p_ticket_id: ticketId,
         p_sender_id: currentUserId,
         p_content: content.trim(),
         p_content_html: contentHtml || `<p>${content.trim()}</p>`,
-        p_attachments: attachments ? JSON.stringify(attachments) : '[]',
+        p_attachments: attachments || [],
         p_message_type: 'message',
         p_is_internal: false,
         p_reply_to_message_id: replyToMessageId || null
       })
 
+    let messageId = rpcMessageId
     if (rpcError) {
-      console.error("❌ RPC function failed:", rpcError)
-      
-      // Fallback: Direct insert
-      console.log("🔄 Using fallback insert...")
-      const { data: message, error: insertError } = await supabaseAdmin
-        .from('ticket_messages')
-        .insert({
-          ticket_id: ticketId,
-          sender_id: currentUserId,
-          content: content.trim(),
-          content_html: contentHtml || `<p>${content.trim()}</p>`,
-          attachments: attachments || [],
-          message_type: 'message',
-          is_internal: false,
-          reply_to_message_id: replyToMessageId || null
-        })
-        .select()
-        .single()
-
-      if (insertError) {
-        console.error("❌ Error adding message:", insertError)
-        return { success: false, error: insertError.message }
+      console.error("Error adding ticket message:", rpcError)
+      if (rpcError.message.includes("ticket_resolution_confirmed")) {
+        return {
+          success: false,
+          error: "La résolution de ce ticket a déjà été confirmée. Vous ne pouvez plus envoyer de message.",
+        }
+      }
+      if (rpcError.message.includes("ticket_closed")) {
+        return { success: false, error: "Cette conversation est fermée. Vous ne pouvez plus envoyer de message." }
+      }
+      if (rpcError.code === "42501") {
+        return { success: false, error: "Vous n’avez pas l’autorisation d’envoyer un message dans cette conversation." }
       }
 
-      console.log("✅ Message added via fallback:", message)
-      revalidatePath(`/dashboard/tickets/${ticketId}`)
-      revalidatePath("/dashboard/tickets")
-      return { success: true, messageId: message.id }
+      if (["PGRST202", "PGRST203", "42883"].includes(rpcError.code || "")) {
+        console.warn(
+          "add_ticket_message RPC is unavailable; using the authorized server-side insert fallback.",
+          rpcError.code,
+        )
+        const { data: insertedMessage, error: insertError } = await supabaseAdmin
+          .from("ticket_messages")
+          .insert({
+            ticket_id: ticketId,
+            sender_id: currentUserId,
+            content: content.trim(),
+            content_html: contentHtml || `<p>${content.trim()}</p>`,
+            attachments: attachments || [],
+            message_type: "message",
+            is_internal: false,
+            reply_to_message_id: replyToMessageId || null,
+          })
+          .select("id")
+          .single()
+
+        if (insertError) {
+          console.error("Error inserting ticket message through the server fallback:", insertError)
+          if (insertError.message.includes("ticket_resolution_confirmed")) {
+            return {
+              success: false,
+              error: "La résolution de ce ticket a déjà été confirmée. Vous ne pouvez plus envoyer de message.",
+            }
+          }
+          if (insertError.message.includes("ticket_closed")) {
+            return { success: false, error: "Cette conversation est fermée. Vous ne pouvez plus envoyer de message." }
+          }
+          return {
+            success: false,
+            error: `Le message n’a pas pu être enregistré dans Supabase (${insertError.code || "erreur inconnue"}).`,
+          }
+        }
+        messageId = insertedMessage.id
+      } else {
+        return {
+          success: false,
+          error: `Le message n’a pas pu être envoyé (${rpcError.code || "erreur inconnue"}).`,
+        }
+      }
+    }
+    if (!messageId) {
+      console.error("Ticket message RPC returned no message identifier.")
+      return { success: false, error: "Le message n’a pas été enregistré." }
     }
 
-    console.log("✅ Message added via RPC:", messageId)
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
     return { success: true, messageId }
@@ -764,106 +945,448 @@ export async function addTicketComment(state: ActionState, formData: FormData): 
   }
 }
 
-// Function to update ticket status
-export async function updateTicketStatus(ticketId: string, status: string) {
+type TicketStatusEmailEvent = "taken_over" | "resolved" | "closed"
+type TicketStatusUpdateResult =
+  | { success: true; data: unknown; notificationError?: string }
+  | { success: false; error: string }
+
+async function sendTicketStatusEmail(input: {
+  ticketId: string
+  ticketNumber: string
+  title: string
+  recipient: string
+  event: TicketStatusEmailEvent
+}): Promise<string | null> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const functionSecret = process.env.TICKET_STATUS_EMAIL_FUNCTION_SECRET
+  if (!supabaseUrl || !anonKey || !functionSecret) {
+    return "La configuration serveur de la notification email est incomplète."
+  }
+
   try {
-    // Get current authenticated user
-    const currentUserId = await getCurrentUserId()
-    if (!currentUserId) {
-      return { error: "Authentication required" }
+    const response = await fetch(
+      `${supabaseUrl.replace(/\/$/, "")}/functions/v1/ticket-status-email`,
+      {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          "Content-Type": "application/json",
+          "x-ticket-status-secret": functionSecret,
+        },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(10000),
+      },
+    )
+    const result = await response.json().catch(() => null)
+    if (!response.ok || result?.success !== true) {
+      return typeof result?.error === "string"
+        ? result.error
+        : "Le service email n’a pas confirmé l’envoi."
     }
-
-    // Check if user can edit this ticket
-    const { data: hasAccess, error: accessError } = await supabaseAdmin
-      .rpc('can_user_access_ticket', { 
-        p_ticket_id: ticketId, 
-        p_user_id: currentUserId 
-      })
-
-    if (accessError || !hasAccess) {
-      return { error: "You don't have permission to update this ticket" }
-    }
-
-    const updateData: any = { status }
-    
-    // Set resolved/closed timestamps
-    if (status === 'resolved') {
-      updateData.resolved_at = new Date().toISOString()
-    } else if (status === 'closed') {
-      updateData.closed_at = new Date().toISOString()
-    }
-
-    const { data: ticket, error } = await supabaseAdmin
-      .from('tickets')
-      .update(updateData)
-      .eq('id', ticketId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Error updating ticket status:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath(`/dashboard/tickets/${ticketId}`)
-    revalidatePath("/dashboard/tickets")
-    return { success: true, data: ticket }
-    
+    return null
   } catch (error) {
-    console.error("Error updating ticket status:", error)
-    return { error: "Failed to update ticket status" }
+    console.error(
+      "Ticket status email request failed:",
+      error instanceof Error ? error.message : "unknown error",
+    )
+    return "Le service email est indisponible. Le statut du ticket a bien été modifié."
   }
 }
 
-// Function to resolve ticket with optional resolution notes
-export async function resolveTicket(ticketId: string, resolutionNotes?: string) {
+export async function updateTicketStatus(
+  ticketId: string,
+  newStatus: string,
+  resolutionNotes?: string,
+): Promise<TicketStatusUpdateResult> {
   try {
-    // Get current authenticated user
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
-      return { error: "Authentication required" }
+      return { success: false, error: "Authentification requise." }
+    }
+    if (!ticketId || !isTicketStatus(newStatus)) {
+      return { success: false, error: "Statut de ticket invalide." }
     }
 
-    // Check if user can edit this ticket
-    const { data: hasAccess, error: accessError } = await supabaseAdmin
-      .rpc('can_user_access_ticket', { 
-        p_ticket_id: ticketId, 
-        p_user_id: currentUserId 
-      })
+    const [{ data: actor, error: actorError }, { data: currentTicket, error: ticketError }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("profiles")
+          .select("id, role")
+          .eq("id", currentUserId)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("tickets")
+          .select("id, status, created_by, title, ticket_number")
+          .eq("id", ticketId)
+          .maybeSingle(),
+      ])
 
-    if (accessError || !hasAccess) {
-      return { error: "You don't have permission to resolve this ticket" }
+    if (actorError || !actor) {
+      console.error("Error loading ticket status actor:", actorError)
+      return { success: false, error: "Impossible de vérifier vos autorisations." }
+    }
+    if (ticketError) {
+      console.error("Error loading ticket for status update:", ticketError)
+      return { success: false, error: "Impossible de charger le ticket." }
+    }
+    if (!currentTicket) {
+      return { success: false, error: "Ticket introuvable." }
+    }
+    if (!canTransitionTicket(currentTicket.status, newStatus, actor.role, currentTicket.created_by === currentUserId)) {
+      return { success: false, error: "Cette transition de statut n’est pas autorisée." }
     }
 
-    const updateData: any = { 
-      status: 'resolved',
-      resolved_at: new Date().toISOString()
+    const now = new Date().toISOString()
+    const updateData: Record<string, string> = { status: newStatus, updated_at: now }
+    if (newStatus === "resolved") {
+      updateData.resolved_at = now
+      if (resolutionNotes?.trim()) updateData.resolution_notes = resolutionNotes.trim()
     }
-    
-    if (resolutionNotes && resolutionNotes.trim()) {
-      updateData.resolution_notes = resolutionNotes.trim()
-    }
+    if (newStatus === "closed") updateData.closed_at = now
 
-    const { data: ticket, error } = await supabaseAdmin
-      .from('tickets')
+    const { data: updatedTicket, error: updateError } = await supabaseAdmin
+      .from("tickets")
       .update(updateData)
-      .eq('id', ticketId)
+      .eq("id", ticketId)
+      .eq("status", currentTicket.status)
       .select()
-      .single()
+      .maybeSingle()
 
-    if (error) {
-      console.error("Error resolving ticket:", error)
-      return { error: error.message }
+    if (updateError) {
+      console.error("Error updating ticket status:", updateError)
+      return { success: false, error: "La mise à jour du statut a échoué." }
+    }
+    if (!updatedTicket) {
+      return {
+        success: false,
+        error: "Le ticket a été modifié entre-temps. Actualisez la conversation.",
+      }
     }
 
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
-    return { success: true, data: ticket }
-    
+
+    const { data: creator, error: creatorError } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", currentTicket.created_by)
+      .maybeSingle()
+    if (creatorError) {
+      console.error("Error loading ticket creator email:", creatorError)
+      return {
+        success: true,
+        data: updatedTicket,
+        notificationError: "Statut modifié, mais l’adresse email du demandeur n’a pas pu être vérifiée.",
+      }
+    }
+    if (!creator?.email) {
+      return {
+        success: true,
+        data: updatedTicket,
+        notificationError: "Statut modifié, mais aucun email n’est enregistré pour le demandeur.",
+      }
+    }
+
+    const event: TicketStatusEmailEvent =
+      newStatus === "in_progress"
+        ? "taken_over"
+        : newStatus === "resolved"
+          ? "resolved"
+          : "closed"
+    const notificationError = await sendTicketStatusEmail({
+      ticketId,
+      ticketNumber: currentTicket.ticket_number || ticketId,
+      title: currentTicket.title || "Ticket SAV",
+      recipient: creator.email,
+      event,
+    })
+
+    return {
+      success: true,
+      data: updatedTicket,
+      ...(notificationError ? { notificationError } : {}),
+    }
   } catch (error) {
-    console.error("Error resolving ticket:", error)
-    return { error: "Failed to resolve ticket" }
+    console.error("Error updating ticket status:", error)
+    return { success: false, error: "La mise à jour du statut a échoué." }
   }
+}
+
+type WorkTicketStatusUpdateResult =
+  | { success: true; status: WorkTicketStatus; notificationError?: string }
+  | { success: false; error: string }
+
+export async function transitionWorkTicketStatus(
+  ticketId: string,
+  expectedStatus: string,
+): Promise<WorkTicketStatusUpdateResult> {
+  try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { success: false, error: "Authentification requise." }
+    }
+    if (!ticketId || !isWorkTicketStatus(expectedStatus)) {
+      return { success: false, error: "Statut de ticket invalide." }
+    }
+
+    const { data: actor, error: actorError } = await supabaseAdmin
+      .from("profiles")
+      .select("role")
+      .eq("id", currentUserId)
+      .maybeSingle()
+    if (actorError) {
+      console.error("Error verifying ticket status permissions:", actorError)
+      return { success: false, error: "Impossible de vérifier vos autorisations." }
+    }
+    if (actor?.role !== "admin") {
+      return { success: false, error: "Seul un administrateur peut modifier ce statut." }
+    }
+
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from("tickets")
+      .select("status, created_by, title, ticket_number")
+      .eq("id", ticketId)
+      .maybeSingle()
+    if (ticketError) {
+      console.error("Error loading ticket for status transition:", ticketError)
+      return { success: false, error: "Impossible de charger le ticket." }
+    }
+    if (!ticket) {
+      return { success: false, error: "Ticket introuvable." }
+    }
+    if (ticket.status !== expectedStatus) {
+      return {
+        success: false,
+        error: "Le statut du ticket a changé. Actualisez la conversation.",
+      }
+    }
+
+    const nextStatus = getNextWorkTicketStatus(expectedStatus)
+    if (!nextStatus) {
+      return { success: false, error: "Ce ticket a déjà atteint son statut final." }
+    }
+
+    const now = new Date().toISOString()
+    const updateData: Record<string, string> = {
+      status: nextStatus,
+      updated_at: now,
+    }
+    if (nextStatus === "resolved") updateData.resolved_at = now
+
+    const { data: updatedTicket, error: updateError } = await supabaseAdmin
+      .from("tickets")
+      .update(updateData)
+      .eq("id", ticketId)
+      .eq("status", expectedStatus)
+      .select("status")
+      .maybeSingle()
+
+    if (updateError) {
+      console.error("Error transitioning ticket status:", updateError)
+      return { success: false, error: "La mise à jour du statut a échoué." }
+    }
+    if (!updatedTicket) {
+      return {
+        success: false,
+        error: "Le ticket a été modifié entre-temps. Actualisez la conversation.",
+      }
+    }
+
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    revalidatePath("/dashboard/tickets")
+
+    const { data: creator, error: creatorError } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", ticket.created_by)
+      .maybeSingle()
+
+    if (creatorError) {
+      console.error("Error loading ticket creator email:", creatorError)
+      return {
+        success: true,
+        status: nextStatus,
+        notificationError: "Statut modifié, mais l’adresse email du demandeur n’a pas pu être vérifiée.",
+      }
+    }
+    if (!creator?.email) {
+      return {
+        success: true,
+        status: nextStatus,
+        notificationError: "Statut modifié, mais aucun email n’est enregistré pour le demandeur.",
+      }
+    }
+
+    const notificationError = await sendTicketStatusEmail({
+      ticketId,
+      ticketNumber: ticket.ticket_number || ticketId,
+      title: ticket.title || "Ticket SAV",
+      recipient: creator.email,
+      event: nextStatus === "in_progress" ? "taken_over" : "resolved",
+    })
+    return {
+      success: true,
+      status: nextStatus,
+      ...(notificationError ? { notificationError } : {}),
+    }
+  } catch (error) {
+    console.error("Error transitioning ticket status:", error)
+    return { success: false, error: "La mise à jour du statut a échoué." }
+  }
+}
+
+type TicketResolutionConfirmationResult =
+  | { success: true; confirmedAt: string; notificationError?: string }
+  | { success: false; error: string }
+
+export async function confirmTicketResolution(
+  ticketId: string,
+): Promise<TicketResolutionConfirmationResult> {
+  try {
+    const currentUserId = await getCurrentUserId()
+    if (!currentUserId) {
+      return { success: false, error: "Authentification requise." }
+    }
+    if (!ticketId) {
+      return { success: false, error: "Ticket invalide." }
+    }
+
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from("tickets")
+      .select("status, created_by, title, ticket_number")
+      .eq("id", ticketId)
+      .maybeSingle()
+
+    if (ticketError) {
+      console.error("Error loading ticket for resolution confirmation:", ticketError)
+      return { success: false, error: "Impossible de charger le ticket." }
+    }
+    if (!ticket) {
+      return { success: false, error: "Ticket introuvable." }
+    }
+    if (ticket.created_by !== currentUserId) {
+      return { success: false, error: "Seul le propriétaire du ticket peut valider sa résolution." }
+    }
+    if (ticket.status !== "resolved") {
+      return { success: false, error: "Ce ticket ne peut pas être confirmé dans son état actuel." }
+    }
+
+    const { data: existingConfirmation, error: confirmationError } =
+      await getTicketResolutionConfirmation(ticketId)
+    if (confirmationError) {
+      console.error("Error checking existing ticket resolution confirmation:", confirmationError)
+      return { success: false, error: "Impossible de vérifier la confirmation de ce ticket." }
+    }
+    if (existingConfirmation) {
+      return { success: true, confirmedAt: existingConfirmation.created_at }
+    }
+
+    const { data: owner, error: ownerError } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name, email, role")
+      .eq("id", currentUserId)
+      .maybeSingle()
+    if (ownerError || !owner) {
+      console.error("Error loading ticket owner for resolution confirmation:", ownerError)
+      return { success: false, error: "Impossible de charger votre profil." }
+    }
+
+    const ticketNumber = (
+      ticket.ticket_number || `TKT-${ticketId.slice(0, 8).toUpperCase()}`
+    ).replace(/^#/, "")
+    const ownerName = owner.full_name || owner.email || "Utilisateur"
+    const { data: confirmation, error: insertError } = await supabaseAdmin
+      .from("logs")
+      .insert({
+        action: "ticket_resolution_confirmed",
+        entity_type: "ticket",
+        entity_id: ticketId,
+        user_id: currentUserId,
+        user_email: owner.email,
+        user_role: owner.role,
+        description: `Résolution confirmée par ${ownerName} pour le ticket ${ticketNumber}`,
+        category: "tickets",
+        metadata: {
+          ticket_id: ticketId,
+          ticket_number: ticketNumber,
+          title: ticket.title,
+        },
+      })
+      .select("created_at")
+      .maybeSingle()
+
+    if (insertError?.code === "23505") {
+      const { data: duplicateConfirmation, error: duplicateError } =
+        await getTicketResolutionConfirmation(ticketId)
+      if (duplicateError || !duplicateConfirmation) {
+        console.error("Error loading duplicate resolution confirmation:", duplicateError)
+        return { success: false, error: "La confirmation est déjà en cours. Actualisez la conversation." }
+      }
+      return { success: true, confirmedAt: duplicateConfirmation.created_at }
+    }
+    if (insertError) {
+      console.error("Error recording ticket resolution confirmation:", insertError)
+      return { success: false, error: "La confirmation de résolution a échoué." }
+    }
+    if (!confirmation?.created_at) {
+      return {
+        success: false,
+        error: "La confirmation de résolution a échoué.",
+      }
+    }
+
+    let notificationError: string | undefined
+    try {
+      const [{ getAdminEmails, sendEmailToRecipients }, { getTicketResolutionConfirmedAdminEmail }] =
+        await Promise.all([
+          import("@/lib/services/email-service"),
+          import("@/lib/services/email-templates"),
+        ])
+      const adminEmails = await getAdminEmails()
+      if (adminEmails.length === 0) {
+        notificationError = "Aucun email administrateur n’est configuré."
+      } else {
+        const subject = `Confirmation de résolution du ticket #${ticketNumber}`
+        const html = getTicketResolutionConfirmedAdminEmail({
+          ticketNumber: `#${ticketNumber}`,
+          title: ticket.title || "Sans titre",
+          ownerName,
+          confirmedAt: confirmation.created_at,
+          ticketId,
+        })
+        const results = await sendEmailToRecipients(adminEmails, subject, html)
+        const failedCount = results.filter((result) => !result.success).length
+        if (failedCount > 0) {
+          notificationError = `L’email n’a pas pu être envoyé à ${failedCount} administrateur(s).`
+          console.error(
+            "Ticket resolution confirmation email delivery failed for recipient count:",
+            failedCount,
+          )
+        }
+      }
+    } catch (emailError) {
+      console.error("Error sending ticket resolution confirmation email:", emailError)
+      notificationError = "L’email de confirmation n’a pas pu être envoyé."
+    }
+
+    revalidatePath(`/dashboard/tickets/${ticketId}`)
+    revalidatePath("/dashboard/tickets")
+    revalidatePath("/dashboard")
+
+    return {
+      success: true,
+      confirmedAt: confirmation.created_at,
+      ...(notificationError ? { notificationError } : {}),
+    }
+  } catch (error) {
+    console.error("Error confirming ticket resolution:", error)
+    return { success: false, error: "La confirmation de la résolution a échoué." }
+  }
+}
+
+export async function resolveTicket(ticketId: string, resolutionNotes?: string) {
+  return updateTicketStatus(ticketId, "resolved", resolutionNotes)
 }
 
 // Function to mark ticket as read
@@ -932,7 +1455,7 @@ export async function addTicketParticipant(
     }
     
     // Try the RPC function first
-    const { data, error } = await supabaseAdmin.rpc('add_participant_simple', {
+    const { error } = await supabaseAdmin.rpc('add_participant_simple', {
       p_ticket_id: ticketId,
       p_type: type,
       p_value: value
@@ -956,7 +1479,7 @@ export async function addTicketParticipant(
         return { success: false, error: getError.message }
       }
       
-      const currentParticipants = ticketData?.participants || []
+      const currentParticipants = readTicketParticipants(ticketData?.participants)
       const newParticipant = { 
         type, 
         value,
@@ -964,7 +1487,7 @@ export async function addTicketParticipant(
       }
       
       // Check if participant already exists
-      const exists = currentParticipants.some((p: any) => p.type === type && p.value === value)
+      const exists = currentParticipants.some((participant) => participant.type === type && participant.value === value)
       if (exists) {
         console.log('ℹ️ Participant already exists')
         return { success: true }
@@ -1127,10 +1650,10 @@ export async function removeTicketParticipant(
       }
 
       // Check if this is the creator (either by is_creator flag or by matching created_by)
-      const isCreator = ticketData?.participants?.some((p: any) => 
-        p.type === 'user' && 
-        p.value === value && 
-        (p.is_creator === true || value === ticketData.created_by)
+      const isCreator = readTicketParticipants(ticketData?.participants).some((participant) =>
+        participant.type === 'user' &&
+        participant.value === value &&
+        (participant.is_creator === true || value === ticketData.created_by)
       )
 
       if (isCreator) {
@@ -1138,7 +1661,7 @@ export async function removeTicketParticipant(
       }
     }
 
-    const { data, error } = await supabaseAdmin.rpc('remove_participant_simple', {
+    const { error } = await supabaseAdmin.rpc('remove_participant_simple', {
       p_ticket_id: ticketId,
       p_type: type,
       p_value: value
@@ -1256,7 +1779,7 @@ export async function getTicketParticipantDetails(ticketId: string) {
                 participantDetail.user_role = userData.role
               }
             } catch (userFetchError) {
-              console.warn('⚠️ Could not fetch user details for:', participant.value)
+              console.warn('⚠️ Could not fetch user details for:', participant.value, userFetchError)
             }
           }
           
@@ -1378,6 +1901,10 @@ export async function getCategories() {
     .from('categories')
     .select('*')
     .eq('is_active', true)
+  if (error) {
+    console.error('Error fetching ticket categories:', error)
+    return null
+  }
   return data
 }
 

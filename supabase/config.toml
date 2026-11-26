@@ -1,0 +1,2 @@
+[functions.ticket-status-email]
+verify_jwt = false

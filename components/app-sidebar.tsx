@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import * as React from "react"
 import {
@@ -34,8 +34,11 @@ import {
   Mail,
   UserCircle,
   Calendar,
+  LayoutDashboard,
   TicketIcon,
-  BarChart
+  X,
+  FileWarning,
+  UserRound,
 } from "lucide-react"
 import Link from "next/link"
 
@@ -60,7 +63,11 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
-import { TicketBadges } from "@/lib/ticket-badges"
+import {
+  TicketBadges,
+  priorityConfig,
+  statusConfig,
+} from "@/lib/ticket-badges"
 import Image from "next/image"
 import { TicketCreateDialog } from "./ticket-create-dialog"
 import { getCategories } from "@/app/dashboard/tickets/_actions"
@@ -108,7 +115,7 @@ const getNavigationData = (userRole: string = 'user') => {
     {
       title: "Tableau de bord",
       url: "/dashboard",
-      icon: BarChart, // Better represents analytics and overview
+      icon: LayoutDashboard,
       isActive: true,
       roles: ['admin', 'manager'] // Admin and manager can see dashboard
     },
@@ -134,7 +141,7 @@ const getNavigationData = (userRole: string = 'user') => {
       roles: ['admin']
     },
     {
-      title: "Départements",
+      title: "DÃ©partements",
       url: "/dashboard/departments",
       icon: Building2,
       isActive: false,
@@ -147,10 +154,32 @@ const getNavigationData = (userRole: string = 'user') => {
       isActive: false,
       roles: ['admin']
     },
+    {
+      title: "Rapports",
+      url: "/dashboard/stock/assignments/reports",
+      icon: FileWarning,
+      isActive: false,
+      roles: ['admin', 'manager']
+    },
+    {
+      title: "ParamÃ¨tres",
+      url: "/dashboard/profile",
+      icon: UserRound,
+      isActive: false,
+      roles: ['admin']
+    },
   ]
 
   // Filter navigation items based on user role
   return allNavItems.filter(item => item.roles.includes(userRole))
+}
+
+function isTicketStatus(value: string): value is keyof typeof statusConfig {
+  return Object.prototype.hasOwnProperty.call(statusConfig, value)
+}
+
+function isTicketPriority(value: string): value is keyof typeof priorityConfig {
+  return Object.prototype.hasOwnProperty.call(priorityConfig, value)
 }
 
 // This is sample data
@@ -158,7 +187,7 @@ const data = {
   user: {
     name: "shadcn",
     email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
+    avatar: null,
   },
   mails: [
     {
@@ -244,9 +273,19 @@ const data = {
   ],
 }
 
+export interface SidebarProfile {
+  full_name?: string | null
+  email?: string | null
+  avatar_url?: string | null
+  role?: string | null
+  subsidiary?: string | null
+}
+
+type TicketCategory = { id: string; name: string }
+
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   tickets?: Ticket[]
-  userProfile?: any
+  userProfile?: SidebarProfile | null
 }
 
 export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarProps) {
@@ -256,14 +295,14 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
   // Get role-based navigation items
   const navMain = getNavigationData(userRole)
   
-  // Note: I'm using state to show active item.
-  // IRL you should use the url/router.
-  const [activeItem, setActiveItem] = React.useState(navMain[0] || navMain.find(item => item.title === 'Tickets'))
   const [mails, setMails] = React.useState(data.mails)
   const [hideResolved, setHideResolved] = React.useState(false)
-  const { setOpen } = useSidebar()
+  const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const pathname = usePathname()
-  const [Categories, setCategories] = React.useState<any[]>([])
+  const activeItem = navMain.find((item) =>
+    pathname === item.url || (item.url !== "/dashboard" && pathname.startsWith(`${item.url}/`))
+  ) || navMain[0]
+  const [Categories, setCategories] = React.useState<TicketCategory[]>([])
   
   React.useEffect(() => {
     const fetchCategories = async () => {
@@ -279,20 +318,23 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
   // Filter tickets based on resolved status
   const filteredTickets = React.useMemo(() => {
     if (!hideResolved) return tickets
-    return tickets.filter(ticket => ticket.status !== 'resolved' && ticket.status !== 'closed')
+    return tickets.filter(ticket =>
+      ticket.status !== 'resolved' &&
+      ticket.status !== 'closed'
+    )
   }, [tickets, hideResolved])
 
-  console.log("🔧 AppSidebar - userRole:", userRole)
-  console.log("🔧 AppSidebar - navMain items:", navMain.map(item => item.title))
-  console.log("🔧 AppSidebar - isTicketsPage:", isTicketsPage)
-  console.log("🔧 AppSidebar - tickets received:", tickets.length)
-  console.log("🔧 AppSidebar - filtered tickets:", filteredTickets.length, "hideResolved:", hideResolved)
+  console.log("ðŸ”§ AppSidebar - userRole:", userRole)
+  console.log("ðŸ”§ AppSidebar - navMain items:", navMain.map(item => item.title))
+  console.log("ðŸ”§ AppSidebar - isTicketsPage:", isTicketsPage)
+  console.log("ðŸ”§ AppSidebar - tickets received:", tickets.length)
+  console.log("ðŸ”§ AppSidebar - filtered tickets:", filteredTickets.length, "hideResolved:", hideResolved)
 
 
   return (
     <Sidebar
       collapsible="icon"
-      className="overflow-hidden *:data-[sidebar=sidebar]:flex-row"
+      className="overflow-hidden border-r border-slate-200/80 bg-slate-50/70 shadow-[4px_0_18px_-14px_rgba(15,23,42,0.25)] *:data-[sidebar=sidebar]:flex-row"
       {...props}
     >
       {/* This is the first sidebar */}
@@ -300,36 +342,69 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
       {/* This will make the sidebar appear as icons. */}
       <Sidebar
         collapsible="none"
-        className="w-[calc(var(--sidebar-width-icon)+1px)]! border-r"
+        className={`${isMobile ? "w-full!" : "w-[calc(var(--sidebar-width-icon)+1px)]!"} border-r border-slate-200/80 bg-white`}
       >
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild className="md:h-8 md:p-0">
-                <Image src="/favicon.ico" alt="logo" width={80} height={80} />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+        <SidebarHeader className={isMobile ? "px-4 pb-4 pt-5" : "px-1.5 pb-2 pt-3"}>
+          <div className="flex items-center justify-between gap-2">
+            <SidebarMenu className={isMobile ? "min-w-0 flex-1" : undefined}>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  size="lg"
+                  asChild
+                  className={isMobile
+                    ? "h-12 w-full justify-start gap-3 rounded-xl px-2 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700"
+                    : "mx-auto size-11 justify-center rounded-xl p-1 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700"}
+                >
+                  <Link href="/dashboard" aria-label="Retour au tableau de bord">
+                    <Image
+                      src="/favicon.ico"
+                      alt=""
+                      width={32}
+                      height={32}
+                      unoptimized
+                      className="size-8 shrink-0 object-contain"
+                    />
+                    {isMobile && (
+                        <span className="truncate text-sm font-semibold tracking-tight text-slate-800">
+                        Gestion des tickets
+                      </span>
+                    )}
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+            {isMobile && (
+              <button
+                type="button"
+                onClick={() => setOpenMobile(false)}
+                aria-label="Fermer la navigation"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+              >
+                <X className="size-5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent className="px-1.5 md:px-0">
+        <SidebarContent className={isMobile ? "px-3 py-3" : "py-3"}>
+          <SidebarGroup className={isMobile ? "px-1 py-0" : "px-1.5 py-0 md:px-1.5"}>
+            <SidebarGroupContent>
               <SidebarMenu>
                 {navMain.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
-                      tooltip={{
+                      tooltip={isMobile ? undefined : {
                         children: item.title,
                         hidden: false,
                       }}
                       asChild
                       isActive={activeItem?.title === item.title}
-                      className="px-2.5 md:px-2"
+                    className={`${isMobile
+                        ? "h-11 w-full justify-start gap-3 rounded-xl px-3"
+                        : "relative mx-auto size-11 justify-center rounded-xl px-0"} text-slate-500 hover:bg-slate-100 hover:text-slate-900 data-[active=true]:bg-blue-50 data-[active=true]:text-blue-700 data-[active=true]:ring-blue-100 transition-all duration-200 ease-out focus-visible:ring-2 focus-visible:ring-blue-500/30 active:[&>svg]:scale-125 data-[active=true]:font-semibold data-[active=true]:shadow-sm data-[active=true]:ring-1 [&>svg]:!size-5 [&>svg]:rounded-md [&>svg]:stroke-[1.8] [&>svg]:transition-transform [&>svg]:duration-150 data-[active=true]:[&>svg]:!size-5`}
                     >
                       <Link
                         href={item.url}
                         onClick={() => {
-                          setActiveItem(item)
                           const mail = data.mails.sort(() => Math.random() - 0.5)
                           setMails(
                             mail.slice(
@@ -337,11 +412,14 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                               Math.max(5, Math.floor(Math.random() * 10) + 1)
                             )
                           )
-                          setOpen(true)
+                          if (isMobile) setOpenMobile(false)
+                          else setOpen(true)
                         }}
                       >
                         <item.icon />
-                        <span>{item.title}</span>
+                        <span className={isMobile ? "truncate text-sm font-medium" : "sr-only"}>
+                          {item.title}
+                        </span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -350,11 +428,12 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className={isMobile ? "border-t border-slate-200 px-4 py-3" : "border-t border-slate-200 px-1.5 py-3"}>
           <NavUser user={{
-            name: userProfile ? userProfile.full_name : data.user.name,
+            name: userProfile?.full_name || userProfile?.email || data.user.name,
             email: userProfile?.email || data.user.email,
             avatar: userProfile?.avatar_url || data.user.avatar,
+            role: userProfile?.role || undefined,
           }} />
         </SidebarFooter>
       </Sidebar>
@@ -369,7 +448,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
               {activeItem?.title}
             </div>
             <Label className="flex items-center gap-2 text-sm">
-              <span>Masquer les tickets résolus</span>
+              <span>Masquer les tickets rÃ©solus</span>
               <Switch
                 className="shadow-none"
                 checked={hideResolved}
@@ -432,7 +511,9 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                               {ticket.creator_name || 'Unknown User'}
                             </span>
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
-                              {ticket.status === 'closed' ? 'Fermé' : 'Ouvert'}
+                              {isTicketStatus(ticket.status)
+                                ? statusConfig[ticket.status].label
+                                : ticket.status}
                             </span>
                             <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
                               {ticket.ticket_number}
@@ -453,12 +534,14 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                         {/* Footer with badges and time */}
                         <div className="flex items-center justify-between gap-2 mt-2">
                           <div className="flex items-center gap-2">
-                            <TicketBadges
-                              status={ticket.status as any}
-                              priority={ticket.priority as any}
-                              showIcons={true}
-                              className="gap-2"
-                            />
+                            {isTicketStatus(ticket.status) && isTicketPriority(ticket.priority) && (
+                              <TicketBadges
+                                status={ticket.status}
+                                priority={ticket.priority}
+                                showIcons={true}
+                                className="gap-2"
+                              />
+                            )}
                           </div>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
                             {ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : ''}

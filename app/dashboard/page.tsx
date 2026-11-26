@@ -1,220 +1,220 @@
-// @ts-nocheck
-import { Suspense } from 'react'
-import type { ReactElement } from 'react'
-import { Metadata } from 'next'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { 
-  Users, 
-  Ticket, 
-  Building, 
-  AlertTriangle,
-  TrendingUp,
-  Clock,
-  Activity,
-  Package,
-  FileText,
-  Plus,
-  Settings,
-  BarChart3
-} from "lucide-react"
-import Link from "next/link"
-import {
-  getEnhancedDashboardStats
-} from '@/lib/supabase-server'
-import { redirect } from 'next/navigation'
-import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import AdminDashboard from "@/app/dasbordAdmin/dashboardAdmin";
+import { getCurrentUserProfile } from "@/app/dashboard/_actions";
+import { getTickets } from "@/app/dashboard/tickets/_actions";
+import { getEquipmentReports } from "@/app/dashboard/stock/assignments/_actions";
+import UserDashboard from "@/app/dashboard/user-dashboard";
+import { createClient } from "@/utils/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import type { Ticket } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: 'Tableau de bord',
-  description: 'Tableau de bord principal du système de tickets internes'
-}
+  title: "Tableau de bord",
+  description: "Suivez vos demandes auprès de l’équipe support",
+};
 
-// Loading components
-function StatsCardSkeleton() {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <Skeleton className="h-4 w-[100px]" />
-        <Skeleton className="h-4 w-4" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-8 w-[60px] mb-2" />
-        <Skeleton className="h-3 w-[120px]" />
-      </CardContent>
-    </Card>
-  )
-}
-
-function DashboardStatsSkeleton() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <StatsCardSkeleton key={i} />
-      ))}
-    </div>
-  )
-}
-
-function ChartSkeleton() {
-  return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-6 w-[200px]" />
-        <Skeleton className="h-4 w-[300px]" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-[300px] w-full" />
-      </CardContent>
-    </Card>
-  )
-}
-
-// Enhanced Stats component
-async function DashboardStats() {
-  const stats = await getEnhancedDashboardStats()
-
-  return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      {/* Active Users */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Utilisateurs actifs</CardTitle>
-          <Users className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.users.active}</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.users.total} total utilisateurs
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Open Tickets */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Tickets ouverts</CardTitle>
-          <Ticket className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.tickets.open}</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.tickets.high_priority} tickets prioritaires
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Stock Items */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Articles en stock</CardTitle>
-          <Package className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.stock.total_models}</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.stock.total_value.toLocaleString()}Dhs Valeur
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* System Activity */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Activité système</CardTitle>
-          <Activity className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.system.logs_today}</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.system.logs_this_week} logs cette semaine
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-
-
-// Recent Activity Table with better structure and icons
-
-
-// Quick Actions component
-function QuickActions() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Actions rapides</CardTitle>
-        <CardDescription>
-          Actions rapides pour créer des tickets, gérer les utilisateurs et le stock
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-3">
-        <Button asChild className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/tickets">
-            <Ticket className="h-6 w-6" />
-            <span>Créer un ticket</span>
-          </Link>
-        </Button>
-        
-        <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/users">
-            <Users className="h-6 w-6" />
-            <span>Gérer les utilisateurs</span>
-          </Link>
-        </Button>
-        
-        <Button asChild variant="outline" className="h-auto flex-col gap-2 p-4">
-          <Link href="/dashboard/stock">
-            <Package className="h-6 w-6" />
-            <span>Gérer le stock</span>
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  )
+function localDayBounds(date: Date) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
 }
 
 export default async function DashboardPage() {
-  // Check user role and redirect if not admin
-  const userProfile = await getCurrentUserProfile()
-  
-  if (!userProfile) {
-    // If no profile found, redirect to login
-    redirect('/auth/login')
-  }
-  
-  if (userProfile.role !== 'admin' && userProfile.role !== 'manager') {
-    // Redirect non-admin/non-manager users to tickets page
-    redirect('/dashboard/tickets')
+  const userProfile = await getCurrentUserProfile();
+
+  if (!userProfile) redirect("/auth/login");
+  if (userProfile.role !== "admin" && userProfile.role !== "manager") {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user || user.id !== userProfile.id) {
+      redirect("/auth/login");
+    }
+
+    const today = new Date();
+    const todayUtc = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+    );
+    const trendDays = Array.from({ length: 7 }, (_, index) => {
+      const start = new Date(todayUtc);
+      start.setUTCDate(todayUtc.getUTCDate() - (6 - index));
+      const end = new Date(start);
+      end.setUTCDate(start.getUTCDate() + 1);
+      return { day: start.toISOString().slice(0, 10), start, end };
+    });
+
+    const ticketCount = (status?: Ticket["status"]) => {
+      let query = supabase
+        .from("tickets")
+        .select("id", { count: "exact", head: true })
+        .eq("created_by", user.id);
+      if (status) query = query.eq("status", status);
+      return query;
+    };
+
+    const [total, open, inProgress, resolved, closed, recent, ...dailyCounts] =
+      await Promise.all([
+        ticketCount(),
+        ticketCount("open"),
+        ticketCount("in_progress"),
+        ticketCount("resolved"),
+        ticketCount("closed"),
+        supabase
+          .from("tickets")
+          .select("id, ticket_number, title, category, priority, status, created_at")
+          .eq("created_by", user.id)
+          .order("created_at", { ascending: false })
+          .limit(50),
+        ...trendDays.map(({ start, end }) =>
+          supabase
+            .from("tickets")
+            .select("id", { count: "exact", head: true })
+            .eq("created_by", user.id)
+            .gte("created_at", start.toISOString())
+            .lt("created_at", end.toISOString()),
+        ),
+      ]);
+
+    const queryError = [
+      total.error,
+      open.error,
+      inProgress.error,
+      resolved.error,
+      closed.error,
+      recent.error,
+      ...dailyCounts.map((result) => result.error),
+    ].find(Boolean);
+
+    if (queryError) {
+      console.error("Error loading user dashboard:", queryError);
+      return (
+        <UserDashboard
+          user={{
+            name: userProfile.full_name || userProfile.email || "Utilisateur",
+            avatarUrl: userProfile.avatar_url || null,
+          }}
+          error="Impossible de charger vos tickets. Veuillez réessayer plus tard."
+        />
+      );
+    }
+
+    const tickets: Pick<
+      Ticket,
+      | "id"
+      | "ticket_number"
+      | "title"
+      | "category"
+      | "priority"
+      | "status"
+      | "created_at"
+    >[] = recent.data ?? [];
+
+    return (
+      <UserDashboard
+        user={{
+          name: userProfile.full_name || userProfile.email || "Utilisateur",
+          avatarUrl: userProfile.avatar_url || null,
+        }}
+        data={{
+          total: total.count ?? 0,
+          open: open.count ?? 0,
+          inProgress: inProgress.count ?? 0,
+          resolved: (resolved.count ?? 0) + (closed.count ?? 0),
+          tickets,
+          trend: trendDays.map((item, index) => ({
+            day: item.day,
+            count: dailyCounts[index]?.count ?? 0,
+          })),
+        }}
+      />
+    );
   }
 
-  const isManager = userProfile.role === 'manager'
+  const [tickets, reports] = await Promise.all([
+    getTickets(),
+    getEquipmentReports(),
+  ]);
+  let stockItemCount: number | null = null;
+  let userCount: number | null = null;
+
+  if (userProfile.role === "admin") {
+    const [stockCountResult, userCountResult] = await Promise.all([
+      supabaseAdmin
+        .from("stock_assignments")
+        .select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("profiles")
+        .select("id", { count: "exact", head: true }),
+    ]);
+
+    if (stockCountResult.error) {
+      console.error("Error loading dashboard equipment count:", stockCountResult.error);
+    } else {
+      stockItemCount = stockCountResult.count ?? 0;
+    }
+
+    if (userCountResult.error) {
+      console.error("Error loading dashboard user count:", userCountResult.error);
+    } else {
+      userCount = userCountResult.count ?? 0;
+    }
+  }
+
+  const { start: today, end: tomorrow } = localDayBounds(new Date());
+  const dashboardTickets = [...tickets]
+    .sort((left, right) =>
+      new Date(String(right.updated_at)).getTime() -
+      new Date(String(left.updated_at)).getTime(),
+    )
+    .map((ticket: Record<string, unknown>) => ({
+      id: String(ticket.id),
+      number: String(ticket.ticket_number || ticket.id),
+      title: String(ticket.title || "Sans titre"),
+      status: String(ticket.status || "unknown"),
+      priority: String(ticket.priority || "medium"),
+      createdAt: String(ticket.created_at || ""),
+      updatedAt: String(ticket.updated_at || ticket.created_at || ""),
+      resolvedAt: String(ticket.resolved_at || ticket.closed_at || ""),
+      creatorName:
+        typeof ticket.creator_name === "string" ? ticket.creator_name : null,
+    }));
+  const recentTickets = dashboardTickets.slice(0, 8);
+  const todayReports = reports
+    .filter((report) => {
+      const createdAt = new Date(report.created_at);
+      return createdAt >= today && createdAt < tomorrow;
+    })
+    .slice(0, 8)
+    .map((report) => ({
+      id: String(report.id),
+      equipmentName: String(report.equipment_name || "Équipement"),
+      userName: String(report.user_name || "Demandeur non renseigné"),
+      status: String(report.report_status || "unknown"),
+      createdAt: String(report.created_at || ""),
+    }));
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Tableau de bord</h1>
-        <p className="text-muted-foreground">
-          Vue d'ensemble de votre système de support
-        </p>
-      </div>
-
-      {/* Stats Cards with Suspense */}
-      <Suspense fallback={<DashboardStatsSkeleton />}>
-        {/* @ts-expect-error Async Server Component */}
-        <DashboardStats />
-      </Suspense>
-
-      {/* Quick Actions - admin only */}
-      {!isManager && <QuickActions />}
-
-
-    </div>
-  )
+    <AdminDashboard
+      user={{
+        name:
+          userProfile.full_name ||
+          userProfile.email?.split("@")[0] ||
+          "Administrateur",
+        email: userProfile.email || "",
+      }}
+      isAdmin={userProfile.role === "admin"}
+      recentTickets={recentTickets}
+      ticketHistory={dashboardTickets}
+      todayReports={todayReports}
+      stockItemCount={stockItemCount}
+      userCount={userCount}
+      refreshedAt={new Date().toISOString()}
+    />
+  );
 }

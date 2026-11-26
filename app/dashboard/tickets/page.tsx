@@ -1,15 +1,39 @@
 import React from 'react'
 import { Metadata } from 'next'
 import { TicketCreateDialog } from '@/components/ticket-create-dialog'
-import { getCategories } from '@/app/dashboard/tickets/_actions'
+import { getCategories, getTickets } from '@/app/dashboard/tickets/_actions'
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { redirect } from 'next/navigation'
+import MyTickets from './my-tickets'
+import type { Ticket } from '@/types/database'
 
 export const metadata: Metadata = {
   title: 'Tickets',
   description: 'Système de support et gestion des tickets'
 }
 
-export default async function TicketsPage() {
-  const  Categories = await getCategories()
+export default async function TicketsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string }>
+}) {
+  const profile = await getCurrentUserProfile()
+  if (!profile) redirect('/auth/login')
+
+  const Categories = await getCategories()
+  const { create } = await searchParams
+
+  if (profile.role !== 'admin' && profile.role !== 'manager') {
+    const tickets = await getTickets()
+    return (
+      <MyTickets
+        tickets={tickets as Ticket[]}
+        categories={Categories || []}
+        defaultOpen={create === '1'}
+      />
+    )
+  }
+
   return (
     <div className="flex-1 flex items-center justify-center">
       <div className="text-center space-y-6 max-w-md">
@@ -37,13 +61,17 @@ export default async function TicketsPage() {
             Bienvenue au Support
           </h1>
           <p className="text-gray-500 leading-relaxed">
-            Obtenez de l'aide de notre équipe de support. Créez un nouveau ticket pour signaler des problèmes, demander des fonctionnalités ou poser des questions.
+            Obtenez de l&apos;aide de notre équipe de support. Créez un nouveau ticket pour signaler des problèmes, demander des fonctionnalités ou poser des questions.
           </p>
         </div>
 
         {/* Call to Action */}
         <div className="space-y-4">
-          <TicketCreateDialog categories={Categories || []} smicIcon={false} />
+          <TicketCreateDialog
+            categories={Categories || []}
+            smicIcon={false}
+            defaultOpen={create === "1"}
+          />
           <p className="text-xs text-gray-400">
             Vos tickets apparaîtront dans la barre latérale une fois créés
           </p>

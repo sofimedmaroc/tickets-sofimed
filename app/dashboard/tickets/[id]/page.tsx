@@ -5,18 +5,16 @@ import { getTicketWithMessages, getCurrentUserProfile } from '@/app/dashboard/ti
 import { notFound } from 'next/navigation'
 
 interface TicketPageProps {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 export async function generateMetadata({ params }: TicketPageProps): Promise<Metadata> {
   const { id } = await params
-  const ticketData = await getTicketWithMessages(id)
-  
   return {
-    title: ticketData ? `Ticket #${id}` : 'Ticket introuvable',
-    description: ticketData ? `Détails du ticket #${id}` : 'Ticket introuvable'
+    title: `Ticket #${id}`,
+    description: `Détails du ticket #${id}`
   }
 }
 
