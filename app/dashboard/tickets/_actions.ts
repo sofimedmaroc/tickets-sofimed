@@ -1037,20 +1037,14 @@ export async function updateTicketStatus(
       return { success: false, error: "Cette transition de statut n’est pas autorisée." }
     }
 
-    const now = new Date().toISOString()
-    const updateData: Record<string, string> = { status: newStatus, updated_at: now }
-    if (newStatus === "resolved") {
-      updateData.resolved_at = now
-      if (resolutionNotes?.trim()) updateData.resolution_notes = resolutionNotes.trim()
-    }
-    if (newStatus === "closed") updateData.closed_at = now
-
     const { data: updatedTicket, error: updateError } = await supabaseAdmin
-      .from("tickets")
-      .update(updateData)
-      .eq("id", ticketId)
-      .eq("status", currentTicket.status)
-      .select()
+      .rpc("transition_ticket_with_history", {
+        p_ticket_id: ticketId,
+        p_expected_status: currentTicket.status,
+        p_new_status: newStatus,
+        p_actor_id: currentUserId,
+        p_resolution_notes: resolutionNotes?.trim() || null,
+      })
       .maybeSingle()
 
     if (updateError) {
@@ -1066,6 +1060,8 @@ export async function updateTicketStatus(
 
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
+
+    if (newStatus === "processing") return { success: true, data: updatedTicket }
 
     const { data: creator, error: creatorError } = await supabaseAdmin
       .from("profiles")
@@ -1167,19 +1163,14 @@ export async function transitionWorkTicketStatus(
       return { success: false, error: "Ce ticket a déjà atteint son statut final." }
     }
 
-    const now = new Date().toISOString()
-    const updateData: Record<string, string> = {
-      status: nextStatus,
-      updated_at: now,
-    }
-    if (nextStatus === "resolved") updateData.resolved_at = now
-
     const { data: updatedTicket, error: updateError } = await supabaseAdmin
-      .from("tickets")
-      .update(updateData)
-      .eq("id", ticketId)
-      .eq("status", expectedStatus)
-      .select("status")
+      .rpc("transition_ticket_with_history", {
+        p_ticket_id: ticketId,
+        p_expected_status: expectedStatus,
+        p_new_status: nextStatus,
+        p_actor_id: currentUserId,
+        p_resolution_notes: null,
+      })
       .maybeSingle()
 
     if (updateError) {
@@ -1195,6 +1186,8 @@ export async function transitionWorkTicketStatus(
 
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
+
+    if (nextStatus === "processing") return { success: true, status: nextStatus }
 
     const { data: creator, error: creatorError } = await supabaseAdmin
       .from("profiles")

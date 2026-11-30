@@ -189,7 +189,7 @@ function DepartmentEditModal({ department, onSave }: { department: Department; o
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isLoading} className="rounded-sm">
               Annuler
             </Button>
-            <Button type="button" onClick={handleSave} disabled={isLoading} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm disabled:opacity-50">
+            <Button type="button" onClick={handleSave} disabled={isLoading} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-sm disabled:opacity-50">
               {isLoading ? "Enregistrement..." : "Enregistrer"}
             </Button>
           </DialogFooter>

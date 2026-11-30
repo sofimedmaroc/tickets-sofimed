@@ -252,7 +252,7 @@ export const getEnhancedDashboardStats = cache(async () => {
   if (ticketsResult.status === 'fulfilled' && ticketsResult.value.data) {
     const tickets = ticketsResult.value.data
     stats.tickets.total = ticketsResult.value.count || 0
-    stats.tickets.open = tickets.filter(t => ['open', 'in_progress', 'pending'].includes(t.status)).length
+    stats.tickets.open = tickets.filter(t => ['open', 'in_progress', 'processing', 'pending'].includes(t.status)).length
     stats.tickets.closed = tickets.filter(t => t.status === 'closed').length
     stats.tickets.high_priority = tickets.filter(t => t.priority === 'high').length
     

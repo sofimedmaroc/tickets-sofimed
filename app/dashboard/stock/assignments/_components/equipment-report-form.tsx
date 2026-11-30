@@ -54,8 +54,6 @@ interface StockAssignment {
   status: string
   assigned_date: string
   returned_date: string
-  assignment_notes: string
-  
   user_id: string
   full_name: string
   email: string
@@ -63,8 +61,6 @@ interface StockAssignment {
   user_role: string
   department: string
   subsidiary: string
-  
-  assignment_created_at: string
 }
 
 interface User {

@@ -20,19 +20,24 @@ import {
   Shield
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { TICKET_STATUS_LABELS } from "@/shared/ticket-status"
+import { isTicketResolutionValidated, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status"
 
 // Status types and their configurations
 export const statusConfig = {
   open: {
     label: TICKET_STATUS_LABELS.open,
     icon: Circle,
-    className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+    className: TICKET_STATUS_STYLES.open.badge
   },
   in_progress: {
     label: TICKET_STATUS_LABELS.in_progress,
     icon: PlayCircle,
-    className: "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
+    className: TICKET_STATUS_STYLES.in_progress.badge
+  },
+  processing: {
+    label: TICKET_STATUS_LABELS.processing,
+    icon: Wrench,
+    className: TICKET_STATUS_STYLES.processing.badge
   },
   pending: {
     label: "Pending",
@@ -42,12 +47,12 @@ export const statusConfig = {
   resolved: {
     label: TICKET_STATUS_LABELS.resolved,
     icon: CheckCircle,
-    className: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+    className: TICKET_STATUS_STYLES.resolved.badge
   },
   closed: {
     label: TICKET_STATUS_LABELS.closed,
     icon: XCircle,
-    className: "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+    className: TICKET_STATUS_STYLES.validated.badge
   },
   cancelled: {
     label: "Cancelled",
@@ -129,25 +134,27 @@ interface StatusBadgeProps {
   status: keyof typeof statusConfig
   showIcon?: boolean
   className?: string
+  resolutionConfirmed?: boolean
 }
 
-export function StatusBadge({ status, showIcon = true, className }: StatusBadgeProps) {
+export function StatusBadge({ status, showIcon = true, className, resolutionConfirmed = false }: StatusBadgeProps) {
   const config = statusConfig[status]
   if (!config) return null
 
   const Icon = config.icon
+  const isValidated = isTicketResolutionValidated(status, resolutionConfirmed)
 
   return (
     <Badge 
       variant="outline" 
       className={cn(
         "text-xs h-5 px-2 font-medium flex items-center gap-1",
-        config.className,
+        isValidated ? TICKET_STATUS_STYLES.validated.badge : config.className,
         className
       )}
     >
       {showIcon && <Icon className="w-3 h-3" />}
-      {config.label}
+      {isValidated ? "Validé" : config.label}
     </Badge>
   )
 }
@@ -214,12 +221,13 @@ interface TicketBadgesProps {
   priority: keyof typeof priorityConfig
   showIcons?: boolean
   className?: string
+  resolutionConfirmed?: boolean
 }
 
-export function TicketBadges({ status, priority, showIcons = true, className }: TicketBadgesProps) {
+export function TicketBadges({ status, priority, showIcons = true, className, resolutionConfirmed = false }: TicketBadgesProps) {
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      <StatusBadge status={status} showIcon={showIcons} />
+      <StatusBadge status={status} showIcon={showIcons} resolutionConfirmed={resolutionConfirmed} />
       <PriorityBadge priority={priority} showIcon={showIcons} />
     </div>
   )

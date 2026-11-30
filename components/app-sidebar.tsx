@@ -39,10 +39,10 @@ import {
   X,
   FileWarning,
   UserRound,
+  Headset,
 } from "lucide-react"
 import Link from "next/link"
 
-import { NavUser } from "@/components/nav-user"
 import { Label } from "@/components/ui/label"
 import {
   Sidebar,
@@ -71,6 +71,7 @@ import {
 import Image from "next/image"
 import { TicketCreateDialog } from "./ticket-create-dialog"
 import { getCategories } from "@/app/dashboard/tickets/_actions"
+import { isTicketResolutionValidated } from "@/shared/ticket-status"
 // import { getUserDisplayName, getUserInitials } from "@/app/dashboard/_actions"
 
 // Helper function to get appropriate icon based on name
@@ -125,6 +126,13 @@ const getNavigationData = (userRole: string = 'user') => {
       icon: TicketIcon, // More specific to ticket system
       isActive: false,
       roles: ['admin', 'agent', 'user', 'manager'] // All roles can see tickets
+    },
+    {
+      title: "Calendrier",
+      url: "/dashboard/calendar",
+      icon: Calendar,
+      isActive: false,
+      roles: ['admin', 'agent', 'user', 'manager']
     },
     {
       title: "Stock",
@@ -334,73 +342,53 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
   return (
     <Sidebar
       collapsible="icon"
-      className="overflow-hidden border-r border-slate-200/80 bg-slate-50/70 shadow-[4px_0_18px_-14px_rgba(15,23,42,0.25)] *:data-[sidebar=sidebar]:flex-row"
+      className="overflow-hidden border-r-0 bg-[#14214A] *:data-[sidebar=sidebar]:flex-row"
       {...props}
     >
-      {/* This is the first sidebar */}
-      {/* We disable collapsible and adjust width to icon. */}
-      {/* This will make the sidebar appear as icons. */}
+      {/* First sidebar: main navigation (fixed 220px) */}
       <Sidebar
         collapsible="none"
-        className={`${isMobile ? "w-full!" : "w-[calc(var(--sidebar-width-icon)+1px)]!"} border-r border-slate-200/80 bg-white`}
+        className={`${isMobile ? "w-full!" : "w-[220px]!"} shrink-0 border-r-0 bg-[#14214A] text-white`}
       >
-        <SidebarHeader className={isMobile ? "px-4 pb-4 pt-5" : "px-1.5 pb-2 pt-3"}>
-          <div className="flex items-center justify-between gap-2">
-            <SidebarMenu className={isMobile ? "min-w-0 flex-1" : undefined}>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  size="lg"
-                  asChild
-                  className={isMobile
-                    ? "h-12 w-full justify-start gap-3 rounded-xl px-2 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700"
-                    : "mx-auto size-11 justify-center rounded-xl p-1 transition-colors duration-200 hover:bg-blue-50 hover:text-blue-700"}
-                >
-                  <Link href="/dashboard" aria-label="Retour au tableau de bord">
-                    <Image
-                      src="/favicon.ico"
-                      alt=""
-                      width={32}
-                      height={32}
-                      unoptimized
-                      className="size-8 shrink-0 object-contain"
-                    />
-                    {isMobile && (
-                        <span className="truncate text-sm font-semibold tracking-tight text-slate-800">
-                        Gestion des tickets
-                      </span>
-                    )}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+        <SidebarHeader className="gap-0 p-0">
+          <div className="flex items-center justify-between gap-2 px-4 py-5">
+            <Link
+              href="/dashboard"
+              aria-label="Retour au tableau de bord"
+              className="flex h-14 min-w-0 flex-1 items-center justify-center transition-transform duration-150 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6DFF]"
+            >
+              <Image
+                src="/logo/sofimed-min.png"
+                alt="SOFIMED"
+                width={150}
+                height={60}
+                priority
+                className="h-full w-auto max-w-full object-contain"
+              />
+            </Link>
             {isMobile && (
               <button
                 type="button"
                 onClick={() => setOpenMobile(false)}
                 aria-label="Fermer la navigation"
-                className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6DFF]"
               >
                 <X className="size-5" strokeWidth={1.75} />
               </button>
             )}
           </div>
+          <div className="mx-4 border-t border-white/10" />
         </SidebarHeader>
-        <SidebarContent className={isMobile ? "px-3 py-3" : "py-3"}>
-          <SidebarGroup className={isMobile ? "px-1 py-0" : "px-1.5 py-0 md:px-1.5"}>
+        <SidebarContent className="gap-0 py-4">
+          <SidebarGroup className="p-0 pr-3">
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {navMain.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
-                      tooltip={isMobile ? undefined : {
-                        children: item.title,
-                        hidden: false,
-                      }}
                       asChild
                       isActive={activeItem?.title === item.title}
-                    className={`${isMobile
-                        ? "h-11 w-full justify-start gap-3 rounded-xl px-3"
-                        : "relative mx-auto size-11 justify-center rounded-xl px-0"} text-slate-500 hover:bg-slate-100 hover:text-slate-900 data-[active=true]:bg-blue-50 data-[active=true]:text-blue-700 data-[active=true]:ring-blue-100 transition-all duration-200 ease-out focus-visible:ring-2 focus-visible:ring-blue-500/30 active:[&>svg]:scale-125 data-[active=true]:font-semibold data-[active=true]:shadow-sm data-[active=true]:ring-1 [&>svg]:!size-5 [&>svg]:rounded-md [&>svg]:stroke-[1.8] [&>svg]:transition-transform [&>svg]:duration-150 data-[active=true]:[&>svg]:!size-5`}
+                      className="h-10 w-full justify-start gap-3 rounded-l-none rounded-r-full px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#1A6DFF] data-[active=true]:bg-[#1A6DFF] data-[active=true]:font-medium data-[active=true]:text-white data-[active=true]:hover:bg-[#1A6DFF] [&>svg]:size-5 [&>svg]:stroke-[1.8]"
                     >
                       <Link
                         href={item.url}
@@ -417,9 +405,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                         }}
                       >
                         <item.icon />
-                        <span className={isMobile ? "truncate text-sm font-medium" : "sr-only"}>
-                          {item.title}
-                        </span>
+                        <span className="truncate">{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -427,14 +413,21 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+
+          <div className="mx-3 mt-6 rounded-xl bg-white/5 p-4 text-center">
+            <Headset className="mx-auto size-8 text-[#1A6DFF]" strokeWidth={1.75} aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-white">Une question ?</p>
+            <p className="mt-1 text-xs text-white/70">Notre équipe est là pour vous aider.</p>
+            <Link
+              href="/dashboard/tickets?create=1"
+              className="mt-3 block rounded-lg border border-[#1A6DFF] px-2 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1A6DFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6DFF]"
+            >
+              Contacter le support →
+            </Link>
+          </div>
         </SidebarContent>
-        <SidebarFooter className={isMobile ? "border-t border-slate-200 px-4 py-3" : "border-t border-slate-200 px-1.5 py-3"}>
-          <NavUser user={{
-            name: userProfile?.full_name || userProfile?.email || data.user.name,
-            email: userProfile?.email || data.user.email,
-            avatar: userProfile?.avatar_url || data.user.avatar,
-            role: userProfile?.role || undefined,
-          }} />
+        <SidebarFooter className="p-4">
+          <p className="text-center text-xs text-white/50">SOFIMED © 2026</p>
         </SidebarFooter>
       </Sidebar>
 
@@ -511,7 +504,9 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                               {ticket.creator_name || 'Unknown User'}
                             </span>
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
-                              {isTicketStatus(ticket.status)
+                              {isTicketResolutionValidated(ticket.status, ticket.resolution_confirmed === true)
+                                ? "Validé"
+                                : isTicketStatus(ticket.status)
                                 ? statusConfig[ticket.status].label
                                 : ticket.status}
                             </span>
@@ -539,6 +534,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                                 status={ticket.status}
                                 priority={ticket.priority}
                                 showIcons={true}
+                                resolutionConfirmed={ticket.resolution_confirmed}
                                 className="gap-2"
                               />
                             )}

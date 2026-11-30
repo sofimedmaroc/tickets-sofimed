@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { revalidatePath } from "next/cache"
 import { v4 as uuidv4 } from 'uuid'
 import sharp from 'sharp'
+import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 
 type ActionState = {
   error?: string
@@ -84,6 +85,8 @@ async function optimizeAndUploadUserImage(
 
 export async function createUser(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
+    const actor = await getCurrentUserProfile()
+    if (actor?.role !== "admin") return { error: "Seul un administrateur peut créer un utilisateur." }
     // Generate a new UUID for the user
     const userId = uuidv4()
     
@@ -315,6 +318,8 @@ export async function getUserForPasswordReset(userId: string) {
  */
 export async function updateUser(userId: string, formData: FormData): Promise<ActionState> {
   try {
+    const actor = await getCurrentUserProfile()
+    if (actor?.role !== "admin") return { error: "Seul un administrateur peut modifier un utilisateur." }
     const fullName = formData.get("full_name") as string
     const department = formData.get("department") as string
     const subsidiary = formData.get("subsidiary") as string

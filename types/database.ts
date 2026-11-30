@@ -163,7 +163,7 @@ export interface Ticket {
   title: string
   description: string
   priority: 'low' | 'medium' | 'high' | 'urgent'
-  status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed' | 'cancelled'
+  status: 'open' | 'in_progress' | 'processing' | 'pending' | 'resolved' | 'closed' | 'cancelled'
   category: string
   subcategory?: string
   ticket_type: 'request' | 'incident' | 'problem' | 'change'
@@ -194,7 +194,7 @@ export interface TicketInsert {
   title: string
   description: string
   priority?: 'low' | 'medium' | 'high' | 'urgent'
-  status?: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed' | 'cancelled'
+  status?: 'open' | 'in_progress' | 'processing' | 'pending' | 'resolved' | 'closed' | 'cancelled'
   category: string
   subcategory?: string
   ticket_type?: 'request' | 'incident' | 'problem' | 'change'
@@ -214,7 +214,7 @@ export interface TicketUpdate {
   title?: string
   description?: string
   priority?: 'low' | 'medium' | 'high' | 'urgent'
-  status?: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed' | 'cancelled'
+  status?: 'open' | 'in_progress' | 'processing' | 'pending' | 'resolved' | 'closed' | 'cancelled'
   category?: string
   subcategory?: string
   ticket_type?: 'request' | 'incident' | 'problem' | 'change'
@@ -393,6 +393,7 @@ export const TicketPriority = {
 export const TicketStatus = {
   OPEN: 'open',
   IN_PROGRESS: 'in_progress',
+  PROCESSING: 'processing',
   PENDING: 'pending',
   RESOLVED: 'resolved',
   CLOSED: 'closed',

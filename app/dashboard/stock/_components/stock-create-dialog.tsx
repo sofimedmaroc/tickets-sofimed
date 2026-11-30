@@ -187,7 +187,7 @@ export function StockCreateDialog() {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-40 rounded-sm">
+        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-sm">
           <Plus className="h-4 w-4" />
           Ajouter Modèle
         </Button>

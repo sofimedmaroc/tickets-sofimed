@@ -24,6 +24,7 @@ export interface Ticket {
   ticket_number: string
   title: string
   status: string
+  resolution_confirmed?: boolean
   priority: string
   department: string
   subsidiary: string

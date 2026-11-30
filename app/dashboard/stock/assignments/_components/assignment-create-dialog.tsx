@@ -396,7 +396,7 @@ export function AssignmentCreateDialog() {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-46 rounded-sm h-8 text-sm">
+        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-sm">
           <Plus className="h-3 w-3" />
           Attribuer Article
         </Button>

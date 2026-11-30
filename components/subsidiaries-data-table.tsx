@@ -176,7 +176,7 @@ function SubsidiaryEditModal({ subsidiary, onSave }: { subsidiary: Subsidiary; o
           <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm">
             Annuler
           </Button>
-          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm">
+          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-sm">
             Enregistrer
           </Button>
         </DialogFooter>

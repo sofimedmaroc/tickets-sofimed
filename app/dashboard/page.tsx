@@ -7,6 +7,7 @@ import { getEquipmentReports } from "@/app/dashboard/stock/assignments/_actions"
 import UserDashboard from "@/app/dashboard/user-dashboard";
 import { createClient } from "@/utils/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getConfirmedTicketIds } from "@/lib/ticket-confirmations";
 import type { Ticket } from "@/types/database";
 
 export const metadata: Metadata = {
@@ -58,16 +59,21 @@ export default async function DashboardPage() {
       return query;
     };
 
-    const [total, open, inProgress, resolved, closed, recent, ...dailyCounts] =
+    const [total, open, inProgress, processing, resolvedTickets, closed, recent, ...dailyCounts] =
       await Promise.all([
         ticketCount(),
         ticketCount("open"),
         ticketCount("in_progress"),
-        ticketCount("resolved"),
+        ticketCount("processing"),
+        supabase
+          .from("tickets")
+          .select("id")
+          .eq("created_by", user.id)
+          .eq("status", "resolved"),
         ticketCount("closed"),
         supabase
           .from("tickets")
-          .select("id, ticket_number, title, category, priority, status, created_at")
+          .select("id, ticket_number, title, category, priority, status, created_at, due_date")
           .eq("created_by", user.id)
           .order("created_at", { ascending: false })
           .limit(50),
@@ -85,7 +91,8 @@ export default async function DashboardPage() {
       total.error,
       open.error,
       inProgress.error,
-      resolved.error,
+      processing.error,
+      resolvedTickets.error,
       closed.error,
       recent.error,
       ...dailyCounts.map((result) => result.error),
@@ -104,7 +111,7 @@ export default async function DashboardPage() {
       );
     }
 
-    const tickets: Pick<
+    const recentTickets: Pick<
       Ticket,
       | "id"
       | "ticket_number"
@@ -113,7 +120,31 @@ export default async function DashboardPage() {
       | "priority"
       | "status"
       | "created_at"
+      | "due_date"
     >[] = recent.data ?? [];
+    const resolvedIds = (resolvedTickets.data ?? []).map((ticket) => ticket.id);
+    const ticketIds = recentTickets.map((ticket) => ticket.id);
+    let confirmedIds: Set<string>;
+    try {
+      confirmedIds = await getConfirmedTicketIds([...new Set([...ticketIds, ...resolvedIds])]);
+    } catch (confirmationError) {
+      console.error("Error loading user ticket confirmations:", confirmationError);
+      return (
+        <UserDashboard
+          user={{
+            name: userProfile.full_name || userProfile.email || "Utilisateur",
+            avatarUrl: userProfile.avatar_url || null,
+          }}
+          error="Impossible de charger la validation de vos tickets. Veuillez réessayer plus tard."
+        />
+      );
+    }
+
+    const validatedResolved = resolvedIds.filter((id) => confirmedIds.has(id)).length;
+    const tickets = recentTickets.map((ticket) => ({
+      ...ticket,
+      resolution_confirmed: confirmedIds.has(ticket.id),
+    }));
 
     return (
       <UserDashboard
@@ -124,8 +155,10 @@ export default async function DashboardPage() {
         data={{
           total: total.count ?? 0,
           open: open.count ?? 0,
-          inProgress: inProgress.count ?? 0,
-          resolved: (resolved.count ?? 0) + (closed.count ?? 0),
+          pendingTreatment: inProgress.count ?? 0,
+          processing: processing.count ?? 0,
+          awaitingValidation: resolvedIds.length - validatedResolved,
+          validated: validatedResolved + (closed.count ?? 0),
           tickets,
           trend: trendDays.map((item, index) => ({
             day: item.day,
@@ -184,7 +217,6 @@ export default async function DashboardPage() {
       creatorName:
         typeof ticket.creator_name === "string" ? ticket.creator_name : null,
     }));
-  const recentTickets = dashboardTickets.slice(0, 8);
   const todayReports = reports
     .filter((report) => {
       const createdAt = new Date(report.created_at);
@@ -209,7 +241,6 @@ export default async function DashboardPage() {
         email: userProfile.email || "",
       }}
       isAdmin={userProfile.role === "admin"}
-      recentTickets={recentTickets}
       ticketHistory={dashboardTickets}
       todayReports={todayReports}
       stockItemCount={stockItemCount}

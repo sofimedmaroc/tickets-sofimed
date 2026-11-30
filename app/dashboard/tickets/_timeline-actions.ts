@@ -46,6 +46,7 @@ export async function getTicketTimeline(ticketId: string) {
         `)
         .or(`entity_id.eq.${ticketId},metadata->>ticket_id.eq.${ticketId}`)
         .neq('action', 'ticket_resolution_confirmed')
+        .neq('action', 'ticket_status_transition')
         .order('created_at', { ascending: true }),
       
       // 2. Get ticket messages

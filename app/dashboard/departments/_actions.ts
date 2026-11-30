@@ -7,7 +7,7 @@ type ActionState = {
   success?: boolean
   error?: string
   data?: any
-} | null
+}
 
 /**
  * Create a new department

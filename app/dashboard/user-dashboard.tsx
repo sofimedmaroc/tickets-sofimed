@@ -8,11 +8,28 @@ import {
   CircleCheck,
   Clock3,
   FileText,
+  GitBranch,
+  Hourglass,
   Plus,
+  Rocket,
   Search,
   Ticket as TicketIcon,
+  TrendingUp,
+  Wrench,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { TicketStatusTracking } from "@/components/ticketui/ticket-status-tracking";
+import { getTicketStatusStyle, getTicketTrackingStatus } from "@/shared/ticket-status";
 import type { Ticket } from "@/types/database";
 
 type DashboardTicket = Pick<
@@ -24,13 +41,16 @@ type DashboardTicket = Pick<
   | "priority"
   | "status"
   | "created_at"
->;
+  | "due_date"
+> & { resolution_confirmed: boolean };
 
 type DashboardData = {
   total: number;
   open: number;
-  inProgress: number;
-  resolved: number;
+  pendingTreatment: number;
+  processing: number;
+  awaitingValidation: number;
+  validated: number;
   tickets: DashboardTicket[];
   trend: { day: string; count: number }[];
 };
@@ -52,29 +72,22 @@ const shortDateFormat = new Intl.DateTimeFormat("fr-FR", {
   month: "short",
 });
 
-const statusStyles: Record<string, string> = {
-  open: "bg-sky-50 text-sky-700 ring-sky-600/20",
-  in_progress: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  pending: "bg-violet-50 text-violet-700 ring-violet-600/20",
-  resolved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  closed: "bg-slate-100 text-slate-700 ring-slate-500/20",
-  cancelled: "bg-rose-50 text-rose-700 ring-rose-600/20",
-};
-
 const statusLabels: Record<string, string> = {
   open: "Ouvert",
-  in_progress: "En cours",
+  in_progress: "En attente de traitement",
+  processing: "En cours de traitement",
   pending: "En attente",
-  resolved: "En traité",
+  resolved: "En attente de validation",
+  validated: "Validé",
   closed: "Fermé",
   cancelled: "Annulé",
 };
 
 const priorityStyles: Record<string, string> = {
-  low: "text-slate-600",
-  medium: "text-blue-700",
-  high: "text-orange-700",
-  urgent: "text-rose-700",
+  low: "bg-emerald-500",
+  medium: "bg-blue-500",
+  high: "bg-orange-500",
+  urgent: "bg-red-600",
 };
 
 const priorityLabels: Record<string, string> = {
@@ -99,108 +112,57 @@ function SummaryCard({
   value: number;
   hint: string;
   icon: typeof TicketIcon;
-  tone: string;
+  tone: { badge: string; wave: string };
 }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+    <article className="relative overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+      <svg viewBox="0 0 200 60" preserveAspectRatio="none" className={`pointer-events-none absolute bottom-0 right-0 h-14 w-3/5 ${tone.wave}`} aria-hidden="true">
+        <path d="M0 60 C60 58 80 30 125 32 C160 34 175 8 200 4 L200 60 Z" fill="currentColor" opacity="0.1" />
+      </svg>
+      <div className="relative flex items-center gap-4">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-full text-white shadow-md ${tone.badge}`}>
+          <Icon size={24} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-3xl font-bold leading-none tracking-tight text-slate-900">
             {numberFormat.format(value)}
           </p>
+          <p className="mt-1.5 text-[13px] leading-4 text-slate-600">{label}</p>
+          <p className="mt-2.5 text-xs text-slate-400">{hint}</p>
         </div>
-        <span className={`grid size-11 place-items-center rounded-xl ${tone}`}>
-          <Icon size={20} aria-hidden="true" />
-        </span>
       </div>
-      <p className="mt-3 text-xs text-slate-500">{hint}</p>
     </article>
   );
 }
 
 function TicketTrend({ trend }: { trend: DashboardData["trend"] }) {
-  const width = 560;
-  const height = 190;
-  const padding = { top: 16, right: 12, bottom: 30, left: 28 };
-  const maximum = Math.max(1, ...trend.map((item) => item.count));
-  const points = trend.map((item, index) => {
-    const x =
-      padding.left +
-      (index * (width - padding.left - padding.right)) /
-        Math.max(1, trend.length - 1);
-    const y =
-      height -
-      padding.bottom -
-      (item.count / maximum) * (height - padding.top - padding.bottom);
-    return { ...item, x, y };
-  });
-
   return (
     <div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-52 w-full overflow-visible"
+      <div
+        className="h-56 w-full min-w-0"
         role="img"
         aria-label="Évolution quotidienne de vos tickets créés sur les sept derniers jours"
       >
-        {[0, 1, 2, 3].map((line) => {
-          const y =
-            padding.top +
-            (line * (height - padding.top - padding.bottom)) / 3;
-          return (
-            <line
-              key={line}
-              x1={padding.left}
-              x2={width - padding.right}
-              y1={y}
-              y2={y}
-              stroke="#e2e8f0"
-              strokeDasharray="4 5"
-            />
-          );
-        })}
-        {points.length > 1 && (
-          <polyline
-            points={points.map((point) => `${point.x},${point.y}`).join(" ")}
-            fill="none"
-            stroke="#2563eb"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        {trend.length ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={trend} margin={{ top: 8, right: 16, bottom: 0, left: -24 }}>
+              <defs>
+                <linearGradient id="userTicketTrendFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#2563eb" stopOpacity={0.18} />
+                  <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#e2e8f0" vertical={false} />
+              <XAxis dataKey="day" tickFormatter={(day) => shortDateFormat.format(new Date(`${day}T12:00:00`))} tickLine={false} axisLine={false} minTickGap={16} tick={{ fill: "#64748b", fontSize: 11 }} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#64748b", fontSize: 11 }} />
+              <Tooltip labelFormatter={(day) => dateFormat.format(new Date(`${day}T12:00:00`))} contentStyle={{ border: "1px solid #e2e8f0", borderRadius: "12px", fontSize: "12px" }} />
+              <Area type="monotone" dataKey="count" name="Tickets créés" stroke="#2563eb" strokeWidth={2} fill="url(#userTicketTrendFill)" dot={{ r: 4, fill: "#2563eb", stroke: "#fff", strokeWidth: 2 }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="flex h-full items-center justify-center text-sm text-slate-500">Aucune donnée disponible</p>
         )}
-        {points.map((point) => (
-          <g key={point.day}>
-            <circle
-              cx={point.x}
-              cy={point.y}
-              r="4"
-              fill="white"
-              stroke="#2563eb"
-              strokeWidth="2.5"
-            />
-            <text
-              x={point.x}
-              y={height - 7}
-              textAnchor="middle"
-              className="fill-slate-500 text-[10px]"
-            >
-              {shortDateFormat.format(new Date(`${point.day}T12:00:00`))}
-            </text>
-          </g>
-        ))}
-        {points.length === 0 && (
-          <text
-            x={width / 2}
-            y={height / 2}
-            textAnchor="middle"
-            className="fill-slate-500 text-xs"
-          >
-            Aucune donnée disponible
-          </text>
-        )}
-      </svg>
+      </div>
       <p className="sr-only">
         {trend.map((item) => `${item.day} : ${item.count} tickets`).join(". ")}
       </p>
@@ -221,8 +183,11 @@ export default function UserDashboard({
 
   const filteredTickets = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("fr");
-    return (data?.tickets ?? []).filter((ticket) => {
-      const matchesStatus = status === "all" || ticket.status === status;
+    return (data?.tickets ?? []).map((ticket) => ({
+      ...ticket,
+      displayStatus: getTicketTrackingStatus(ticket.status, ticket.resolution_confirmed),
+    })).filter((ticket) => {
+      const matchesStatus = status === "all" || ticket.displayStatus === status;
       const matchesSearch =
         !query ||
         [
@@ -253,28 +218,23 @@ export default function UserDashboard({
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 p-6 text-white shadow-lg sm:p-9">
-        <div className="absolute -right-10 -top-20 size-64 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-medium text-blue-100">Espace support</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Bonjour {getFirstName(user.name)} 👋
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">
-              Retrouvez vos demandes et suivez leur avancement en un seul endroit.
-            </p>
+    <main className="mx-auto w-full max-w-[1600px] space-y-4 bg-slate-50 p-4 sm:p-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <TicketIcon size={44} className="shrink-0 -rotate-12 fill-blue-600 text-white drop-shadow" strokeWidth={1.5} aria-hidden="true" />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Suivi de mes tickets</h1>
+            <p className="text-sm text-slate-500">Bonjour {getFirstName(user.name)}, retrouvez vos demandes et suivez leur avancement.</p>
           </div>
-          <Link
-            href="/dashboard/tickets?create=1"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-700"
-          >
-            <Plus size={18} aria-hidden="true" />
-            Nouveau ticket
-          </Link>
         </div>
-      </section>
+        <Link
+          href="/dashboard/tickets?create=1"
+          className="inline-flex h-9 w-fit shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:h-8"
+        >
+          <Plus size={18} aria-hidden="true" />
+          Nouveau ticket
+        </Link>
+      </header>
 
       {error ? (
         <section
@@ -293,73 +253,61 @@ export default function UserDashboard({
         </section>
       ) : data ? (
         <>
-          <section aria-label="Résumé de mes tickets" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard
-              label="Total des tickets"
-              value={data.total}
-              hint="Toutes vos demandes"
-              icon={TicketIcon}
-              tone="bg-blue-50 text-blue-700"
-            />
-            <SummaryCard
-              label="Tickets ouverts"
-              value={data.open}
-              hint="En attente de prise en charge"
-              icon={FileText}
-              tone="bg-sky-50 text-sky-700"
-            />
-            <SummaryCard
-              label="Tickets en cours"
-              value={data.inProgress}
-              hint="Pris en charge par le support"
-              icon={Clock3}
-              tone="bg-amber-50 text-amber-700"
-            />
-            <SummaryCard
-              label="Tickets résolus"
-              value={data.resolved}
-              hint="Résolus ou clôturés"
-              icon={CircleCheck}
-              tone="bg-emerald-50 text-emerald-700"
-            />
-          </section>
-
-          <section className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="mb-5">
-                <h2 className="font-semibold text-slate-950">Évolution de vos tickets</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Demandes créées au cours des 7 derniers jours
-                </p>
-              </div>
-              <TicketTrend trend={data.trend} />
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
-              <div>
-                <span className="grid size-11 place-items-center rounded-xl bg-white text-blue-700 shadow-sm">
-                  <TicketIcon size={20} aria-hidden="true" />
-                </span>
-                <h2 className="mt-4 text-lg font-semibold text-slate-950">
-                  Besoin d’aide ?
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Décrivez votre demande et notre équipe vous répondra dès que possible.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/tickets?create=1"
-                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900"
-              >
-                Créer une demande <ArrowRight size={16} aria-hidden="true" />
-              </Link>
+          <section aria-label="Résumé de mes tickets">
+            <h2 className="mb-3 text-sm font-bold text-slate-800">Statistiques de mes tickets</h2>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <SummaryCard
+                label="Total des tickets"
+                value={data.total}
+                hint="Toutes vos demandes"
+                icon={TicketIcon}
+                tone={{ badge: "bg-slate-600", wave: "text-slate-500" }}
+              />
+              <SummaryCard
+                label="Tickets ouverts"
+                value={data.open}
+                hint="Demandes envoyées au support"
+                icon={FileText}
+                tone={{ badge: "bg-blue-500", wave: "text-blue-500" }}
+              />
+              <SummaryCard
+                label="En attente de traitement"
+                value={data.pendingTreatment}
+                hint="Prises en compte, pas encore traitées"
+                icon={Clock3}
+                tone={{ badge: "bg-orange-500", wave: "text-orange-500" }}
+              />
+              <SummaryCard
+                label="En cours de traitement"
+                value={data.processing}
+                hint="Traitées actuellement par le support"
+                icon={Wrench}
+                tone={{ badge: "bg-violet-500", wave: "text-violet-500" }}
+              />
+              <SummaryCard
+                label="En attente de validation"
+                value={data.awaitingValidation}
+                hint="À valider par vos soins"
+                icon={Hourglass}
+                tone={{ badge: "bg-yellow-500", wave: "text-yellow-500" }}
+              />
+              <SummaryCard
+                label="Tickets validés"
+                value={data.validated}
+                hint="Traitement validé"
+                icon={CircleCheck}
+                tone={{ badge: "bg-green-600", wave: "text-green-600" }}
+              />
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
             <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
               <div>
-                <h2 className="font-semibold text-slate-950">Tickets récents</h2>
+                <h2 className="flex items-center gap-2.5 text-base font-bold text-slate-900">
+                  <TicketIcon size={20} className="text-blue-600" aria-hidden="true" />
+                  Tickets récents
+                </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Consultez et suivez vos dernières demandes.
                 </p>
@@ -452,20 +400,42 @@ export default function UserDashboard({
                             {ticket.title}
                           </td>
                           <td className="px-5 py-4 text-slate-600">{ticket.category}</td>
-                          <td className={`px-5 py-4 font-medium ${priorityStyles[ticket.priority] ?? "text-slate-600"}`}>
-                            {priorityLabels[ticket.priority] ?? ticket.priority}
+                          <td className="px-5 py-4 text-slate-700">
+                            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                              <span className={`size-2.5 rounded-full ${priorityStyles[ticket.priority] ?? "bg-slate-400"}`} aria-hidden="true" />
+                              {priorityLabels[ticket.priority] ?? ticket.priority}
+                            </span>
                           </td>
                           <td className="px-5 py-4">
                             <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${statusStyles[ticket.status] ?? "bg-slate-100 text-slate-700 ring-slate-500/20"}`}
+                              className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${getTicketStatusStyle(ticket.displayStatus).badge}`}
                             >
-                              {statusLabels[ticket.status] ?? ticket.status}
+                              {statusLabels[ticket.displayStatus] ?? ticket.displayStatus}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-5 py-4 text-slate-500">
                             {dateFormat.format(new Date(ticket.created_at))}
                           </td>
                           <td className="px-5 py-4 text-right">
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <button type="button" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:border-blue-200 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Suivi du ticket ${ticket.ticket_number}`}>
+                                  <GitBranch size={14} aria-hidden="true" /> Suivi du ticket
+                                </button>
+                              </DialogTrigger>
+                              <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 shadow-2xl sm:max-w-3xl">
+                                <DialogHeader className="rounded-t-2xl border-slate-100 bg-white pr-12">
+                                  <DialogTitle className="flex items-center gap-2.5 text-lg text-slate-900">
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><GitBranch className="size-4" aria-hidden="true" /></span>
+                                    Suivi du ticket
+                                  </DialogTitle>
+                                  <DialogDescription className="break-words pl-0 text-slate-500 sm:pl-[46px]">
+                                    <span className="font-semibold text-slate-700">{ticket.ticket_number}</span> · {ticket.title}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <TicketStatusTracking ticketId={ticket.id} status={ticket.status} confirmed={ticket.resolution_confirmed} />
+                              </DialogContent>
+                            </Dialog>
                             <Link
                               href={`/dashboard/tickets/${ticket.id}`}
                               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
@@ -509,6 +479,37 @@ export default function UserDashboard({
                 </div>
               </>
             )}
+          </section>
+
+          <section className="grid gap-4 xl:grid-cols-12">
+            <div className="min-w-0 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5 xl:col-span-8">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2.5 text-base font-bold text-slate-900">
+                  <TrendingUp size={20} className="text-blue-600" aria-hidden="true" />
+                  Évolution de vos tickets
+                </h2>
+                <span className="text-xs text-slate-500">Demandes créées sur 7 jours</span>
+              </div>
+              <TicketTrend trend={data.trend} />
+            </div>
+
+            <div className="relative flex min-h-44 items-center overflow-hidden rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-50 p-6 xl:col-span-4">
+              <svg viewBox="0 0 400 80" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full text-blue-300" aria-hidden="true">
+                <path d="M0 80 C80 20 150 70 230 45 C300 22 350 40 400 15 L400 80 Z" fill="currentColor" opacity="0.3" />
+              </svg>
+              <div className="relative flex items-start gap-3">
+                <Rocket size={30} className="shrink-0 text-blue-600" aria-hidden="true" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Besoin d’aide ?</h2>
+                  <p className="mt-1.5 text-sm text-slate-600">
+                    Décrivez votre demande et notre équipe vous répondra dès que possible.
+                  </p>
+                  <Link href="/dashboard/tickets?create=1" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900">
+                    Créer une demande <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </div>
           </section>
         </>
       ) : null}

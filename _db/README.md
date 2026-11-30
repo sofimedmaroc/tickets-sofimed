@@ -97,6 +97,11 @@ Execute the SQL files in this order:
 4. `04_comments.sql` - Chat/messaging
 5. `05_chat_enhancements.sql` - Chat features
 
+For an existing deployment, apply `22_ticket_status_tracking.sql` before deploying
+the ticket status tracking application changes. It adds the `processing` status
+and records subsequent status transitions atomically in `logs`. Earlier changes
+are not reconstructed when their actor cannot be verified.
+
 ## 📱 Chat Interface Support
 
 The schema is designed to support a chat-like interface similar to modern messaging apps:

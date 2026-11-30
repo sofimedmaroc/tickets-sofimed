@@ -9,6 +9,7 @@ type ActionState = {
   success?: boolean
   data?: any
 } | null
+type ActionResult = Exclude<ActionState, null>
 
 /**
  * Helper function to get current authenticated user ID
@@ -193,7 +194,7 @@ export async function createStockAssignment(state: ActionState, formData: FormDa
 /**
  * Update a stock assignment
  */
-export async function updateStockAssignment(assignmentId: string, formData: FormData): Promise<ActionState> {
+export async function updateStockAssignment(assignmentId: string, formData: FormData): Promise<ActionResult> {
   try {
     const serialNumber = formData.get("serial_number") as string
     const imei1 = formData.get("imei_1") as string

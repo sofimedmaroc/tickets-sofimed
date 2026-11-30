@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import {
   X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
-  ArrowRight, Crown, Loader, Trash2
+  ArrowRight, CalendarDays, Crown, Loader, Trash2
 } from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
 import { 
@@ -52,9 +52,10 @@ interface TicketHeaderProps {
   ticketId: string
   title: string
   createdAt: string
-  status: "open" | "closed" | "pending" | "resolved" | "in_progress" | "cancelled"
+  status: "open" | "closed" | "pending" | "resolved" | "in_progress" | "processing" | "cancelled"
   priority: "low" | "medium" | "high" | "urgent"
   department: "support" | "sales" | "hr" | "marketing" | "engineering" | "finance" | "security" | "general"
+  resolutionConfirmed?: boolean
   activeTab: string
   onTabChange: (tab: string) => void
   createdBy?: string // Add creator ID to identify who created the ticket
@@ -68,6 +69,7 @@ export function TicketHeader({
   status,
   priority,
   department,
+  resolutionConfirmed = false,
   activeTab,
   onTabChange,
   createdBy,
@@ -218,28 +220,33 @@ export function TicketHeader({
     : null
 
   return (
-    <div className="border-b p-4 bg-sidebar rounded-lg border border-gray-400/50">
-      <div className="flex items-start gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
-            <span className="text-sm text-gray-400">•</span>
-            <span className="text-sm text-gray-500">{createdAt}</span>
+    <div className="rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:px-5">
+      <div className="min-w-0 space-y-4">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              {createdAt}
+            </span>
           </div>
 
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <StatusBadge status={status} />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  status={status}
+                  resolutionConfirmed={resolutionConfirmed}
+                  className="h-7 rounded-md px-2.5"
+                />
                 {currentWorkStatus && nextWorkStatus && (
                   <>
-                    <ArrowRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                     {isAdmin() ? (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-7 px-2 text-xs"
+                        className="h-7 rounded-md px-2 text-xs"
                         onClick={() => handleStatusChange(currentWorkStatus)}
                         disabled={isUpdatingStatus}
                         aria-label={`Passer le statut à ${TICKET_STATUS_LABELS[nextWorkStatus]}`}
@@ -250,30 +257,30 @@ export function TicketHeader({
                         {TICKET_STATUS_LABELS[nextWorkStatus]}
                       </Button>
                     ) : (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-muted-foreground">
                         {TICKET_STATUS_LABELS[nextWorkStatus]}
                       </span>
                     )}
                   </>
                 )}
-                <PriorityBadge priority={priority} />
-                <DepartmentBadge department={department} />
+                <PriorityBadge priority={priority} className="h-7 rounded-md px-2.5" />
+                <DepartmentBadge department={department} className="h-7 rounded-md px-2.5" />
               </div>
 
               {/* View Tabs */}
               <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
-                <TabsList className="grid w-fit grid-cols-2 h-8">
-                  <TabsTrigger value="conversation" className="h-6 px-2 text-xs cursor-pointer">
-                    <MessageSquare className="h-3 w-3" /> Messages
+                <TabsList aria-label="Vues du ticket" className="h-9 w-fit rounded-lg border border-border bg-muted/60 p-1">
+                  <TabsTrigger value="conversation" className="h-7 cursor-pointer px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                    <MessageSquare className="size-3.5" /> Messages
                   </TabsTrigger>
-                  <TabsTrigger value="timeline" className="h-6 px-2 text-xs cursor-pointer">
-                    <GitBranch className="h-3 w-3" /> Chronologie
+                  <TabsTrigger value="timeline" className="h-7 cursor-pointer px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+                    <GitBranch className="size-3.5" /> Chronologie
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:ml-auto">
               {/* Delete Button - Only for Admin Users */}
               {canDeleteTicket() && (
                 <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
@@ -281,7 +288,7 @@ export function TicketHeader({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer flex items-center gap-1"
+                      className="h-9 cursor-pointer gap-1.5 rounded-lg px-2.5 text-xs text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
                       disabled={isDeleting || isUpdatingStatus}
                       title="Supprimer le ticket"
                     >
@@ -290,7 +297,7 @@ export function TicketHeader({
                       ) : (
                         <Trash2 className="h-4 w-4" />
                       )}
-                      <span className="ml-1 text-xs hidden sm:inline">Supprimer</span>
+                      <span>Supprimer</span>
                     </Button>
                   </DialogTrigger>
                 <DialogContent showCloseButton={false} className="max-w-md">
@@ -300,9 +307,9 @@ export function TicketHeader({
                       Supprimer le ticket
                     </DialogTitle>
                     <DialogDescription className="space-y-3 pt-2">
-                      <p className="text-gray-700">Cette action est <span className="font-semibold text-red-600">irréversible</span>. Le ticket et tous ses messages seront définitivement supprimés.</p>
-                      <div className="bg-gray-50 p-3 rounded-md border">
-                        <p className="text-sm text-gray-600 space-y-1">
+                      <p className="text-foreground">Cette action est <span className="font-semibold text-red-600 dark:text-red-400">irréversible</span>. Le ticket et tous ses messages seront définitivement supprimés.</p>
+                      <div className="rounded-md border bg-muted/50 p-3">
+                        <p className="space-y-1 text-sm text-muted-foreground">
                           <span className="block"><strong>Ticket :</strong> <span className="font-mono text-red-600">{title}</span></span>
                           <span className="block"><strong>Créé le :</strong> {createdAt}</span>
                           <span className="block"><strong>Statut :</strong> <span className="font-semibold">{status}</span></span>
@@ -315,7 +322,6 @@ export function TicketHeader({
                       variant="outline"
                       onClick={() => setShowDeleteDialog(false)}
                       disabled={isDeleting}
-                      className="bg-white"
                     >
                       Annuler
                     </Button>
@@ -343,21 +349,26 @@ export function TicketHeader({
 
               {/* Ticket Participants */}
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600 font-medium">Participants :</span>
+                <span className="text-xs font-medium text-muted-foreground">Participants</span>
 
                 {isLoading ? (
                   <div className="flex gap-1">
                     {[1, 2, 3].map((i) => (
-                      <div key={i} className="w-6 h-6 bg-gray-200 rounded-full animate-pulse" />
+                      <div key={i} className="h-8 w-8 animate-pulse rounded-full bg-muted" />
                     ))}
                   </div>
                 ) : (
                   <>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 cursor-pointer">
+                        <div tabIndex={0} aria-label={`Voir les ${participants.length} participants`} className="flex cursor-pointer -space-x-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-card">
+                          {participants.length === 0 && (
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                              <Users className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          )}
                           {displayParticipants.map((participant, index) => (
-                            <Avatar key={`${participant.participant_type}-${participant.participant_value}`} className="w-6 h-6">
+                            <Avatar key={`${participant.participant_type}-${participant.participant_value}`} className="h-8 w-8">
                               {participant.participant_type === 'user' && participant.user_avatar ? (
                                 <AvatarImage src={participant.user_avatar} />
                               ) : null}
@@ -371,15 +382,15 @@ export function TicketHeader({
                             </Avatar>
                           ))}
                           {remainingCount > 0 && (
-                            <Avatar className="w-6 h-6">
-                              <AvatarFallback className="bg-gray-500 text-white font-semibold text-xs">
+                            <Avatar className="h-8 w-8">
+                              <AvatarFallback className="bg-muted text-xs font-semibold text-muted-foreground">
                                 +{remainingCount}
                               </AvatarFallback>
                             </Avatar>
                           )}
                         </div>
                       </TooltipTrigger>
-                      <TooltipContent side="bottom" align="end" className="max-w-sm bg-gray-900 border-gray-700 text-white p-4 mt-2">
+                      <TooltipContent side="bottom" align="end" className="mt-2 max-h-[60vh] max-w-[calc(100vw-2rem)] overflow-y-auto border-gray-700 bg-gray-900 p-4 text-white sm:max-w-sm">
                         <div className="space-y-3">
                           <div className="pb-2 border-b border-gray-700">
                             <div className="font-semibold text-white">Ticket Participants</div>
@@ -433,7 +444,7 @@ export function TicketHeader({
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-6 w-6 p-0 opacity-0 group-hover/participant:opacity-100 transition-opacity text-gray-400 hover:text-red-400 hover:bg-red-500/10"
+                                    className="h-6 w-6 p-0 text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-400"
                                     onClick={() => handleRemoveParticipant(participant.participant_type, participant.participant_value)}
                                     disabled={removingParticipant === `${participant.participant_type}:${participant.participant_value}`}
                                     title={`Remove ${participant.participant_type === 'user' ? 'user' : participant.participant_type} participant`}
@@ -463,15 +474,15 @@ export function TicketHeader({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-6 w-6 p-0 text-gray-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                      className="h-8 w-8 cursor-pointer rounded-full border border-dashed border-border p-0 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
                       onClick={() => setIsParticipantSelectorOpen(true)}
-                      title="Add participant"
+                      title="Ajouter un participant"
+                      aria-label="Ajouter un participant"
                     >
                       <Plus className="h-4 w-4" />
                     </Button>
                   </>
                 )}
-              </div>
             </div>
           </div>
         </div>

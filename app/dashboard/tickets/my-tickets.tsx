@@ -6,6 +6,7 @@ import { ArrowRight, Plus, Search, Ticket as TicketIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { Ticket } from "@/types/database";
 import { TicketCreateDialog } from "@/components/ticket-create-dialog";
+import { getTicketStatusStyle, getTicketTrackingStatus } from "@/shared/ticket-status";
 
 type UserTicket = Pick<
   Ticket,
@@ -16,7 +17,7 @@ type UserTicket = Pick<
   | "priority"
   | "status"
   | "created_at"
->;
+> & { resolution_confirmed: boolean };
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat("fr-FR", {
@@ -26,19 +27,13 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
 });
 const statusNames: Record<string, string> = {
   open: "Ouvert",
-  in_progress: "En cours",
+  in_progress: "En attente de traitement",
+  processing: "En cours de traitement",
   pending: "En attente",
-  resolved: "En traité",
+  resolved: "En attente de validation",
+  validated: "Validé",
   closed: "Fermé",
   cancelled: "Annulé",
-};
-const statusColors: Record<string, string> = {
-  open: "bg-sky-50 text-sky-700 ring-sky-600/20",
-  in_progress: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  pending: "bg-violet-50 text-violet-700 ring-violet-600/20",
-  resolved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  closed: "bg-slate-100 text-slate-700 ring-slate-500/20",
-  cancelled: "bg-rose-50 text-rose-700 ring-rose-600/20",
 };
 const priorityNames: Record<string, string> = {
   low: "Basse",
@@ -68,8 +63,11 @@ export default function MyTickets({
 
   const filteredTickets = useMemo(() => {
     const search = query.trim().toLocaleLowerCase("fr");
-    return tickets.filter((ticket) => {
-      const statusMatches = status === "all" || ticket.status === status;
+    return tickets.map((ticket) => ({
+      ...ticket,
+      displayStatus: getTicketTrackingStatus(ticket.status, ticket.resolution_confirmed),
+    })).filter((ticket) => {
+      const statusMatches = status === "all" || ticket.displayStatus === status;
       const searchMatches =
         !search ||
         [ticket.ticket_number, ticket.title, ticket.category].some((value) =>
@@ -184,8 +182,8 @@ export default function MyTickets({
                         {priorityNames[ticket.priority] ?? ticket.priority}
                       </td>
                       <td className="px-5 py-4">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${statusColors[ticket.status] ?? "bg-slate-100 text-slate-700 ring-slate-500/20"}`}>
-                          {statusNames[ticket.status] ?? ticket.status}
+                        <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${getTicketStatusStyle(ticket.displayStatus).badge}`}>
+                          {statusNames[ticket.displayStatus] ?? ticket.displayStatus}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-slate-500">

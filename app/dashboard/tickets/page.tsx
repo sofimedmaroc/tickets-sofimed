@@ -6,6 +6,7 @@ import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 import { redirect } from 'next/navigation'
 import MyTickets from './my-tickets'
 import type { Ticket } from '@/types/database'
+import { getConfirmedTicketIds } from '@/lib/ticket-confirmations'
 
 export const metadata: Metadata = {
   title: 'Tickets',
@@ -24,10 +25,17 @@ export default async function TicketsPage({
   const { create } = await searchParams
 
   if (profile.role !== 'admin' && profile.role !== 'manager') {
-    const tickets = await getTickets()
+    const tickets: Ticket[] = await getTickets()
+    const confirmedIds = await getConfirmedTicketIds(
+      tickets.filter((ticket) => ticket.status === 'resolved' || ticket.status === 'closed')
+        .map((ticket) => ticket.id),
+    )
     return (
       <MyTickets
-        tickets={tickets as Ticket[]}
+        tickets={tickets.map((ticket) => ({
+          ...ticket,
+          resolution_confirmed: confirmedIds.has(ticket.id),
+        }))}
         categories={Categories || []}
         defaultOpen={create === '1'}
       />

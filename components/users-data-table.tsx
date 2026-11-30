@@ -320,7 +320,7 @@ function UserEditModal({ user, onSave, subsidiaries, departments }: {
           <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-sm" disabled={isLoading}>
             Annuler
           </Button>
-          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-36 rounded-sm" disabled={isLoading}>
+          <Button type="button" onClick={handleSave} className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-sm" disabled={isLoading}>
             {isLoading ? 'Enregistrement...' : 'Enregistrer'}
           </Button>
         </DialogFooter>

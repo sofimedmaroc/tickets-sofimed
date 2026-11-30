@@ -60,29 +60,38 @@ export async function GET(
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 })
     }
 
+    const stockModel = assignment.stock_models[0]
+    const stockCategory = stockModel?.stock_categories[0]
+    const profile = assignment.profiles[0]
+
+    if (!stockModel || !stockCategory || !profile) {
+      console.error('Assignment is missing joined equipment or user data:', assignmentId)
+      return NextResponse.json({ error: 'Assignment details not found' }, { status: 404 })
+    }
+
     // Sanitize the data for public access
     const publicData = {
       id: assignment.id,
       assignment_number: assignment.assignment_number,
       equipment: {
-        model: assignment.stock_models.model,
-        model_number: assignment.stock_models.model_number,
-        brand: assignment.stock_models.brand,
-        category_name: assignment.stock_models.stock_categories.name,
-        category_icon: assignment.stock_models.stock_categories.icon,
+        model: stockModel.model,
+        model_number: stockModel.model_number,
+        brand: stockModel.brand,
+        category_name: stockCategory.name,
+        category_icon: stockCategory.icon,
         serial_number: assignment.serial_number,
         imei_1: assignment.imei_1,
         imei_2: assignment.imei_2,
         ip_address: assignment.ip_address,
         condition: assignment.condition,
         status: assignment.status,
-        characteristics: assignment.stock_models.characteristics,
-        specifications: assignment.stock_models.specifications
+        characteristics: stockModel.characteristics,
+        specifications: stockModel.specifications
       },
       user: {
-        full_name: assignment.profiles.full_name,
-        email: assignment.profiles.email,
-        role: assignment.profiles.role,
+        full_name: profile.full_name,
+        email: profile.email,
+        role: profile.role,
         department: assignment.department,
         subsidiary: assignment.subsidiary
       },

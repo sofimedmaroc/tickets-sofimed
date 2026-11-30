@@ -41,7 +41,7 @@ interface DashboardLayoutClientProps {
 export default function DashboardLayoutClient({ tickets, userProfile, children }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const isTicketsPage = pathname.includes('tickets')
-  const sidebarWidth = isTicketsPage ? "min(520px, 42vw)" : "64px"
+  const sidebarWidth = isTicketsPage ? "calc(220px + min(520px, 42vw))" : "220px"
   const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
   const [isLoadingLogo, setIsLoadingLogo] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -214,7 +214,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
       style={
         {
           "--sidebar-width": sidebarWidth,
-          "--sidebar-width-icon": "4rem",
+          "--sidebar-width-icon": "220px",
         } as React.CSSProperties
       }
     >

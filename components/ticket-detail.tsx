@@ -418,6 +418,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
           status={ticketData.status || "open"}
           priority={ticketData.priority || "medium"}
           department={ticketData.department || "general"}
+          resolutionConfirmed={Boolean(ticketData.resolution_confirmed_at) || isResolutionConfirmed}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           createdBy={ticketData.created_by}
@@ -434,6 +435,9 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
               isCurrentUserTicketOwner &&
               !isResolutionConfirmed && (
                 <div className="border-t bg-slate-50 px-4 py-4 text-center">
+                  <p className="mb-3 text-sm text-slate-600">
+                    Le traitement est terminé. Validez la résolution pour fermer votre conversation.
+                  </p>
                   <Dialog
                     open={isConfirmationDialogOpen}
                     onOpenChange={(open) => {
@@ -449,7 +453,8 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
                       <DialogHeader>
                         <DialogTitle>Valider</DialogTitle>
                         <DialogDescription>
-                          Confirmez-vous que votre problème est résolu ?
+                          Confirmez-vous que votre problème est résolu ? Après validation,
+                          vous ne pourrez plus envoyer de message dans cette conversation.
                         </DialogDescription>
                       </DialogHeader>
                       <DialogFooter>
@@ -474,6 +479,19 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
                 </div>
               )}
 
+            {ticketData.status === "resolved" &&
+              currentUserProfile?.role === "admin" &&
+              !isCurrentUserTicketOwner && (
+                <div
+                  role="status"
+                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                >
+                  {ticketData.resolution_confirmed_at
+                    ? "La résolution a été validée par le demandeur."
+                    : "En attente de validation par le demandeur."}
+                </div>
+              )}
+
             {isConversationClosed || isTicketConversationClosed(ticketData.status) ? (
               isResolutionConfirmed ? (
                 <div
@@ -481,7 +499,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
                   className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
                 >
                   <p>
-                    Vous avez confirmé la résolution de ce ticket.
+                    Vous avez confirmé la résolution de ce ticket. Votre conversation est fermée.
                   </p>
                 </div>
               ) : (
