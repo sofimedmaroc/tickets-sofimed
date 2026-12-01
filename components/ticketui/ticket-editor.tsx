@@ -162,15 +162,14 @@ export function TicketEditor({
   }
 
   return (
-    <div className={`inset-0 pointer-events-none z-10 rounded-lg ${className}`}>
-      <div className="h-full flex flex-col justify-end">
-        <div className="pointer-events-auto border-t bg-sidebar p-4 shadow-lg">
+    <div className={`w-full flex flex-col ${className}`}>
+      <div className="w-full flex flex-col">
+        <form onSubmit={handleSubmit} className="border-t bg-white p-4 shadow-sm">
           <div className="space-y-3">
             {/* Attachments Display */}
 
-
             {/* Rich Text Editor */}
-            <AIInput className="space-y-0" onSubmit={handleSubmit}>
+            <div className="space-y-0">
               <RichTextEditor
                 key={editorKey}
                 placeholder={placeholder}
@@ -180,19 +179,6 @@ export function TicketEditor({
               />
               {attachments.length > 0 && (
                 <div className="space-y-2 bg-white border-t-0 border-gray-200 border p-2 ">
-                  {/* <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-700">
-                      {attachments.length} attachment{attachments.length > 1 ? 's' : ''}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setAttachments([])}
-                      className="text-gray-500 hover:text-gray-700 h-6 px-2"
-                    >
-                      Clear all
-                    </Button>
-                  </div> */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
                     {attachments.map((attachment) => (
                       <div
@@ -215,6 +201,7 @@ export function TicketEditor({
                           <p className="text-xs text-gray-500">{attachment.size}</p>
                         </div>
                         <Button
+                          type="button"
                           variant="ghost"
                           size="sm"
                           onClick={() => removeAttachment(attachment.id)}
@@ -227,105 +214,100 @@ export function TicketEditor({
                   </div>
                 </div>
               )}
-              {/* Toolbar */}
-              <AIInputToolbar className="rounded-t-none rounded-b-xl bg-white border-t-0 border-gray-200 border shadow-sm">
+            </div>
 
-                <AIInputTools>
-                  {/* Attachment Dropdown */}
-                  <div className="relative">
-                    <AIInputButton
-                      onClick={() => setShowAttachmentDropdown(!showAttachmentDropdown)}
-                      className={showAttachmentDropdown ? "bg-gray-100" : ""}
-                    >
-                      <Paperclip className="h-4 w-4" />
-                      Attach
-                    </AIInputButton>
+            {/* Toolbar - flex-wrap for responsiveness */}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 border border-gray-200 p-3">
+              {/* Attachment Button */}
+              <div className="relative">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAttachmentDropdown(!showAttachmentDropdown)}
+                  className={showAttachmentDropdown ? "bg-gray-200" : ""}
+                  title="Ajouter une pièce jointe"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </Button>
 
-                    {showAttachmentDropdown && (
-                      <div className="absolute bottom-full left-0 mb-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
-                        <div className="p-4">
-                          {/* Drag and Drop Area */}
-                          <div
-                            {...getRootProps()}
-                            className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${isDragActive
-                                ? "border-blue-500 bg-blue-50"
-                                : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
-                              }`}
-                          >
-                            <input {...getInputProps()} />
-                            <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                            <p className="text-sm text-gray-600 mb-1">
-                              {isDragActive
-                                ? "Drop files here..."
-                                : "Drag & drop files here, or click to select"}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              PDF, DOC, XLS, PPT, Images, Audio, Video (Max 10MB)
-                            </p>
-                          </div>
-
-                          {/* Or separator */}
-                          <div className="flex items-center my-3">
-                            <div className="flex-1 border-t border-gray-300"></div>
-                            <span className="px-3 text-xs text-gray-500 bg-white">or</span>
-                            <div className="flex-1 border-t border-gray-300"></div>
-                          </div>
-
-                          {/* Browse Button */}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => fileInputRef.current?.click()}
-                          >
-                            <File className="h-4 w-4 mr-2" />
-                            Browse Files
-                          </Button>
-
-                          {/* Hidden file input */}
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.gif,.bmp,.webp,.mp3,.wav,.ogg,.mp4,.avi,.mov,.wmv,.zip,.rar"
-                            onChange={handleFileInputChange}
-                          />
-                        </div>
+                {showAttachmentDropdown && (
+                  <div className="absolute bottom-full left-0 mb-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
+                    <div className="p-4">
+                      {/* Drag and Drop Area */}
+                      <div
+                        {...getRootProps()}
+                        className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${isDragActive
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
+                        }`}
+                      >
+                        <input {...getInputProps()} />
+                        <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 mb-1">
+                          {isDragActive
+                            ? "Déposer les fichiers ici..."
+                            : "Glissez et déposez des fichiers, ou cliquez pour sélectionner"}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          PDF, DOC, XLS, PPT, Images, Audio, Vidéo (Max 10 MB)
+                        </p>
                       </div>
-                    )}
+
+                      {/* Or separator */}
+                      <div className="flex items-center my-3">
+                        <div className="flex-1 border-t border-gray-300"></div>
+                        <span className="px-3 text-xs text-gray-500 bg-white">ou</span>
+                        <div className="flex-1 border-t border-gray-300"></div>
+                      </div>
+
+                      {/* Browse Button */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <File className="h-4 w-4 mr-2" />
+                        Parcourir
+                      </Button>
+
+                      {/* Hidden file input */}
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        className="hidden"
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.gif,.bmp,.webp,.mp3,.wav,.ogg,.mp4,.avi,.mov,.wmv,.zip,.rar"
+                        onChange={handleFileInputChange}
+                      />
+                    </div>
                   </div>
+                )}
+              </div>
 
-                  {/* <AIInputButton>
-                    <Camera className="h-4 w-4" />
-                    Image
-                  </AIInputButton>
-                  <AIInputButton>
-                    <Smile className="h-4 w-4" />
-                    Emoji
-                  </AIInputButton> */}
-                </AIInputTools>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-500">Cmd+Enter to send</span>
-                  <AIInputSubmit className="bg-blue-600 hover:bg-blue-700 w-26 cursor-pointer" disabled={loading}>
-                   { loading ? <Loader className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    Send
-                  </AIInputSubmit>
-                </div>
-              </AIInputToolbar>
-            </AIInput>
+              {/* Send Button - Always Visible */}
+              <Button
+                type="submit"
+                className="ml-auto bg-blue-600 hover:bg-blue-700 text-white"
+                disabled={loading || !plainTextContent.trim()}
+                title="Envoyer (Cmd+Enter)"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Envoyer
+              </Button>
+            </div>
           </div>
-        </div>
-      </div>
+        </form>
 
-      {/* Backdrop to close dropdown */}
-      {showAttachmentDropdown && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setShowAttachmentDropdown(false)}
-        />
-      )}
+        {/* Backdrop to close dropdown */}
+        {showAttachmentDropdown && (
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setShowAttachmentDropdown(false)}
+          />
+        )}
+      </div>
     </div>
   )
 }

@@ -25,7 +25,7 @@ export async function getTicketStatusHistory(ticketId: string): Promise<
     console.error("Error checking status history permissions:", userError || ticketError)
     return { success: false, error: "Impossible de vérifier vos autorisations." }
   }
-  if (!ticket || !user || user.role === "admin" || ticket.created_by !== userId) {
+  if (!ticket || !user || (user.role !== "admin" && ticket.created_by !== userId)) {
     return { success: false, error: "Vous n’êtes pas autorisé à consulter ce suivi." }
   }
 

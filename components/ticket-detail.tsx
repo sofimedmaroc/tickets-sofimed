@@ -342,7 +342,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
 
   return (
     <TooltipProvider>
-      <div className="flex-1 bg-white relative">
+      <div className="flex flex-col h-full w-full overflow-hidden bg-white">
         {/* Auto-refresh indicator */}
         {isAutoRefreshing && (
           <div className="absolute top-2 right-2 z-50 bg-blue-100 text-blue-600 px-2 py-1 rounded-md text-xs animate-pulse">
@@ -351,29 +351,33 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
         )}
         
         {/* Ticket Header */}
-        <TicketHeader
-          ticketId={ticketId}
-          title={ticketData.title || "Ticket Sans Titre"}
-          createdAt={ticketData.created_at ? 
-            `Créé le ${new Date(ticketData.created_at).toLocaleDateString()}` : 
-            "Créé récemment"}
-          status={ticketData.status || "open"}
-          priority={ticketData.priority || "medium"}
-          department={ticketData.department || "general"}
-          resolutionConfirmed={Boolean(ticketData.resolution_confirmed_at) || isResolutionConfirmed}
-          createdBy={ticketData.created_by}
-          currentUserProfile={currentUserProfile}
-        />
+        <div className="flex-shrink-0 overflow-x-auto">
+          <TicketHeader
+            ticketId={ticketId}
+            title={ticketData.title || "Ticket Sans Titre"}
+            createdAt={ticketData.created_at ? 
+              `Créé le ${new Date(ticketData.created_at).toLocaleDateString()}` : 
+              "Créé récemment"}
+            status={ticketData.status || "open"}
+            priority={ticketData.priority || "medium"}
+            department={ticketData.department || "general"}
+            resolutionConfirmed={Boolean(ticketData.resolution_confirmed_at) || isResolutionConfirmed}
+            createdBy={ticketData.created_by}
+            currentUserProfile={currentUserProfile}
+          />
+        </div>
 
-        {/* Conversation - Always Displayed */}
-        <div>
-          {/* Conversation Thread */}
-          <MessageList messages={messages} />
+        {/* Conversation - Messages Area (flex-1 with min-h-0) */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* Messages */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <MessageList messages={messages} />
+          </div>
 
           {ticketData.status === "resolved" &&
             isCurrentUserTicketOwner &&
             !isResolutionConfirmed && (
-              <div className="border-t bg-slate-50 px-4 py-4 text-center">
+              <div className="flex-shrink-0 border-t bg-slate-50 px-4 py-4 text-center">
                 <p className="mb-3 text-sm text-slate-600">
                   Le traitement est terminé. Validez la résolution pour fermer votre conversation.
                 </p>
@@ -423,7 +427,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             !isCurrentUserTicketOwner && (
               <div
                 role="status"
-                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                className="flex-shrink-0 border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
               >
                 {ticketData.resolution_confirmed_at
                   ? "La résolution a été validée par le demandeur."
@@ -435,7 +439,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             isResolutionConfirmed ? (
               <div
                 role="status"
-                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                className="flex-shrink-0 border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
               >
                 <p>
                   Vous avez confirmé la résolution de ce ticket. Votre conversation est fermée.
@@ -444,24 +448,25 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             ) : (
               <p
                 role="status"
-                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+                className="flex-shrink-0 border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
               >
                 Cette conversation est fermée. L'envoi de nouveaux messages est désactivé.
               </p>
             )
           ) : (
-            <TicketEditor
-              replyTo={ticketCreator || undefined}
-              placeholder={ticketCreator
-                ? `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement`
-                : "Tapez votre message ici..."}
-              onSubmit={handleSubmitMessage}
-              loading={isSubmitting}
-              onTagSomeone={handleTagSomeone}
-            />
+            <div className="flex-shrink-0 overflow-x-auto">
+              <TicketEditor
+                replyTo={ticketCreator || undefined}
+                placeholder={ticketCreator
+                  ? `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement`
+                  : "Tapez votre message ici..."}
+                onSubmit={handleSubmitMessage}
+                loading={isSubmitting}
+                onTagSomeone={handleTagSomeone}
+              />
+            </div>
           )}
         </div>
-
       </div>
     </TooltipProvider>
   )

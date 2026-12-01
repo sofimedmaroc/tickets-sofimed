@@ -3,20 +3,6 @@
 import React, { createContext, useContext, useState } from 'react'
 import { AppSidebar } from "@/components/app-sidebar"
 import { TicketsSidebar } from "@/components/tickets-sidebar"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
@@ -56,7 +42,7 @@ export const useTickets = () => {
   return context
 }
 
-// Provider component with custom layout
+// Provider component with custom layout - COMPLETE RESTRUCTURE
 export function TicketsLayoutClient({ 
   tickets, 
   children 
@@ -70,23 +56,22 @@ export function TicketsLayoutClient({
 
   return (
     <TicketsContext.Provider value={{ tickets }}>
-      <SidebarProvider
-        style={
-          {
-            "--sidebar-width": "400px",
-          } as React.CSSProperties
-        }
-      >
-        <div className="flex">
-          {/* Main navigation sidebar */}
-          <AppSidebar />
-          
-          {/* Tickets sidebar - conditionally rendered */}
-          {isTicketsListVisible && <TicketsSidebar />}
-        </div>
+      {/* Full height container - main flex row */}
+      <div className="h-dvh overflow-hidden flex">
+        {/* 1. Main Navigation Sidebar - Fixed width, shrink-0 */}
+        <AppSidebar />
         
-        <SidebarInset>
-          <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-start gap-2 border-b bg-white px-4">
+        {/* 2. Tickets List Sidebar - Fixed width 340px, shrink-0, toggleable */}
+        {isTicketsListVisible && (
+          <div className="w-[340px] shrink-0 border-r border-border bg-sidebar overflow-hidden flex flex-col">
+            <TicketsSidebar />
+          </div>
+        )}
+        
+        {/* 3. Right Zone - Main content area, flex-1, flex-col layout */}
+        <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
+          {/* Top bar with toggle button */}
+          <div className="h-16 shrink-0 flex items-center justify-start gap-2 border-b border-border bg-white px-4">
             <Button
               variant="ghost"
               size="sm"
@@ -101,12 +86,14 @@ export function TicketsLayoutClient({
                 <ChevronRight className="h-4 w-4" />
               )}
             </Button>
-          </header>
-          <div className="flex flex-1 flex-col gap-4 p-4 container mx-auto">
+          </div>
+
+          {/* Main content - flex-1 to take remaining space */}
+          <div className="flex-1 min-h-0 overflow-hidden">
             {children}
           </div>
-        </SidebarInset>
-      </SidebarProvider>
+        </div>
+      </div>
     </TicketsContext.Provider>
   )
 }
