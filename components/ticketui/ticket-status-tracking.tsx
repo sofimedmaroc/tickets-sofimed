@@ -18,12 +18,12 @@ import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS, TI
 import { useRouter } from "next/navigation"
 
 // Dans le suivi, "En cours de traitement" est vert et l'étape finale vert foncé.
-const TRACKING_COLORS: Record<string, string> = { processing: "#22c55e", validated: "#166534" }
+const TRACKING_COLORS: Record<string, string> = { in_progress: "#22c55e", validated: "#166534" }
 
 const steps = [
   { key: "open", label: TICKET_STATUS_LABELS.open, icon: CircleDot },
-  { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Clock3 },
-  { key: "processing", label: TICKET_STATUS_LABELS.processing, icon: Wrench },
+  { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Clock3 },
+  { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Wrench },
   { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Hourglass },
   { key: "validated", label: "Validé", icon: CircleCheck },
 ]
@@ -73,7 +73,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
       active = false
       clearInterval(interval)
     }
-  }, [ticketId, status, confirmed])
+  }, [ticketId, status, confirmed, router])
 
   const currentStatus = latest?.status ?? status
   const current = getTicketTrackingStatus(currentStatus, latest?.confirmed ?? confirmed)
@@ -144,7 +144,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
         {!loading && !error && events.length === 0 && (
           <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">
             <Clock3 className="mx-auto size-5 text-slate-400" aria-hidden="true" />
-            <p className="mt-2 text-sm text-slate-500">Aucun changement enregistré depuis l'activation du suivi.</p>
+            <p className="mt-2 text-sm text-slate-500">Aucun changement enregistré depuis l’activation du suivi.</p>
           </div>
         )}
         {!loading && events.length > 0 && (
@@ -156,7 +156,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-800">
-                    {event.status === "validated" ? "Validé par le demandeur" : steps.find((step) => step.key === event.status)?.label || (isTicketStatus(event.status) ? TICKET_STATUS_LABELS[event.status] : event.status)}
+                    {event.status === "validated" ? "Validé par le demandeur" : steps.find((step) => step.key === getTicketTrackingStatus(event.status, false))?.label || (isTicketStatus(event.status) ? TICKET_STATUS_LABELS[event.status] : event.status)}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden="true" /> {new Date(event.changedAt).toLocaleString("fr-FR")}</span>
@@ -167,7 +167,6 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
             ))}
           </ol>
         )}
-        <p className="mt-3 text-xs leading-relaxed text-slate-500">Les changements antérieurs à l'activation du suivi peuvent ne pas être disponibles.</p>
       </div>
     </section>
   )

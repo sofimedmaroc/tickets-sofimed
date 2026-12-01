@@ -168,7 +168,7 @@ async function migrateTicket(
   const statusMap: Record<string, string> = {
     'open': 'open',
     'closed': 'closed',
-    'in_progress': 'in_progress',
+    'in_progress': 'pending',
     'pending': 'pending',
     'resolved': 'resolved',
     'cancelled': 'cancelled'

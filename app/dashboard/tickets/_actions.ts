@@ -10,7 +10,7 @@ import {
   isTicketConversationClosed,
   isTicketStatus,
   isWorkTicketStatus,
-  type WorkTicketStatus,
+  type TicketStatus,
 } from "@/shared/ticket-status"
 import type { Ticket } from "@/types/database"
 
@@ -994,6 +994,52 @@ async function sendTicketStatusEmail(input: {
   }
 }
 
+// Applies a status change with optimistic concurrency, using only the existing tickets/logs tables.
+async function applyTicketTransition(input: {
+  ticketId: string
+  expectedStatus: string
+  newStatus: string
+  actorId: string
+  resolutionNotes?: string | null
+}) {
+  const changedAt = new Date().toISOString()
+  const notes = input.resolutionNotes?.trim()
+  const { data: updatedTicket, error } = await supabaseAdmin
+    .from("tickets")
+    .update({
+      status: input.newStatus,
+      updated_at: changedAt,
+      ...(input.newStatus === "resolved" ? { resolved_at: changedAt } : {}),
+      ...(input.newStatus === "closed" ? { closed_at: changedAt } : {}),
+      ...(input.newStatus === "resolved" && notes ? { resolution_notes: notes } : {}),
+    })
+    .eq("id", input.ticketId)
+    .eq("status", input.expectedStatus)
+    .select()
+    .maybeSingle()
+  if (error || !updatedTicket) return { data: updatedTicket, error }
+
+  const { data: actor } = await supabaseAdmin
+    .from("profiles")
+    .select("id, email, role, full_name")
+    .eq("id", input.actorId)
+    .maybeSingle()
+  const { error: logError } = await supabaseAdmin.from("logs").insert({
+    action: "ticket_status_transition",
+    entity_type: "ticket",
+    entity_id: input.ticketId,
+    user_id: input.actorId,
+    user_email: actor?.email ?? null,
+    user_role: actor?.role ?? null,
+    changes: { status: { old: input.expectedStatus, new: input.newStatus } },
+    description: "Ticket status changed",
+    category: "tickets",
+    metadata: { actor_name: actor?.full_name || actor?.email || null },
+  })
+  if (logError) console.error("Error recording ticket status history:", logError)
+  return { data: updatedTicket, error: null }
+}
+
 export async function updateTicketStatus(
   ticketId: string,
   newStatus: string,
@@ -1037,15 +1083,13 @@ export async function updateTicketStatus(
       return { success: false, error: "Cette transition de statut n’est pas autorisée." }
     }
 
-    const { data: updatedTicket, error: updateError } = await supabaseAdmin
-      .rpc("transition_ticket_with_history", {
-        p_ticket_id: ticketId,
-        p_expected_status: currentTicket.status,
-        p_new_status: newStatus,
-        p_actor_id: currentUserId,
-        p_resolution_notes: resolutionNotes?.trim() || null,
-      })
-      .maybeSingle()
+    const { data: updatedTicket, error: updateError } = await applyTicketTransition({
+      ticketId,
+      expectedStatus: currentTicket.status,
+      newStatus,
+      actorId: currentUserId,
+      resolutionNotes,
+    })
 
     if (updateError) {
       console.error("Error updating ticket status:", updateError)
@@ -1061,7 +1105,9 @@ export async function updateTicketStatus(
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
 
-    if (newStatus === "processing") return { success: true, data: updatedTicket }
+    if (newStatus !== "in_progress" && newStatus !== "resolved" && newStatus !== "closed") {
+      return { success: true, data: updatedTicket }
+    }
 
     const { data: creator, error: creatorError } = await supabaseAdmin
       .from("profiles")
@@ -1110,7 +1156,7 @@ export async function updateTicketStatus(
 }
 
 type WorkTicketStatusUpdateResult =
-  | { success: true; status: WorkTicketStatus; notificationError?: string }
+  | { success: true; status: TicketStatus; notificationError?: string }
   | { success: false; error: string }
 
 export async function transitionWorkTicketStatus(
@@ -1163,15 +1209,12 @@ export async function transitionWorkTicketStatus(
       return { success: false, error: "Ce ticket a déjà atteint son statut final." }
     }
 
-    const { data: updatedTicket, error: updateError } = await supabaseAdmin
-      .rpc("transition_ticket_with_history", {
-        p_ticket_id: ticketId,
-        p_expected_status: expectedStatus,
-        p_new_status: nextStatus,
-        p_actor_id: currentUserId,
-        p_resolution_notes: null,
-      })
-      .maybeSingle()
+    const { data: updatedTicket, error: updateError } = await applyTicketTransition({
+      ticketId,
+      expectedStatus: ticket.status,
+      newStatus: nextStatus,
+      actorId: currentUserId,
+    })
 
     if (updateError) {
       console.error("Error transitioning ticket status:", updateError)
@@ -1187,7 +1230,7 @@ export async function transitionWorkTicketStatus(
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
 
-    if (nextStatus === "processing") return { success: true, status: nextStatus }
+    if (nextStatus === "pending") return { success: true, status: nextStatus }
 
     const { data: creator, error: creatorError } = await supabaseAdmin
       .from("profiles")
@@ -1327,6 +1370,16 @@ export async function confirmTicketResolution(
         success: false,
         error: "La confirmation de résolution a échoué.",
       }
+    }
+
+    const { error: closeError } = await applyTicketTransition({
+      ticketId,
+      expectedStatus: "resolved",
+      newStatus: "closed",
+      actorId: currentUserId,
+    })
+    if (closeError) {
+      console.error("Error closing ticket after resolution confirmation:", closeError)
     }
 
     let notificationError: string | undefined

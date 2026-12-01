@@ -1,32 +1,28 @@
 import { strict as assert } from "node:assert"
 import { test } from "node:test"
-import { canTransitionTicket, getNextWorkTicketStatus, getTicketTrackingStatus, isWorkTicketStatus } from "../shared/ticket-status.ts"
+import { canTransitionTicket, getNextWorkTicketStatus, getTicketTrackingStatus, isWorkTicketStatus, normalizeTicketStatus } from "../shared/ticket-status.ts"
 
-test("le traitement est une étape distincte avant la résolution", () => {
-  assert.equal(getNextWorkTicketStatus("open"), "in_progress")
-  assert.equal(getNextWorkTicketStatus("in_progress"), "processing")
+test("le parcours suit les statuts canoniques et conserve la compatibilité historique", () => {
+  assert.equal(getNextWorkTicketStatus("open"), "pending")
+  assert.equal(getNextWorkTicketStatus("pending"), "processing")
   assert.equal(getNextWorkTicketStatus("processing"), "resolved")
   assert.equal(getNextWorkTicketStatus("resolved"), null)
   assert.equal(isWorkTicketStatus("processing"), true)
+  assert.equal(normalizeTicketStatus("in_progress"), "pending")
 })
 
-test("seul un administrateur peut faire avancer le traitement", () => {
-  for (const [from, to] of [["open", "in_progress"], ["in_progress", "processing"], ["processing", "resolved"]]) {
-    assert.equal(canTransitionTicket(from, to, "admin", false), true)
-    assert.equal(canTransitionTicket(from, to, "user", true), false)
-  }
-  assert.equal(canTransitionTicket("in_progress", "resolved", "admin", false), false)
-})
-
-test("le demandeur conserve la possibilité de fermer son ticket résolu", () => {
+test("les administrateurs modifient les statuts, la validation reste réservée au demandeur", () => {
+  assert.equal(canTransitionTicket("open", "resolved", "admin", false), true)
+  assert.equal(canTransitionTicket("resolved", "cancelled", "admin", false), true)
+  assert.equal(canTransitionTicket("resolved", "closed", "admin", false), false)
   assert.equal(canTransitionTicket("resolved", "closed", "user", true), true)
   assert.equal(canTransitionTicket("resolved", "closed", "user", false), false)
 })
 
-test("la validation est affichée uniquement après confirmation d’un ticket résolu ou fermé", () => {
+test("l’affichage traduit les anciens statuts et reflète la validation", () => {
+  assert.equal(getTicketTrackingStatus("in_progress", false), "pending")
   assert.equal(getTicketTrackingStatus("resolved", false), "resolved")
-  assert.equal(getTicketTrackingStatus("resolved", true), "validated")
-  assert.equal(getTicketTrackingStatus("closed", true), "validated")
-  assert.equal(getTicketTrackingStatus("closed", false), "validated")
-  assert.equal(getTicketTrackingStatus("processing", true), "processing")
+  assert.equal(getTicketTrackingStatus("resolved", true), "closed")
+  assert.equal(getTicketTrackingStatus("closed", false), "closed")
+  assert.equal(getTicketTrackingStatus("cancelled", false), "cancelled")
 })

@@ -40,7 +40,7 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-import { TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status";
+import { normalizeTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status";
 
 type DashboardTicket = {
     id: string;
@@ -84,10 +84,10 @@ const tableDateFormat = new Intl.DateTimeFormat("fr-FR", {
 // L'ordre des clés fixe l'ordre des parts du graphique et de la légende.
 const ticketStatuses: Record<string, { label: string; color: string; className: string }> = {
     open: { label: TICKET_STATUS_LABELS.open, color: TICKET_STATUS_STYLES.open.color, className: TICKET_STATUS_STYLES.open.badge },
+    pending: { label: TICKET_STATUS_LABELS.pending, color: TICKET_STATUS_STYLES.pending.color, className: TICKET_STATUS_STYLES.pending.badge },
     in_progress: { label: TICKET_STATUS_LABELS.in_progress, color: TICKET_STATUS_STYLES.in_progress.color, className: TICKET_STATUS_STYLES.in_progress.badge },
-    processing: { label: TICKET_STATUS_LABELS.processing, color: TICKET_STATUS_STYLES.processing.color, className: TICKET_STATUS_STYLES.processing.badge },
+    processing: { label: TICKET_STATUS_LABELS.in_progress, color: TICKET_STATUS_STYLES.in_progress.color, className: TICKET_STATUS_STYLES.in_progress.badge },
     resolved: { label: TICKET_STATUS_LABELS.resolved, color: TICKET_STATUS_STYLES.resolved.color, className: TICKET_STATUS_STYLES.resolved.badge },
-    pending: { label: "En attente", color: TICKET_STATUS_STYLES.resolved.color, className: TICKET_STATUS_STYLES.resolved.badge },
     closed: { label: TICKET_STATUS_LABELS.closed, color: TICKET_STATUS_STYLES.validated.color, className: TICKET_STATUS_STYLES.validated.badge },
     cancelled: { label: "Annulé", color: "#94a3b8", className: "border-slate-200 bg-slate-100 text-slate-700" },
 };
@@ -203,12 +203,11 @@ function StatCard({
 
 function TicketWorkflow({ statuses }: { statuses: StatusCount[] }) {
     const steps = [
-        { key: "open", label: "Ouvert", icon: FolderOpen },
-        { key: "in_progress", label: "En cours de traitement", icon: Settings },
-        { key: "processing", label: "En traitement", icon: Wrench },
-        { key: "resolved", label: "Traitement terminé", icon: Check },
-        { key: "pending", label: "En attente de validation", icon: Hourglass },
-        { key: "closed", label: "Fermé", icon: Flag },
+        { key: "open", label: TICKET_STATUS_LABELS.open, icon: FolderOpen },
+        { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Hourglass },
+        { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Settings },
+        { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Check },
+        { key: "closed", label: TICKET_STATUS_LABELS.closed, icon: Flag },
     ];
     const counts = new Map(statuses.map(({ status, count }) => [status, count]));
 
@@ -393,7 +392,10 @@ export default function AdminDashboard({
 
     const periodStatuses = useMemo(() => {
         const counts = new Map<string, number>();
-        for (const ticket of periodTickets) counts.set(ticket.status, (counts.get(ticket.status) ?? 0) + 1);
+        for (const ticket of periodTickets) {
+            const status = normalizeTicketStatus(ticket.status);
+            counts.set(status, (counts.get(status) ?? 0) + 1);
+        }
         return [...counts].map(([status, count]) => ({ status, count }));
     }, [periodTickets]);
 
@@ -473,9 +475,10 @@ export default function AdminDashboard({
 
     const cards = [
         { title: "Tickets créés", value: periodTotal, icon: Ticket, tone: "blue" as const, delta: deltaFor() },
-        { title: "En cours de traitement", value: countStatus("in_progress") + countStatus("processing"), icon: Clock, tone: "orange" as const, delta: deltaFor(["in_progress", "processing"]) },
-        { title: "Résolus parmi les tickets créés", value: countStatus("resolved"), icon: Check, tone: "green" as const, delta: deltaFor("resolved"), goodWhen: "up" as const },
-        { title: "En attente de validation", value: countStatus("pending"), icon: Hourglass, tone: "violet" as const, delta: deltaFor("pending"), goodWhen: "down" as const },
+        { title: TICKET_STATUS_LABELS.pending, value: countStatus("pending"), icon: Hourglass, tone: "orange" as const, delta: deltaFor("pending") },
+        { title: TICKET_STATUS_LABELS.in_progress, value: countStatus("in_progress"), icon: Clock, tone: "violet" as const, delta: deltaFor(["in_progress", "processing"]) },
+        { title: TICKET_STATUS_LABELS.resolved, value: countStatus("resolved"), icon: Check, tone: "orange" as const, delta: deltaFor("resolved"), goodWhen: "down" as const },
+        { title: TICKET_STATUS_LABELS.closed, value: countStatus("closed"), icon: CheckCircle2, tone: "green" as const, delta: deltaFor("closed"), goodWhen: "up" as const },
         { title: "Taux de résolution", value: resolutionRate, icon: CheckCircle2, tone: "green" as const, suffix: "%", progress: resolutionRate },
     ];
 
@@ -538,7 +541,7 @@ export default function AdminDashboard({
                         Date de création : {range.label}
                     </span>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" aria-label="Indicateurs clés">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="Indicateurs clés">
                     {cards.map((card) => <StatCard key={card.title} {...card} />)}
                 </div>
             </section>

@@ -1,17 +1,27 @@
+// Stored Supabase values stay unchanged; only the displayed labels are mapped here.
 export const TICKET_STATUS_LABELS = {
   open: "Ouvert",
-  in_progress: "En attente de traitement",
-  processing: "En cours de traitement",
+  pending: "En attente de traitement",
+  in_progress: "En cours de traitement",
   resolved: "En attente de validation",
-  closed: "Fermé",
+  closed: "Validé",
 } as const
 
 export type TicketStatus = keyof typeof TICKET_STATUS_LABELS
 
-export type WorkTicketStatus = "open" | "in_progress" | "processing" | "resolved"
+// Display order of the tracking steps.
+export const TICKET_STATUS_FLOW = ["open", "pending", "in_progress", "resolved", "closed"] as const
+
+// Legacy tickets stored as "processing" are shown and handled as "in_progress".
+export function normalizeTicketStatus(status: string): string {
+  return status === "processing" ? "in_progress" : status
+}
+
+export type WorkTicketStatus = "open" | "pending" | "in_progress"
 
 export function isWorkTicketStatus(value: string): value is WorkTicketStatus {
-  return value === "open" || value === "in_progress" || value === "processing" || value === "resolved"
+  const status = normalizeTicketStatus(value)
+  return status === "open" || status === "pending" || status === "in_progress"
 }
 
 export function isTicketConversationClosed(status: string): boolean {
@@ -24,14 +34,14 @@ export function isTicketResolutionValidated(status: string, confirmed: boolean):
 
 // A ticket closed by its requester is validated, as is a resolved ticket the requester confirmed.
 export function getTicketTrackingStatus(status: string, confirmed: boolean): string {
-  return status === "closed" || (confirmed && status === "resolved") ? "validated" : status
+  return status === "closed" || (confirmed && status === "resolved") ? "validated" : normalizeTicketStatus(status)
 }
 
 // Single palette for every ticket status badge, chart and counter in the app.
 export const TICKET_STATUS_STYLES = {
   open: { badge: "border-blue-200 bg-blue-50 text-blue-700", color: "#2563eb" },
-  in_progress: { badge: "border-orange-200 bg-orange-50 text-orange-700", color: "#f97316" },
-  processing: { badge: "border-violet-200 bg-violet-50 text-violet-700", color: "#8b5cf6" },
+  pending: { badge: "border-orange-200 bg-orange-50 text-orange-700", color: "#f97316" },
+  in_progress: { badge: "border-violet-200 bg-violet-50 text-violet-700", color: "#8b5cf6" },
   resolved: { badge: "border-yellow-300 bg-yellow-50 text-yellow-800", color: "#eab308" },
   validated: { badge: "border-green-200 bg-green-50 text-green-700", color: "#16a34a" },
 } as const
@@ -47,10 +57,11 @@ export function getTicketStatusStyle(status: string, confirmed = false): { badge
 
 export function getNextWorkTicketStatus(
   status: WorkTicketStatus,
-): WorkTicketStatus | null {
-  if (status === "open") return "in_progress"
-  if (status === "in_progress") return "processing"
-  if (status === "processing") return "resolved"
+): TicketStatus | null {
+  const current = normalizeTicketStatus(status)
+  if (current === "open") return "pending"
+  if (current === "pending") return "in_progress"
+  if (current === "in_progress") return "resolved"
   return null
 }
 
@@ -64,9 +75,10 @@ export function canTransitionTicket(
   role: string | null | undefined,
   isCreator: boolean,
 ): to is TicketStatus {
-  if (from === "open" && to === "in_progress") return role === "admin"
-  if (from === "in_progress" && to === "processing") return role === "admin"
-  if (from === "processing" && to === "resolved") return role === "admin"
+  const current = normalizeTicketStatus(from)
+  if (current === "open" && to === "pending") return role === "admin"
+  if (current === "pending" && to === "in_progress") return role === "admin"
+  if (current === "in_progress" && to === "resolved") return role === "admin"
   if (from === "resolved" && to === "closed") return isCreator
   return false
 }

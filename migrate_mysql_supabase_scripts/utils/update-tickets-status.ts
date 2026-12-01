@@ -14,7 +14,7 @@ export async function updateTicketsStatus(newStatus: string = 'closed') {
     console.log(`🎫 Starting bulk status update to "${newStatus}"...`)
 
     // Validate status value
-    const validStatuses = ['open', 'in_progress', 'pending', 'resolved', 'closed', 'cancelled']
+    const validStatuses = ['open', 'pending', 'processing', 'resolved', 'closed', 'cancelled']
     if (!validStatuses.includes(newStatus)) {
       throw new Error(`Invalid status: ${newStatus}. Valid statuses: ${validStatuses.join(', ')}`)
     }

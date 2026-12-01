@@ -50,21 +50,22 @@ export default async function DashboardPage() {
       return { day: start.toISOString().slice(0, 10), start, end };
     });
 
-    const ticketCount = (status?: Ticket["status"]) => {
+    const ticketCount = (status?: string | string[]) => {
       let query = supabase
         .from("tickets")
         .select("id", { count: "exact", head: true })
         .eq("created_by", user.id);
-      if (status) query = query.eq("status", status);
+      if (Array.isArray(status)) query = query.in("status", status);
+      else if (status) query = query.eq("status", status);
       return query;
     };
 
-    const [total, open, inProgress, processing, resolvedTickets, closed, recent, ...dailyCounts] =
+    const [total, open, pendingTickets, inProgress, resolvedTickets, closed, recent, ...dailyCounts] =
       await Promise.all([
         ticketCount(),
         ticketCount("open"),
-        ticketCount("in_progress"),
-        ticketCount("processing"),
+        ticketCount("pending"),
+        ticketCount(["in_progress", "processing"]),
         supabase
           .from("tickets")
           .select("id")
@@ -90,8 +91,8 @@ export default async function DashboardPage() {
     const queryError = [
       total.error,
       open.error,
+      pendingTickets.error,
       inProgress.error,
-      processing.error,
       resolvedTickets.error,
       closed.error,
       recent.error,
@@ -155,8 +156,8 @@ export default async function DashboardPage() {
         data={{
           total: total.count ?? 0,
           open: open.count ?? 0,
-          pendingTreatment: inProgress.count ?? 0,
-          processing: processing.count ?? 0,
+          pendingTreatment: pendingTickets.count ?? 0,
+          processing: inProgress.count ?? 0,
           awaitingValidation: resolvedIds.length - validatedResolved,
           validated: validatedResolved + (closed.count ?? 0),
           tickets,

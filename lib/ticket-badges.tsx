@@ -35,14 +35,14 @@ export const statusConfig = {
     className: TICKET_STATUS_STYLES.in_progress.badge
   },
   processing: {
-    label: TICKET_STATUS_LABELS.processing,
-    icon: Wrench,
-    className: TICKET_STATUS_STYLES.processing.badge
+    label: TICKET_STATUS_LABELS.in_progress,
+    icon: PlayCircle,
+    className: TICKET_STATUS_STYLES.in_progress.badge
   },
   pending: {
-    label: "Pending",
+    label: TICKET_STATUS_LABELS.pending,
     icon: Pause,
-    className: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
+    className: TICKET_STATUS_STYLES.pending.badge
   },
   resolved: {
     label: TICKET_STATUS_LABELS.resolved,

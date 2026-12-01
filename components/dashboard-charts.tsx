@@ -2,6 +2,7 @@
 
 import { Pie, PieChart, Sector, Bar, BarChart, XAxis, YAxis } from "recharts"
 import { PieSectorDataItem } from "recharts/types/polar/Pie"
+import { normalizeTicketStatus, TICKET_STATUS_LABELS } from "@/shared/ticket-status"
 import {
   ChartConfig,
   ChartContainer,
@@ -29,33 +30,38 @@ interface StockModelData {
 
 // Ticket Status Chart with Pie Chart
 export function TicketStatusChart({ data }: { data: TicketStatusData[] }) {
-  const chartData = data.map((item) => ({
-    status: item.status,
-    count: item.count,
-    fill: item.status === 'open' ? 'var(--color-open)' : 
-          item.status === 'closed' ? 'var(--color-closed)' : 
-          item.status === 'in_progress' ? 'var(--color-in_progress)' : 'var(--color-pending)'
-  }))
+  const chartData = data.map((item) => {
+    const status = normalizeTicketStatus(item.status)
+    return {
+      status,
+      count: item.count,
+      fill: `var(--color-${status})`,
+    }
+  })
 
   const chartConfig = {
     count: {
       label: "Tickets",
     },
     open: {
-      label: "Open",
+      label: TICKET_STATUS_LABELS.open,
       color: "var(--chart-1)",
     },
-    closed: {
-      label: "Closed", 
-      color: "var(--chart-2)",
+    pending: {
+      label: TICKET_STATUS_LABELS.pending,
+      color: "var(--chart-4)",
     },
     in_progress: {
-      label: "In Progress",
+      label: TICKET_STATUS_LABELS.in_progress,
       color: "var(--chart-3)",
     },
-    pending: {
-      label: "Pending",
-      color: "var(--chart-4)",
+    resolved: {
+      label: TICKET_STATUS_LABELS.resolved,
+      color: "var(--chart-5)",
+    },
+    closed: {
+      label: TICKET_STATUS_LABELS.closed,
+      color: "var(--chart-2)",
     },
   } satisfies ChartConfig
 

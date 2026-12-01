@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TicketStatusTracking } from "@/components/ticketui/ticket-status-tracking";
-import { getTicketStatusStyle, getTicketTrackingStatus } from "@/shared/ticket-status";
+import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS } from "@/shared/ticket-status";
 import type { Ticket } from "@/types/database";
 
 type DashboardTicket = Pick<
@@ -73,13 +73,13 @@ const shortDateFormat = new Intl.DateTimeFormat("fr-FR", {
 });
 
 const statusLabels: Record<string, string> = {
-  open: "Ouvert",
-  in_progress: "En attente de traitement",
-  processing: "En cours de traitement",
-  pending: "En attente",
-  resolved: "En attente de validation",
-  validated: "Validé",
-  closed: "Fermé",
+  open: TICKET_STATUS_LABELS.open,
+  pending: TICKET_STATUS_LABELS.pending,
+  in_progress: TICKET_STATUS_LABELS.in_progress,
+  processing: TICKET_STATUS_LABELS.in_progress,
+  resolved: TICKET_STATUS_LABELS.resolved,
+  validated: TICKET_STATUS_LABELS.closed,
+  closed: TICKET_STATUS_LABELS.closed,
   cancelled: "Annulé",
 };
 

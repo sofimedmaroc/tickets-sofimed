@@ -32,8 +32,8 @@ const VIEWS: { key: View; label: string }[] = [
 
 const LEGEND = [
   { key: "open", label: TICKET_STATUS_LABELS.open },
+  { key: "pending", label: TICKET_STATUS_LABELS.pending },
   { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress },
-  { key: "processing", label: TICKET_STATUS_LABELS.processing },
   { key: "resolved", label: TICKET_STATUS_LABELS.resolved },
   { key: "validated", label: "Validé" },
 ] as const
