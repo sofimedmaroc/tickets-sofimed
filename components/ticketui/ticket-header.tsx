@@ -6,7 +6,6 @@ import { StatusBadge, PriorityBadge, DepartmentBadge } from "@/lib/ticket-badges
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Dialog,
   DialogContent,
@@ -17,7 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
+  X, Plus, Users, Building, Globe,
   ArrowRight, CalendarDays, Crown, Loader, Trash2
 } from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
@@ -56,8 +55,6 @@ interface TicketHeaderProps {
   priority: "low" | "medium" | "high" | "urgent"
   department: "support" | "sales" | "hr" | "marketing" | "engineering" | "finance" | "security" | "general"
   resolutionConfirmed?: boolean
-  activeTab: string
-  onTabChange: (tab: string) => void
   createdBy?: string // Add creator ID to identify who created the ticket
   currentUserProfile?: Pick<Profile, "id" | "role"> | null
 }
@@ -70,8 +67,6 @@ export function TicketHeader({
   priority,
   department,
   resolutionConfirmed = false,
-  activeTab,
-  onTabChange,
   createdBy,
   currentUserProfile
 }: TicketHeaderProps) {
@@ -267,17 +262,6 @@ export function TicketHeader({
                 <DepartmentBadge department={department} className="h-7 rounded-md px-2.5" />
               </div>
 
-              {/* View Tabs */}
-              <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
-                <TabsList aria-label="Vues du ticket" className="h-9 w-fit rounded-lg border border-border bg-muted/60 p-1">
-                  <TabsTrigger value="conversation" className="h-7 cursor-pointer px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
-                    <MessageSquare className="size-3.5" /> Messages
-                  </TabsTrigger>
-                  <TabsTrigger value="timeline" className="h-7 cursor-pointer px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
-                    <GitBranch className="size-3.5" /> Chronologie
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:ml-auto">

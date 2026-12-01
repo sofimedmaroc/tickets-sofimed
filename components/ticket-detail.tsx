@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from "react"
 import toast from "react-hot-toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
-import { TicketTimeline } from "@/components/ticketui/ticket-timeline"
 import type { Message as TicketMessage } from "@/components/ticketui/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,10 +20,8 @@ import {
   getTicketStatus,
   sendTicketMessage,
 } from "@/app/dashboard/tickets/_actions"
-import { getTicketTimeline, type TimelineEvent } from "@/app/dashboard/tickets/_timeline-actions"
 import { isTicketConversationClosed } from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
-import { Loader } from "lucide-react"
 
 interface TicketDetailProps {
   ticketId: string
@@ -43,9 +40,6 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
   const [isResolutionConfirmed, setIsResolutionConfirmed] = useState(hasConfirmedResolution)
   const [isConfirmationDialogOpen, setIsConfirmationDialogOpen] = useState(false)
   const [isConfirmingResolution, setIsConfirmingResolution] = useState(false)
-  const [activeTab, setActiveTab] = useState("conversation")
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([])
-  const [timelineLoading, setTimelineLoading] = useState(false)
   const [isAutoRefreshing, setIsAutoRefreshing] = useState(false)
   const lastRefreshRef = useRef(Date.now())
   const isAutoRefreshingRef = useRef(false)
@@ -346,58 +340,6 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
     // In a real app, this would open a user picker
   }
 
-  // Load timeline events when switching to timeline tab
-  const handleTabChange = async (tab: string) => {
-    console.log('🔄 Tab changed to:', tab)
-    setActiveTab(tab)
-    
-    if (tab === "timeline" && timelineEvents.length === 0 && !timelineLoading) {
-      console.log('📡 Fetching timeline events for ticket:', ticketId)
-      setTimelineLoading(true)
-      try {
-        const result = await getTicketTimeline(ticketId)
-        console.log('📊 Timeline result:', result)
-        if (result.success) {
-          console.log('✅ Timeline events loaded:', result.timeline.length)
-          setTimelineEvents(result.timeline)
-        } else {
-          console.error("❌ Failed to fetch timeline:", result.error)
-        }
-      } catch (error) {
-        console.error("💥 Error fetching timeline:", error)
-      } finally {
-        setTimelineLoading(false)
-      }
-    }
-  }
-
-  useEffect(() => {
-    if (activeTab !== "timeline") return
-
-    let active = true
-    const refreshTimeline = async () => {
-      if (document.visibilityState !== "visible") return
-
-      try {
-        const result = await getTicketTimeline(ticketId)
-        if (!active) return
-        if (result.success) {
-          setTimelineEvents(result.timeline)
-        } else {
-          console.error("Could not refresh ticket timeline:", result.error)
-        }
-      } catch (error) {
-        if (active) console.error("Could not refresh ticket timeline:", error)
-      }
-    }
-
-    const interval = setInterval(refreshTimeline, 30000)
-    return () => {
-      active = false
-      clearInterval(interval)
-    }
-  }, [activeTab, ticketId])
-
   return (
     <TooltipProvider>
       <div className="flex-1 bg-white relative">
@@ -419,133 +361,106 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
           priority={ticketData.priority || "medium"}
           department={ticketData.department || "general"}
           resolutionConfirmed={Boolean(ticketData.resolution_confirmed_at) || isResolutionConfirmed}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
           createdBy={ticketData.created_by}
           currentUserProfile={currentUserProfile}
         />
 
-        {/* Tab Content */}
-        {activeTab === "conversation" ? (
-          <>
-            {/* Conversation Thread */}
-            <MessageList messages={messages} />
+        {/* Conversation - Always Displayed */}
+        <div>
+          {/* Conversation Thread */}
+          <MessageList messages={messages} />
 
-            {ticketData.status === "resolved" &&
-              isCurrentUserTicketOwner &&
-              !isResolutionConfirmed && (
-                <div className="border-t bg-slate-50 px-4 py-4 text-center">
-                  <p className="mb-3 text-sm text-slate-600">
-                    Le traitement est terminé. Validez la résolution pour fermer votre conversation.
-                  </p>
-                  <Dialog
-                    open={isConfirmationDialogOpen}
-                    onOpenChange={(open) => {
-                      if (!isConfirmingResolution) setIsConfirmationDialogOpen(open)
-                    }}
-                  >
-                    <DialogTrigger asChild>
-                      <Button type="button" disabled={isConfirmingResolution}>
-                        Valider
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Valider</DialogTitle>
-                        <DialogDescription>
-                          Confirmez-vous que votre problème est résolu ? Après validation,
-                          vous ne pourrez plus envoyer de message dans cette conversation.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <DialogFooter>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setIsConfirmationDialogOpen(false)}
-                          disabled={isConfirmingResolution}
-                        >
-                          Annuler
-                        </Button>
-                        <Button
-                          type="button"
-                          onClick={handleConfirmResolution}
-                          disabled={isConfirmingResolution}
-                        >
-                          {isConfirmingResolution ? "Confirmation..." : "Confirmer"}
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-              )}
-
-            {ticketData.status === "resolved" &&
-              currentUserProfile?.role === "admin" &&
-              !isCurrentUserTicketOwner && (
-                <div
-                  role="status"
-                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
-                >
-                  {ticketData.resolution_confirmed_at
-                    ? "La résolution a été validée par le demandeur."
-                    : "En attente de validation par le demandeur."}
-                </div>
-              )}
-
-            {isConversationClosed || isTicketConversationClosed(ticketData.status) ? (
-              isResolutionConfirmed ? (
-                <div
-                  role="status"
-                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
-                >
-                  <p>
-                    Vous avez confirmé la résolution de ce ticket. Votre conversation est fermée.
-                  </p>
-                </div>
-              ) : (
-                <p
-                  role="status"
-                  className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
-                >
-                  Cette conversation est fermée. L’envoi de nouveaux messages est désactivé.
+          {ticketData.status === "resolved" &&
+            isCurrentUserTicketOwner &&
+            !isResolutionConfirmed && (
+              <div className="border-t bg-slate-50 px-4 py-4 text-center">
+                <p className="mb-3 text-sm text-slate-600">
+                  Le traitement est terminé. Validez la résolution pour fermer votre conversation.
                 </p>
-              )
-            ) : (
-              <TicketEditor
-                replyTo={ticketCreator || undefined}
-                placeholder={ticketCreator
-                  ? `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement`
-                  : "Tapez votre message ici..."}
-                onSubmit={handleSubmitMessage}
-                loading={isSubmitting}
-                onTagSomeone={handleTagSomeone}
-              />
-            )}
-          </>
-        ) : (
-          /* Timeline View */
-          <div className="flex-1 h-[calc(100vh-200px)]">
-            {timelineLoading ? (
-              <div className="flex items-center justify-center h-full">
-                <Loader className="h-8 w-8 animate-spin text-gray-500" />
-                <span className="ml-2 text-gray-500">Chargement de la chronologie...</span>
+                <Dialog
+                  open={isConfirmationDialogOpen}
+                  onOpenChange={(open) => {
+                    if (!isConfirmingResolution) setIsConfirmationDialogOpen(open)
+                  }}
+                >
+                  <DialogTrigger asChild>
+                    <Button type="button" disabled={isConfirmingResolution}>
+                      Valider
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Valider</DialogTitle>
+                      <DialogDescription>
+                        Confirmez-vous que votre problème est résolu ? Après validation,
+                        vous ne pourrez plus envoyer de message dans cette conversation.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsConfirmationDialogOpen(false)}
+                        disabled={isConfirmingResolution}
+                      >
+                        Annuler
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleConfirmResolution}
+                        disabled={isConfirmingResolution}
+                      >
+                        {isConfirmingResolution ? "Confirmation..." : "Confirmer"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
-            ) : ( 
-              <TicketTimeline 
-                ticketData={ticketData}
-                messages={messages.map(msg => ({
-                  id: msg.id,
-                  timestamp: msg.timestamp,
-                  content: typeof msg.content === 'string' ? msg.content : '',
-                  author: {
-                    name: msg.author.name
-                  }
-                }))}
-                timelineEvents={timelineEvents}
-              />
             )}
-          </div>
-        )}
+
+          {ticketData.status === "resolved" &&
+            currentUserProfile?.role === "admin" &&
+            !isCurrentUserTicketOwner && (
+              <div
+                role="status"
+                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+              >
+                {ticketData.resolution_confirmed_at
+                  ? "La résolution a été validée par le demandeur."
+                  : "En attente de validation par le demandeur."}
+              </div>
+            )}
+
+          {isConversationClosed || isTicketConversationClosed(ticketData.status) ? (
+            isResolutionConfirmed ? (
+              <div
+                role="status"
+                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+              >
+                <p>
+                  Vous avez confirmé la résolution de ce ticket. Votre conversation est fermée.
+                </p>
+              </div>
+            ) : (
+              <p
+                role="status"
+                className="border-t bg-slate-50 px-4 py-4 text-center text-sm text-slate-600"
+              >
+                Cette conversation est fermée. L'envoi de nouveaux messages est désactivé.
+              </p>
+            )
+          ) : (
+            <TicketEditor
+              replyTo={ticketCreator || undefined}
+              placeholder={ticketCreator
+                ? `Bonjour ${ticketCreator.name.split(' ')[0]},\n\nMerci de nous avoir contactés. Comment pouvons-nous vous aider avec ce problème?\n\nCordialement`
+                : "Tapez votre message ici..."}
+              onSubmit={handleSubmitMessage}
+              loading={isSubmitting}
+              onTagSomeone={handleTagSomeone}
+            />
+          )}
+        </div>
 
       </div>
     </TooltipProvider>

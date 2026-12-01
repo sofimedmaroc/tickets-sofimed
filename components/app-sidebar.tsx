@@ -149,7 +149,7 @@ const getNavigationData = (userRole: string = 'user') => {
       roles: ['admin']
     },
     {
-      title: "DÃ©partements",
+      title: "Départements",
       url: "/dashboard/departments",
       icon: Building2,
       isActive: false,
@@ -170,7 +170,7 @@ const getNavigationData = (userRole: string = 'user') => {
       roles: ['admin', 'manager']
     },
     {
-      title: "ParamÃ¨tres",
+      title: "Paramètres",
       url: "/dashboard/profile",
       icon: UserRound,
       isActive: false,
