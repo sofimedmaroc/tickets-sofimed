@@ -131,7 +131,7 @@ export async function getTicketTimeline(ticketId: string) {
     }
 
     // Fetch participant profile data in bulk
-    let participantProfiles: any = {}
+    const participantProfiles: any = {}
     if (participantIds.size > 0) {
       const participantResult = await supabase
         .from('profiles')

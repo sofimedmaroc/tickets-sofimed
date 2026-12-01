@@ -4,6 +4,9 @@ import { useState, useEffect, useRef } from "react"
 import toast from "react-hot-toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { TicketHeader, MessageList, TicketEditor } from "@/components/ticketui"
+import { TicketTimeline } from "@/components/ticketui/ticket-timeline"
+import { getTicketTimeline, type TimelineEvent } from "@/app/dashboard/tickets/_timeline-actions"
+import { Loader } from "lucide-react"
 import type { Message as TicketMessage } from "@/components/ticketui/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,6 +44,9 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
   const [isConfirmationDialogOpen, setIsConfirmationDialogOpen] = useState(false)
   const [isConfirmingResolution, setIsConfirmingResolution] = useState(false)
   const [isAutoRefreshing, setIsAutoRefreshing] = useState(false)
+  const [activeTab, setActiveTab] = useState("conversation")
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([])
+  const [timelineLoading, setTimelineLoading] = useState(false)
   const lastRefreshRef = useRef(Date.now())
   const isAutoRefreshingRef = useRef(false)
   const router = useRouter()
@@ -340,6 +346,35 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
     // In a real app, this would open a user picker
   }
 
+  const loadTimeline = async (showLoader: boolean) => {
+    if (showLoader) setTimelineLoading(true)
+    try {
+      const result = await getTicketTimeline(ticketId)
+      if (result.success) setTimelineEvents(result.timeline)
+      else console.error("Failed to fetch timeline:", result.error)
+    } catch (error) {
+      console.error("Error fetching timeline:", error)
+    } finally {
+      if (showLoader) setTimelineLoading(false)
+    }
+  }
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab)
+    if (tab === "timeline" && timelineEvents.length === 0 && !timelineLoading) {
+      void loadTimeline(true)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab !== "timeline") return
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") void loadTimeline(false)
+    }, 30000)
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, ticketId])
+
   return (
     <TooltipProvider>
       <div className="flex flex-col h-full w-full overflow-hidden bg-white">
@@ -363,11 +398,36 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             department={ticketData.department || "general"}
             resolutionConfirmed={Boolean(ticketData.resolution_confirmed_at) || isResolutionConfirmed}
             createdBy={ticketData.created_by}
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
             currentUserProfile={currentUserProfile}
           />
         </div>
 
         {/* Conversation - Messages Area (flex-1 with min-h-0) */}
+        {activeTab === "timeline" ? (
+          <div className="flex-1 min-h-0 overflow-hidden">
+            {timelineLoading ? (
+              <div className="flex h-full items-center justify-center">
+                <Loader className="h-8 w-8 animate-spin text-gray-500" />
+                <span className="ml-2 text-gray-500">Chargement de la chronologie...</span>
+              </div>
+            ) : (
+              <TicketTimeline
+                ticketData={ticketData}
+                messages={messages.map(msg => ({
+                  id: msg.id,
+                  timestamp: msg.timestamp,
+                  content: typeof msg.content === 'string' ? msg.content : '',
+                  author: {
+                    name: msg.author.name
+                  }
+                }))}
+                timelineEvents={timelineEvents}
+              />
+            )}
+          </div>
+        ) : (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {/* Messages */}
           <div className="flex-1 min-h-0 overflow-y-auto">
@@ -467,6 +527,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
             </div>
           )}
         </div>
+        )}
       </div>
     </TooltipProvider>
   )

@@ -294,9 +294,10 @@ type TicketCategory = { id: string; name: string }
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   tickets?: Ticket[]
   userProfile?: SidebarProfile | null
+  isTicketsListVisible?: boolean
 }
 
-export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarProps) {
+export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = true, ...props }: AppSidebarProps) {
   // Get user role from profile, default to 'user' if not available
   const userRole = userProfile?.role || 'user'
   
@@ -434,9 +435,9 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
       {/* This is the second sidebar */}
       {/* We disable collapsible and let it fill remaining space */}
 
-      <Sidebar collapsible="none" className="hidden flex-1 md:flex">
+      <Sidebar collapsible="none" className={`${isTicketsListVisible ? "hidden md:flex" : "hidden"} min-w-0 flex-1`}>
         <SidebarHeader className="gap-3.5 border-b p-4">
-          <div className="flex w-full items-center justify-between">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="text-foreground text-base font-medium">
               {activeItem?.title}
             </div>
@@ -499,7 +500,7 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                       <div className="flex-1 min-w-0 space-y-1">
                         {/* Header line */}
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-medium text-sm text-sidebar-foreground truncate">
                               {ticket.creator_name || 'Unknown User'}
                             </span>
@@ -527,8 +528,8 @@ export function AppSidebar({ tickets = [], userProfile, ...props }: AppSidebarPr
                         </h4>
 
                         {/* Footer with badges and time */}
-                        <div className="flex items-center justify-between gap-2 mt-2">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             {isTicketStatus(ticket.status) && isTicketPriority(ticket.priority) && (
                               <TicketBadges
                                 status={ticket.status}

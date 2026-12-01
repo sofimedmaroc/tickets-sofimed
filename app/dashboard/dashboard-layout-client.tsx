@@ -20,7 +20,8 @@ import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import React, { useEffect, useState } from 'react'
 import Image from "next/image"
 import Link from "next/link"
-import { Bell, Search } from "lucide-react"
+import { Bell, Search, ArrowLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { TicketsMobileList } from "@/components/tickets-mobile-list"
 import { NavUser } from "@/components/nav-user"
 import { Button } from "@/components/ui/button"
 import {
@@ -41,7 +42,11 @@ interface DashboardLayoutClientProps {
 export default function DashboardLayoutClient({ tickets, userProfile, children }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const isTicketsPage = pathname.includes('tickets')
-  const sidebarWidth = isTicketsPage ? "calc(220px + min(520px, 42vw))" : "220px"
+  const [isTicketsListVisible, setIsTicketsListVisible] = useState(true)
+  const isTicketOpen = /^\/dashboard\/tickets\/[^/]+/.test(pathname)
+  const isTicketsIndex = pathname === '/dashboard/tickets'
+  const isAdminView = userProfile?.role === "admin" || userProfile?.role === "manager"
+  const sidebarWidth = isTicketsPage && isTicketsListVisible ? "calc(220px + min(340px, 42vw))" : "220px"
   const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
   const [isLoadingLogo, setIsLoadingLogo] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -218,7 +223,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
         } as React.CSSProperties
       }
     >
-      <AppSidebar tickets={tickets} userProfile={userProfile} />
+      <AppSidebar tickets={tickets} userProfile={userProfile} isTicketsListVisible={isTicketsListVisible} />
       <SidebarInset>
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white/95 px-3 backdrop-blur sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
@@ -237,6 +242,37 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
                 height={60}
               />
             ) : null}
+            {isTicketsPage && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsTicketsListVisible((visible) => !visible)}
+                aria-pressed={!isTicketsListVisible}
+                aria-label={isTicketsListVisible ? "Masquer la liste" : "Afficher la liste"}
+                className="hidden h-9 shrink-0 gap-2 rounded-lg px-3 text-xs md:inline-flex"
+              >
+                {isTicketsListVisible ? (
+                  <PanelLeftClose className="size-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen className="size-4" aria-hidden="true" />
+                )}
+                {isTicketsListVisible ? "Masquer la liste" : "Afficher la liste"}
+              </Button>
+            )}
+            {isTicketOpen && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 shrink-0 gap-2 rounded-lg px-3 text-xs md:hidden"
+              >
+                <Link href="/dashboard/tickets" aria-label="Retour à la liste des tickets">
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                  Liste
+                </Link>
+              </Button>
+            )}
             {subsidiaryLogo && (
               <Separator orientation="vertical" className="hidden h-6 lg:block" />
             )}
@@ -316,8 +352,15 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
             />
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 container mx-auto">
-          {children}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 container mx-auto">
+          {isTicketsIndex && isAdminView && (
+            <div className="md:hidden">
+              <TicketsMobileList tickets={tickets} />
+            </div>
+          )}
+          <div className={isTicketsIndex && isAdminView ? "hidden md:flex md:flex-1 md:flex-col" : "contents"}>
+            {children}
+          </div>
         </div>
       </SidebarInset>
       <Dialog

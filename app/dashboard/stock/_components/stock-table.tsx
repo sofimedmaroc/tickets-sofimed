@@ -327,7 +327,8 @@ const getInitials = (name: string) => {
 
 const createColumns = (
     setData: React.Dispatch<React.SetStateAction<StockModel[]>>,
-    onDeleteClick: (model: StockModel) => void
+    onDeleteClick: (model: StockModel) => void,
+    router: ReturnType<typeof useRouter>
 ): ColumnDef<StockModel>[] => [
     {
         id: "select",
@@ -456,7 +457,6 @@ const createColumns = (
         header: "Actions",
         cell: ({ row }) => {
             const model = row.original
-            const router = useRouter()
             
             const handleToggleStatus = async () => {
                 const loadingToast = toast.loading(model.is_active ? 'Désactivation du modèle...' : 'Activation du modèle...')
@@ -706,9 +706,9 @@ export function StockDataTable({
     }, [selectedModelForDelete, router])
 
     const columns = React.useMemo(() => {
-        const cols = createColumns(setModels, handleDeleteClick)
+        const cols = createColumns(setModels, handleDeleteClick, router)
         return readOnly ? cols.filter(col => col.id !== 'actions') : cols
-    }, [handleDeleteClick, readOnly])
+    }, [handleDeleteClick, readOnly, router])
 
     const table = useReactTable({
         data: visibleModels,
