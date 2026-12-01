@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { AppSidebar } from "@/components/app-sidebar"
 import { TicketsSidebar } from "@/components/tickets-sidebar"
 import {
@@ -17,6 +17,8 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 
 // Define the ticket type
 export interface Ticket {
@@ -62,6 +64,8 @@ export function TicketsLayoutClient({
   tickets: Ticket[]
   children: React.ReactNode 
 }) {
+  const [isTicketsListVisible, setIsTicketsListVisible] = useState(true)
+  
   console.log("🎪 TicketsLayoutClient - tickets received:", tickets?.length || 0)
 
   return (
@@ -77,24 +81,27 @@ export function TicketsLayoutClient({
           {/* Main navigation sidebar */}
           <AppSidebar />
           
-          {/* Tickets sidebar */}
-          <TicketsSidebar />
+          {/* Tickets sidebar - conditionally rendered */}
+          {isTicketsListVisible && <TicketsSidebar />}
         </div>
         
         <SidebarInset>
-          {/* <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="/dashboard">Dashboard</BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>Tickets</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-          </header> */}
+          <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-start gap-2 border-b bg-white px-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsTicketsListVisible(!isTicketsListVisible)}
+              className="h-8 w-8 p-0"
+              aria-label={isTicketsListVisible ? "Masquer la liste des tickets" : "Afficher la liste des tickets"}
+              title={isTicketsListVisible ? "Masquer la liste des tickets" : "Afficher la liste des tickets"}
+            >
+              {isTicketsListVisible ? (
+                <ChevronLeft className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+            </Button>
+          </header>
           <div className="flex flex-1 flex-col gap-4 p-4 container mx-auto">
             {children}
           </div>
