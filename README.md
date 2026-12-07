@@ -34,7 +34,7 @@ Application interne de gestion des tickets de support et du matériel. Elle perm
    ```
 
 2. Créer un fichier `.env.local` à la racine et définir les variables nécessaires (voir [Configuration](#configuration)).
-3. Initialiser la base Supabase avec le schéma et les migrations SQL du dossier `_db/`. Pour une base existante, appliquer uniquement les migrations manquantes, dans l’ordre requis, après vérification sur un environnement de test.
+3. Initialiser la base Supabase avec le schéma et les migrations SQL du dossier `_db/`. Pour une base existante, appliquer uniquement les migrations manquantes, dans l’ordre requis, après vérification sur un environnement de test. Appliquer également `_db/23_ticket_workflow_participants.sql` avant de déployer le suivi d’étapes et la gestion des participants.
 4. Lancer l’application :
 
    ```bash

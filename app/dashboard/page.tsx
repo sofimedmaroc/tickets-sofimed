@@ -201,6 +201,16 @@ export default async function DashboardPage() {
   }
 
   const { start: today, end: tomorrow } = localDayBounds(new Date());
+  let confirmedIds = new Set<string>();
+  try {
+    confirmedIds = await getConfirmedTicketIds(
+      tickets
+        .filter((ticket: Record<string, unknown>) => ticket.status === "resolved" || ticket.status === "closed")
+        .map((ticket: Record<string, unknown>) => String(ticket.id)),
+    );
+  } catch (confirmationError) {
+    console.error("Error loading admin ticket confirmations:", confirmationError);
+  }
   const dashboardTickets = [...tickets]
     .sort((left, right) =>
       new Date(String(right.updated_at)).getTime() -
@@ -212,6 +222,7 @@ export default async function DashboardPage() {
       title: String(ticket.title || "Sans titre"),
       status: String(ticket.status || "unknown"),
       priority: String(ticket.priority || "medium"),
+      resolutionConfirmed: confirmedIds.has(String(ticket.id)),
       createdAt: String(ticket.created_at || ""),
       updatedAt: String(ticket.updated_at || ticket.created_at || ""),
       resolvedAt: String(ticket.resolved_at || ticket.closed_at || ""),

@@ -56,7 +56,7 @@ export function getTicketStatusStyle(status: string, confirmed = false): { badge
 }
 
 export function getNextWorkTicketStatus(
-  status: WorkTicketStatus,
+  status: WorkTicketStatus | "processing",
 ): TicketStatus | null {
   const current = normalizeTicketStatus(status)
   if (current === "open") return "pending"

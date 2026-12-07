@@ -52,7 +52,7 @@ const TestimonialCard = ({ testimonial, delay }: { testimonial: Testimonial, del
 
 // --- MAIN COMPONENT ---
 
-export const SignInPage: React.FC<SignInPageProps> = ({
+const SignInPage: React.FC<SignInPageProps> = ({
     title = <span className="font-light text-foreground tracking-tighter">Bienvenue</span>,
     description = "Access your account and continue your journey with us",
     heroImageSrc,

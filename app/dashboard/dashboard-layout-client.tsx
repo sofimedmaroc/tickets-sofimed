@@ -257,7 +257,7 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
                 ) : (
                   <PanelLeftOpen className="size-4" aria-hidden="true" />
                 )}
-                {isTicketsListVisible ? "Masquer la liste" : "Afficher la liste"}
+                <span>{isTicketsListVisible ? "Masquer la liste" : "Afficher la liste"}</span>
               </Button>
             )}
             {isTicketOpen && (

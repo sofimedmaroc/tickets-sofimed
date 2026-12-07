@@ -26,35 +26,6 @@ type MessageAttachment = {
   url: string
   path?: string
 }
-type TicketParticipant = {
-  type: string
-  value: string
-  is_creator?: boolean
-}
-
-function readTicketParticipants(value: unknown): TicketParticipant[] {
-  if (!Array.isArray(value)) return []
-
-  return value.flatMap((entry): TicketParticipant[] => {
-    if (
-      typeof entry !== 'object' ||
-      entry === null ||
-      !('type' in entry) ||
-      !('value' in entry) ||
-      typeof entry.type !== 'string' ||
-      typeof entry.value !== 'string'
-    ) {
-      return []
-    }
-
-    return [{
-      type: entry.type,
-      value: entry.value,
-      is_creator: 'is_creator' in entry && entry.is_creator === true
-    }]
-  })
-}
-
 type ActionState = {
   error?: string
   success?: boolean
@@ -994,7 +965,7 @@ async function sendTicketStatusEmail(input: {
   }
 }
 
-// Applies a status change with optimistic concurrency, using only the existing tickets/logs tables.
+// The database function updates the status and appends its immutable audit event atomically.
 async function applyTicketTransition(input: {
   ticketId: string
   expectedStatus: string
@@ -1002,42 +973,15 @@ async function applyTicketTransition(input: {
   actorId: string
   resolutionNotes?: string | null
 }) {
-  const changedAt = new Date().toISOString()
-  const notes = input.resolutionNotes?.trim()
-  const { data: updatedTicket, error } = await supabaseAdmin
-    .from("tickets")
-    .update({
-      status: input.newStatus,
-      updated_at: changedAt,
-      ...(input.newStatus === "resolved" ? { resolved_at: changedAt } : {}),
-      ...(input.newStatus === "closed" ? { closed_at: changedAt } : {}),
-      ...(input.newStatus === "resolved" && notes ? { resolution_notes: notes } : {}),
-    })
-    .eq("id", input.ticketId)
-    .eq("status", input.expectedStatus)
-    .select()
-    .maybeSingle()
-  if (error || !updatedTicket) return { data: updatedTicket, error }
-
-  const { data: actor } = await supabaseAdmin
-    .from("profiles")
-    .select("id, email, role, full_name")
-    .eq("id", input.actorId)
-    .maybeSingle()
-  const { error: logError } = await supabaseAdmin.from("logs").insert({
-    action: "ticket_status_transition",
-    entity_type: "ticket",
-    entity_id: input.ticketId,
-    user_id: input.actorId,
-    user_email: actor?.email ?? null,
-    user_role: actor?.role ?? null,
-    changes: { status: { old: input.expectedStatus, new: input.newStatus } },
-    description: "Ticket status changed",
-    category: "tickets",
-    metadata: { actor_name: actor?.full_name || actor?.email || null },
+  const { data, error } = await supabaseAdmin.rpc("transition_ticket_with_history", {
+    p_ticket_id: input.ticketId,
+    p_expected_status: input.expectedStatus,
+    p_new_status: input.newStatus,
+    p_actor_id: input.actorId,
+    p_resolution_notes: input.resolutionNotes?.trim() || null,
   })
-  if (logError) console.error("Error recording ticket status history:", logError)
-  return { data: updatedTicket, error: null }
+
+  return { data: data?.[0] ?? null, error }
 }
 
 export async function updateTicketStatus(
@@ -1469,129 +1413,64 @@ export async function markTicketAsRead(ticketId: string) {
 // PARTICIPANT MANAGEMENT FUNCTIONS
 // ===================================================================
 
-// Add participant to ticket
+async function getTicketAdminActor(): Promise<
+  { userId: string; error: null } | { userId: null; error: string }
+> {
+  const userId = await getCurrentUserId()
+  if (!userId) return { userId: null, error: "Authentification requise." }
+
+  const { data: profile, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, role")
+    .eq("id", userId)
+    .maybeSingle()
+  if (error) {
+    console.error("Error verifying participant management permissions:", error)
+    return { userId: null, error: "Impossible de vérifier vos autorisations." }
+  }
+  if (profile?.role !== "admin") {
+    return { userId: null, error: "Seul un administrateur peut gérer les participants." }
+  }
+  return { userId: profile.id, error: null }
+}
+
 export async function addTicketParticipant(
   ticketId: string,
   type: 'user' | 'department' | 'subsidiary',
-  value: string,
-  actionUserId?: string // User who performed the action
+  value: string
 ) {
   try {
-    console.log('➕ Adding participant:', { ticketId, type, value })
-    
-    // Check if trying to add the creator (they should already be a participant)
-    if (type === 'user') {
-      const { data: ticketData, error: ticketError } = await supabaseAdmin
-        .from('tickets')
-        .select('participants, created_by')
-        .eq('id', ticketId)
-        .single()
-
-      if (ticketError) {
-        console.error('❌ Error getting ticket data:', ticketError)
-        return { success: false, error: ticketError.message }
-      }
-
-      // Check if this is the creator
-      const isCreator = value === ticketData.created_by
-      if (isCreator) {
-        console.log('ℹ️ Creator is already a participant')
-        return { success: true, message: "Creator is already a participant" }
-      }
-    }
-    
-    // Try the RPC function first
-    const { error } = await supabaseAdmin.rpc('add_participant_simple', {
-      p_ticket_id: ticketId,
-      p_type: type,
-      p_value: value
-    })
-
-    if (error) {
-      console.error('❌ RPC function failed:', error)
-      
-      // Fallback: manually update the participants array
-      console.log('🔄 Using fallback approach...')
-      
-      // Get current participants
-      const { data: ticketData, error: getError } = await supabaseAdmin
-        .from('tickets')
-        .select('participants')
-        .eq('id', ticketId)
-        .single()
-      
-      if (getError) {
-        console.error('❌ Error getting current participants:', getError)
-        return { success: false, error: getError.message }
-      }
-      
-      const currentParticipants = readTicketParticipants(ticketData?.participants)
-      const newParticipant = { 
-        type, 
-        value,
-        added_at: new Date().toISOString()
-      }
-      
-      // Check if participant already exists
-      const exists = currentParticipants.some((participant) => participant.type === type && participant.value === value)
-      if (exists) {
-        console.log('ℹ️ Participant already exists')
-        return { success: true }
-      }
-      
-      // Add new participant
-      const updatedParticipants = [...currentParticipants, newParticipant]
-      
-      const { error: updateError } = await supabaseAdmin
-        .from('tickets')
-        .update({ participants: updatedParticipants })
-        .eq('id', ticketId)
-      
-      if (updateError) {
-        console.error('❌ Error updating participants:', updateError)
-        return { success: false, error: updateError.message }
-      }
-      
-      console.log('✅ Participant added successfully via fallback')
-    } else {
-      console.log('✅ Participant added successfully via RPC')
+    const actor = await getTicketAdminActor()
+    if (!actor.userId) return { success: false, error: actor.error }
+    if (!ticketId || !value.trim() || !['user', 'department', 'subsidiary'].includes(type)) {
+      return { success: false, error: "Participant ou ticket invalide." }
     }
 
-    // Log the participant addition
-    try {
-      // Get action user info if provided
-      let actionUserEmail = 'system@internal.com'
-      if (actionUserId) {
-        const { data: userProfile } = await supabaseAdmin
-          .from('profiles')
-          .select('email')
-          .eq('id', actionUserId)
-          .single()
-        if (userProfile?.email) {
-          actionUserEmail = userProfile.email
-        }
-      }
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from('tickets')
+      .select('created_by')
+      .eq('id', ticketId)
+      .maybeSingle()
+    if (ticketError) {
+      console.error('Error loading ticket for participant addition:', ticketError)
+      return { success: false, error: "Impossible de charger le ticket." }
+    }
+    if (!ticket) return { success: false, error: "Ticket introuvable." }
+    if (type === 'user' && value === ticket.created_by) return { success: true }
 
-      await supabaseAdmin
-        .from('logs')
-        .insert({
-          action: 'participant_added',
-          entity_type: 'ticket',
-          entity_id: ticketId,
-          user_email: actionUserEmail,
-          user_id: actionUserId || null,
-          description: `Participant added: ${type} - ${value}`,
-          category: 'tickets',
-          metadata: {
-            participant_type: type,
-            participant_value: value,
-            ticket_id: ticketId
-          }
-        })
-      console.log('✅ Participant addition logged')
-    } catch (logError) {
-      console.warn('⚠️ Failed to log participant addition:', logError)
-      // Don't fail the main operation if logging fails
+    const { data: changed, error: participantError } = await supabaseAdmin.rpc(
+      'manage_ticket_participant',
+      {
+        p_ticket_id: ticketId,
+        p_type: type,
+        p_value: value,
+        p_actor_id: actor.userId,
+        p_operation: 'add',
+      },
+    )
+    if (participantError || changed !== true) {
+      console.error('Error adding ticket participant:', participantError)
+      return { success: false, error: "L’ajout du participant a échoué." }
     }
 
     // Send email notification to participant (if user type)
@@ -1622,19 +1501,12 @@ export async function addTicketParticipant(
             .eq('id', value)
             .single()
           
-          // Get who added them
-          let addedByName = 'System'
-          if (actionUserId) {
-            const { data: addedByProfile } = await supabaseAdmin
-              .from('profiles')
-              .select('full_name')
-              .eq('id', actionUserId)
-              .single()
-            
-            if (addedByProfile?.full_name) {
-              addedByName = addedByProfile.full_name
-            }
-          }
+          const { data: addedByProfile } = await supabaseAdmin
+            .from('profiles')
+            .select('full_name')
+            .eq('id', actor.userId)
+            .maybeSingle()
+          const addedByName = addedByProfile?.full_name || 'Administrateur'
           
           // Send email if participant has email
           if (participantProfile?.email) {
@@ -1669,8 +1541,8 @@ export async function addTicketParticipant(
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     return { success: true }
   } catch (error) {
-    console.error('💥 Exception in addTicketParticipant:', error)
-    return { success: false, error: 'Failed to add participant' }
+    console.error('Error in addTicketParticipant:', error)
+    return { success: false, error: 'L’ajout du participant a échoué.' }
   }
 }
 
@@ -1678,81 +1550,30 @@ export async function addTicketParticipant(
 export async function removeTicketParticipant(
   ticketId: string,
   type: 'user' | 'department' | 'subsidiary',
-  value: string,
-  actionUserId?: string // User who performed the action
+  value: string
 ) {
   try {
-    // Check if trying to remove the creator
-    if (type === 'user') {
-      const { data: ticketData, error: ticketError } = await supabaseAdmin
-        .from('tickets')
-        .select('participants, created_by')
-        .eq('id', ticketId)
-        .single()
-
-      if (ticketError) {
-        console.error('❌ Error getting ticket data:', ticketError)
-        return { success: false, error: ticketError.message }
-      }
-
-      // Check if this is the creator (either by is_creator flag or by matching created_by)
-      const isCreator = readTicketParticipants(ticketData?.participants).some((participant) =>
-        participant.type === 'user' &&
-        participant.value === value &&
-        (participant.is_creator === true || value === ticketData.created_by)
-      )
-
-      if (isCreator) {
-        return { success: false, error: "Cannot remove the ticket creator from participants" }
-      }
+    const actor = await getTicketAdminActor()
+    if (!actor.userId) return { success: false, error: actor.error }
+    if (!ticketId || !value.trim() || !['user', 'department', 'subsidiary'].includes(type)) {
+      return { success: false, error: "Participant ou ticket invalide." }
     }
 
-    const { error } = await supabaseAdmin.rpc('remove_participant_simple', {
+    const { data: changed, error } = await supabaseAdmin.rpc('manage_ticket_participant', {
       p_ticket_id: ticketId,
       p_type: type,
-      p_value: value
+      p_value: value,
+      p_actor_id: actor.userId,
+      p_operation: 'remove',
     })
-
-    if (error) {
-      console.error('Error removing participant:', error)
-      return { success: false, error: error.message }
-    }
-
-    // Log the participant removal
-    try {
-      // Get action user info if provided
-      let actionUserEmail = 'system@internal.com'
-      if (actionUserId) {
-        const { data: userProfile } = await supabaseAdmin
-          .from('profiles')
-          .select('email')
-          .eq('id', actionUserId)
-          .single()
-        if (userProfile?.email) {
-          actionUserEmail = userProfile.email
-        }
+    if (error || changed !== true) {
+      console.error('Error removing ticket participant:', error)
+      return {
+        success: false,
+        error: error?.message.includes('creator')
+          ? "Le créateur du ticket ne peut pas être retiré."
+          : "La suppression du participant a échoué.",
       }
-
-      await supabaseAdmin
-        .from('logs')
-        .insert({
-          action: 'participant_removed',
-          entity_type: 'ticket',
-          entity_id: ticketId,
-          user_email: actionUserEmail,
-          user_id: actionUserId || null,
-          description: `Participant removed: ${type} - ${value}`,
-          category: 'tickets',
-          metadata: {
-            participant_type: type,
-            participant_value: value,
-            ticket_id: ticketId
-          }
-        })
-      console.log('✅ Participant removal logged')
-    } catch (logError) {
-      console.warn('⚠️ Failed to log participant removal:', logError)
-      // Don't fail the main operation if logging fails
     }
 
     revalidatePath('/dashboard/tickets')
@@ -1760,16 +1581,30 @@ export async function removeTicketParticipant(
     return { success: true }
   } catch (error) {
     console.error('Error in removeTicketParticipant:', error)
-    return { success: false, error: 'Failed to remove participant' }
+    return { success: false, error: 'La suppression du participant a échoué.' }
   }
 }
 
 // Get participant details for a ticket
 export async function getTicketParticipantDetails(ticketId: string) {
   try {
-    console.log('🔍 Getting participant details for ticket:', ticketId)
+    const userId = await getCurrentUserId()
+    if (!userId || !ticketId) return []
+
+    const [{ data: actor, error: actorError }, { data: hasAccess, error: accessError }] =
+      await Promise.all([
+        supabaseAdmin.from('profiles').select('role').eq('id', userId).maybeSingle(),
+        supabaseAdmin.rpc('can_user_access_ticket_simple', {
+          p_ticket_id: ticketId,
+          p_user_id: userId,
+        }),
+      ])
+    if (actorError || accessError) {
+      console.error('Error checking participant list access:', actorError || accessError)
+      return []
+    }
+    if (actor?.role !== 'admin' && !hasAccess) return []
     
-    // First, let's try to get the raw participants from the tickets table
     const { data: ticketData, error: ticketError } = await supabaseAdmin
       .from('tickets')
       .select('participants')
@@ -1850,11 +1685,19 @@ export async function getTicketParticipantDetails(ticketId: string) {
 // Search users for adding as participants
 export async function searchUsersForParticipants(query: string, limit: number = 10) {
   try {
+    const actor = await getTicketAdminActor()
+    if (!actor.userId || query.trim().length < 3) return []
+
+    const safeLimit = Math.min(Math.max(Math.floor(limit) || 10, 1), 25)
+    const safeQuery = query.trim().slice(0, 100).replace(/[,%()]/g, ' ')
+    if (safeQuery.length < 3) return []
+
     const { data, error } = await supabaseAdmin
       .from('profiles')
       .select('id, full_name, email, avatar_url, role, department, subsidiary')
-      .or(`full_name.ilike.%${query}%,email.ilike.%${query}%`)
-      .limit(limit)
+      .or(`full_name.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`)
+      .eq('is_active', true)
+      .limit(safeLimit)
 
     if (error) {
       console.error('Error searching users:', error)
@@ -1871,6 +1714,9 @@ export async function searchUsersForParticipants(query: string, limit: number = 
 // Get available departments and subsidiaries
 export async function getDepartmentsAndSubsidiaries() {
   try {
+    const actor = await getTicketAdminActor()
+    if (!actor.userId) return { departments: [], subsidiaries: [] }
+
     const { data, error } = await supabaseAdmin
       .from('profiles')
       .select('department, subsidiary')

@@ -383,6 +383,8 @@ const createColumns = (
     {
         accessorKey: "category_name",
         header: "Catégorie",
+        filterFn: (row, columnId, filterValue) =>
+            !filterValue || row.getValue<string>(columnId) === filterValue,
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground">{row.original.category_name}</span>
         ),

@@ -17,6 +17,7 @@ import {
     FileWarning,
     Flag,
     FolderOpen,
+    GitBranch,
     Hourglass,
     Laptop,
     MoreHorizontal,
@@ -41,6 +42,8 @@ import {
     YAxis,
 } from "recharts";
 import { normalizeTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { TicketStatusTracking } from "@/components/ticketui/ticket-status-tracking";
 
 type DashboardTicket = {
     id: string;
@@ -51,6 +54,7 @@ type DashboardTicket = {
     createdAt: string;
     updatedAt: string;
     resolvedAt: string;
+    resolutionConfirmed: boolean;
     creatorName: string | null;
 };
 
@@ -580,7 +584,26 @@ export default function AdminDashboard({
                                             <td className="whitespace-nowrap px-2.5 py-3 tabular-nums text-slate-600">{formatDate(ticket.createdAt, tableDateFormat)}</td>
                                             <td className="whitespace-nowrap px-2.5 py-3 tabular-nums text-slate-600">{formatDate(ticket.updatedAt, tableDateFormat)}</td>
                                             <td className="px-2.5 py-3 text-center">
+                                                <div className="inline-flex items-center gap-1">
+                                                <Dialog>
+                                                    <DialogTrigger asChild>
+                                                        <button type="button" aria-label={`Suivi du ticket ${ticket.number}`} title="Suivi du ticket" className="inline-grid size-7 place-items-center rounded-lg text-slate-700 hover:bg-blue-50 hover:text-blue-700"><GitBranch size={16} aria-hidden="true" /></button>
+                                                    </DialogTrigger>
+                                                    <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 shadow-2xl sm:max-w-3xl">
+                                                        <DialogHeader className="rounded-t-2xl border-slate-100 bg-white pr-12">
+                                                            <DialogTitle className="flex items-center gap-2.5 text-lg text-slate-900">
+                                                                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><GitBranch className="size-4" aria-hidden="true" /></span>
+                                                                Suivi du ticket
+                                                            </DialogTitle>
+                                                            <DialogDescription className="break-words pl-0 text-slate-500 sm:pl-[46px]">
+                                                                <span className="font-semibold text-slate-700">{ticket.number}</span> · {ticket.title}
+                                                            </DialogDescription>
+                                                        </DialogHeader>
+                                                        <TicketStatusTracking ticketId={ticket.id} status={ticket.status} confirmed={ticket.resolutionConfirmed} priority={ticket.priority as "low" | "medium" | "high" | "urgent"} />
+                                                    </DialogContent>
+                                                </Dialog>
                                                 <Link href={`/dashboard/tickets/${ticket.id}`} aria-label={`Consulter le ticket ${ticket.number}`} title="Consulter" className="inline-grid size-7 place-items-center rounded-lg text-slate-700 hover:bg-blue-50 hover:text-blue-700"><MoreHorizontal size={17} aria-hidden="true" /></Link>
+                                                </div>
                                             </td>
                                         </tr>
                                     );

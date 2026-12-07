@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Système de gestion des tickets - SOFIMED",
   description: "Gérez vos tickets de support et vos demandes de service de manière efficace et sécurisée.",
+  other: { google: "notranslate" },
 };
 
 export default function RootLayout({
@@ -24,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="fr" translate="no">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

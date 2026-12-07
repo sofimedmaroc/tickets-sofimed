@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import toast from "react-hot-toast"
-import { StatusBadge, PriorityBadge, DepartmentBadge } from "@/lib/ticket-badges"
+import { DepartmentBadge } from "@/lib/ticket-badges"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  X, Plus, Users, Building, Globe, MessageSquare, GitBranch,
-  ArrowRight, CalendarDays, Crown, Loader, Trash2
+  X, Users, Building, Globe, MessageSquare,
+  CalendarDays, Crown, Loader, Trash2
 } from "lucide-react"
 import { ParticipantSelector } from "./participant-selector"
+import { TicketStatusTracking } from "./ticket-status-tracking"
 import { 
   getTicketParticipantDetails, 
   removeTicketParticipant,
@@ -84,7 +85,7 @@ export function TicketHeader({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const router = useRouter()
 
-  const loadParticipants = async () => {
+  const loadParticipants = useCallback(async () => {
     setIsLoading(true)
     try {
       const details = await getTicketParticipantDetails(ticketId)
@@ -94,11 +95,11 @@ export function TicketHeader({
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [ticketId])
 
   useEffect(() => {
-    loadParticipants()
-  }, [ticketId])
+    void loadParticipants()
+  }, [loadParticipants])
 
   const handleRemoveParticipant = async (type: 'user' | 'department' | 'subsidiary', value: string) => {
     const participantKey = `${type}:${value}`
@@ -179,14 +180,6 @@ export function TicketHeader({
     }
   }
 
-  const getParticipantIcon = (type: 'user' | 'department' | 'subsidiary') => {
-    switch (type) {
-      case 'user': return <Users className="h-3 w-3" />
-      case 'department': return <Building className="h-3 w-3" />
-      case 'subsidiary': return <Globe className="h-3 w-3" />
-    }
-  }
-
   const getParticipantColor = (type: 'user' | 'department' | 'subsidiary', index: number) => {
     const colors = {
       user: ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-pink-500', 'bg-indigo-500', 'bg-cyan-500'],
@@ -230,17 +223,18 @@ export function TicketHeader({
             </span>
           </div>
 
+          <TicketStatusTracking
+            ticketId={ticketId}
+            status={status}
+            confirmed={resolutionConfirmed}
+            priority={priority}
+          />
+
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <StatusBadge
-                  status={status}
-                  resolutionConfirmed={resolutionConfirmed}
-                  className="h-7 rounded-md px-2.5"
-                />
                 {currentWorkStatus && nextWorkStatus && (
                   <>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                     {isAdmin() ? (
                       <Button
                         type="button"
@@ -258,14 +252,13 @@ export function TicketHeader({
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        {TICKET_STATUS_LABELS[nextWorkStatus]}
+                        Étape suivante : {TICKET_STATUS_LABELS[nextWorkStatus]}
                       </span>
                     )}
                   </>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <PriorityBadge priority={priority} className="h-7 rounded-md px-2.5" />
                 <DepartmentBadge department={department} className="h-7 rounded-md px-2.5" />
               </div>
               {onTabChange && (
@@ -273,9 +266,6 @@ export function TicketHeader({
                   <TabsList aria-label="Vues du ticket" className="h-9 w-fit rounded-lg border border-border bg-muted/60 p-1">
                     <TabsTrigger value="conversation" className="h-7 cursor-pointer px-3 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
                       <MessageSquare className="size-3.5" /> Messages
-                    </TabsTrigger>
-                    <TabsTrigger value="timeline" className="h-7 cursor-pointer px-3 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
-                      <GitBranch className="size-3.5" /> Chronologie
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
@@ -442,7 +432,7 @@ export function TicketHeader({
                                     )}
                                   </div>
                                 </div>
-                                {!isCreator(participant) && (
+                                {isAdmin() && !isCreator(participant) && (
                                   <Button
                                     variant="ghost"
                                     size="sm"
@@ -473,16 +463,18 @@ export function TicketHeader({
                       </TooltipContent>
                     </Tooltip>
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 cursor-pointer rounded-full border border-dashed border-border p-0 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
-                      onClick={() => setIsParticipantSelectorOpen(true)}
-                      title="Ajouter un participant"
-                      aria-label="Ajouter un participant"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                    {isAdmin() && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 gap-2 rounded-lg px-3 text-xs"
+                        onClick={() => setIsParticipantSelectorOpen(true)}
+                      >
+                        <Users className="size-4" aria-hidden="true" />
+                        Gérer les participants
+                      </Button>
+                    )}
                   </>
                 )}
             </div>
@@ -495,6 +487,15 @@ export function TicketHeader({
         isOpen={isParticipantSelectorOpen}
         onClose={() => setIsParticipantSelectorOpen(false)}
         onParticipantAdded={loadParticipants}
+        existingParticipants={participants.map((participant) => ({
+          type: participant.participant_type,
+          value: participant.participant_value,
+          label: participant.participant_type === 'user'
+            ? participant.user_name || participant.participant_value
+            : participant.participant_type === 'department'
+              ? participant.department_name || participant.participant_value
+              : participant.subsidiary_name || participant.participant_value,
+        }))}
       />
     </div>
   )

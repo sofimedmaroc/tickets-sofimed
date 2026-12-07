@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 // Loading components
 function StatsCardsSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-4" suppressHydrationWarning>
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="rounded-lg border bg-card p-4">
           <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ async function StockStats() {
   }, 0)
   
   return (
-    <div className="grid gap-4 md:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-4" suppressHydrationWarning>
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-2">
           <Package className="h-5 w-5 text-blue-600" />

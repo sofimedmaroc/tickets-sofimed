@@ -2,42 +2,57 @@
 
 import { useEffect, useState } from "react"
 import {
+  ArrowRight,
   CalendarDays,
   Check,
-  CircleCheck,
-  CircleDot,
   Clock3,
-  History,
+  Flag,
+  FolderOpen,
   Hourglass,
   Loader2,
+  Settings,
   UserRound,
-  Wrench,
+  Users,
 } from "lucide-react"
 import { getTicketStatusHistory, type StatusHistoryEvent } from "@/app/dashboard/tickets/_status-history"
-import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES, isTicketStatus } from "@/shared/ticket-status"
+import { getTicketTrackingStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
-
-// Dans le suivi, "En cours de traitement" est vert et l'étape finale vert foncé.
-const TRACKING_COLORS: Record<string, string> = { in_progress: "#22c55e", validated: "#166534" }
+import { PriorityBadge } from "@/lib/ticket-badges"
 
 const steps = [
-  { key: "open", label: TICKET_STATUS_LABELS.open, icon: CircleDot },
-  { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Clock3 },
-  { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Wrench },
-  { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Hourglass },
-  { key: "validated", label: "Validé", icon: CircleCheck },
+  { key: "open", label: TICKET_STATUS_LABELS.open, icon: FolderOpen },
+  { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Hourglass },
+  { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Settings },
+  { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Check },
+  { key: "validated", label: "Validé", icon: Flag },
 ]
 
-export function TicketStatusTracking({ ticketId, status, confirmed }: {
+export function TicketStatusTracking({ ticketId, status, confirmed, priority }: {
   ticketId: string
+  priority?: "low" | "medium" | "high" | "urgent"
   status: string
   confirmed: boolean
 }) {
   const [events, setEvents] = useState<StatusHistoryEvent[]>([])
   const [latest, setLatest] = useState<{ status: string; confirmed: boolean } | null>(null)
+  const [createdAt, setCreatedAt] = useState<string | null>(null)
+  const [creatorName, setCreatorName] = useState<string | null>(null)
+  const [openParticipantCount, setOpenParticipantCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tip, setTip] = useState<{ key: string; x: number; y: number } | null>(null)
   const router = useRouter()
+
+  useEffect(() => {
+    if (!tip) return
+    const hide = () => setTip(null)
+    window.addEventListener("scroll", hide, true)
+    window.addEventListener("resize", hide)
+    return () => {
+      window.removeEventListener("scroll", hide, true)
+      window.removeEventListener("resize", hide)
+    }
+  }, [tip])
 
   useEffect(() => {
     let active = true
@@ -52,6 +67,9 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
         if (result.success) {
           setEvents(result.events)
           setLatest({ status: result.status, confirmed: result.confirmed })
+          setCreatedAt(result.createdAt)
+          setCreatorName(result.creatorName)
+          setOpenParticipantCount(result.openParticipantCount)
           setError(null)
           if (result.status !== status || result.confirmed !== confirmed) router.refresh()
         } else {
@@ -78,51 +96,101 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
   const currentStatus = latest?.status ?? status
   const current = getTicketTrackingStatus(currentStatus, latest?.confirmed ?? confirmed)
   const currentIndex = steps.findIndex((step) => step.key === current)
-  const currentLabel = steps[currentIndex]?.label
-    ?? (isTicketStatus(currentStatus) ? TICKET_STATUS_LABELS[currentStatus] : currentStatus)
+  const formatDate = (value: string) =>
+    new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(value))
+  const formatTime = (value: string) =>
+    new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone: "UTC" }).format(new Date(value))
+  const getStepInfo = (key: string) => {
+    const stepEvents = events.filter((event) => {
+      const stage = getTicketTrackingStatus(event.status, false)
+      return stage === key || (key === "in_progress" && stage === "processing")
+    })
+    if (key === "open") {
+      return {
+        activatedAt: createdAt,
+        actor: creatorName ?? "Auteur inconnu",
+        participants: openParticipantCount && creatorName ? [creatorName] : [],
+      }
+    }
+    return {
+      activatedAt: stepEvents[0]?.changedAt ?? null,
+      actor: stepEvents[0]?.actor ?? "",
+      participants: [...new Set(stepEvents.flatMap((event) => event.participantNames))],
+    }
+  }
+  const showTip = (key: string, element: HTMLElement) => {
+    const rect = element.getBoundingClientRect()
+    const x = Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140)
+    setTip({ key, x, y: rect.bottom + 8 })
+  }
 
   return (
     <section className="space-y-5 p-4 sm:p-6">
       <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Progression du ticket</h3>
-            <p className="mt-1 text-xs text-slate-500">Suivez les étapes de votre demande.</p>
+            <h3 className="text-sm font-bold text-slate-900">Étapes du traitement</h3>
+            <p className="mt-1 text-xs text-slate-500">Dates en UTC · participants ayant effectué une action par étape</p>
           </div>
-          <span
-            style={{ backgroundColor: TRACKING_COLORS[current] ?? getTicketStatusStyle(current).color }}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            {currentLabel}
-          </span>
+          {priority && <PriorityBadge priority={priority} className="h-7 rounded-md px-2.5" />}
         </div>
 
-        <ol className="mt-5 sm:flex" aria-label="Étapes du ticket">
+        <div className="-mx-1 mt-6 overflow-x-auto px-1 pb-2">
+        <ol className="flex min-w-[760px] items-start" aria-label="Étapes du ticket">
           {steps.map((step, index) => {
             const complete = currentIndex >= 0 && index < currentIndex
             const active = index === currentIndex
             const colored = complete || active
-            const accent = TRACKING_COLORS[step.key] ?? TICKET_STATUS_STYLES[step.key as keyof typeof TICKET_STATUS_STYLES].color
-            const Icon = complete ? Check : step.icon
+            const accent = TICKET_STATUS_STYLES[step.key as keyof typeof TICKET_STATUS_STYLES].color
+            const participantCount = getStepInfo(step.key).participants.length
+            const Icon = step.icon
+            const nextAccent = steps[index + 1]
+              ? TICKET_STATUS_STYLES[steps[index + 1].key as keyof typeof TICKET_STATUS_STYLES].color
+              : accent
             return (
-              <li key={step.key} aria-current={active ? "step" : undefined} className="relative flex min-h-16 gap-3 last:min-h-0 sm:min-h-0 sm:flex-1 sm:flex-col sm:items-center sm:gap-2 sm:text-center">
+              <li
+                key={step.key}
+                aria-current={active ? "step" : undefined}
+                tabIndex={0}
+                onMouseEnter={(event) => showTip(step.key, event.currentTarget)}
+                onMouseLeave={() => setTip(null)}
+                onFocus={(event) => showTip(step.key, event.currentTarget)}
+                onBlur={() => setTip(null)}
+                onClick={(event) => {
+                  if (tip?.key === step.key) setTip(null)
+                  else showTip(step.key, event.currentTarget)
+                }}
+                className="relative flex min-w-0 flex-1 cursor-pointer flex-col items-center rounded-xl text-center outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+              >
                 {index < steps.length - 1 && (
-                  <span
-                    className={`absolute left-5 top-10 h-[calc(100%-2.5rem)] w-0.5 sm:left-1/2 sm:top-5 sm:h-0.5 sm:w-full ${complete ? "" : "bg-slate-200"}`}
-                    style={complete ? { backgroundColor: accent, opacity: 0.45 } : undefined}
-                    aria-hidden="true"
-                  />
+                  <>
+                    <span
+                      className="absolute left-[calc(50%+1.75rem)] right-[calc(-50%+1.75rem)] top-7 h-0.5 transition-opacity duration-500"
+                      style={{
+                        backgroundImage: `linear-gradient(to right, ${accent}, ${nextAccent})`,
+                        opacity: complete ? 0.9 : active ? 0.55 : 0.2,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <ArrowRight
+                      className="absolute left-1/2 top-[1.125rem] z-10 size-4 -translate-x-1/2 text-slate-500"
+                      aria-hidden="true"
+                    />
+                  </>
                 )}
                 <span
                   style={colored ? { backgroundColor: accent, borderColor: accent } : undefined}
-                  className={`relative z-10 grid size-10 shrink-0 place-items-center rounded-full border-2 ${colored ? "text-white" : "border-slate-200 bg-white text-slate-400"} ${active ? "shadow-md" : ""}`}>
-                  <Icon className="size-4" aria-hidden="true" />
+                  className={`relative z-20 grid size-14 shrink-0 place-items-center rounded-full border-2 transition-all duration-300 ${colored ? "text-white" : "border-slate-200 bg-white text-slate-400"} ${active ? "scale-105 shadow-md ring-4 ring-blue-100" : ""}`}>
+                  <Icon className="size-5" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 pt-0.5 sm:px-1 sm:pt-0">
-                  <span style={colored ? { color: accent } : undefined} className={`block text-sm leading-tight ${colored ? "font-bold" : "font-medium text-slate-500"}`}>
+                <span className="mt-3 min-w-0 px-2">
+                  <span style={colored ? { color: accent } : undefined} className={`block text-xs leading-snug sm:text-sm ${colored ? "font-bold" : "font-medium text-slate-500"}`}>
                     {step.label}
                   </span>
-                  <span style={colored ? { color: accent } : undefined} className={`mt-1 block text-xs ${colored ? "font-semibold" : "text-slate-400"}`}>
+                  <span className="mt-1 block text-xs font-medium text-slate-500" aria-label={`${participantCount} participant(s) ayant effectué une action`}>
+                    ({participantCount})
+                  </span>
+                  <span style={colored ? { color: accent } : undefined} className={`mt-1 block text-[11px] ${colored ? "font-semibold" : "text-slate-400"}`}>
                     {active ? "Étape actuelle" : complete ? "Terminée" : "À venir"}
                   </span>
                 </span>
@@ -130,44 +198,36 @@ export function TicketStatusTracking({ ticketId, status, confirmed }: {
             )
           })}
         </ol>
+        </div>
       </div>
 
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
-            <History className="size-4" aria-hidden="true" />
-          </span>
-          <h3 className="text-sm font-bold text-slate-900">Historique des changements</h3>
-        </div>
-        {loading && <p className="mt-3 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" /> Chargement...</p>}
-        {error && <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-        {!loading && !error && events.length === 0 && (
-          <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">
-            <Clock3 className="mx-auto size-5 text-slate-400" aria-hidden="true" />
-            <p className="mt-2 text-sm text-slate-500">Aucun changement enregistré depuis l’activation du suivi.</p>
+      {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" /> Chargement...</p>}
+      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {tip && (() => {
+        const step = steps.find((item) => item.key === tip.key)
+        const info = step ? getStepInfo(step.key) : null
+        if (!step || !info) return null
+        const accent = TICKET_STATUS_STYLES[step.key as keyof typeof TICKET_STATUS_STYLES].color
+        return (
+          <div
+            role="tooltip"
+            style={{ left: tip.x, top: tip.y, borderTopColor: accent }}
+            className="pointer-events-none fixed z-50 w-64 -translate-x-1/2 rounded-xl border border-t-4 border-slate-200 bg-white p-3 text-left text-xs shadow-xl"
+          >
+            <p className="font-bold text-slate-900">Statut : {step.label}</p>
+            {info.activatedAt ? (
+              <div className="mt-2 space-y-1 text-slate-600">
+                <div className="flex items-center gap-1.5"><CalendarDays className="size-3.5 shrink-0" aria-hidden="true" /> Date : {formatDate(info.activatedAt)}</div>
+                <div className="flex items-center gap-1.5"><Clock3 className="size-3.5 shrink-0" aria-hidden="true" /> Heure : {formatTime(info.activatedAt)} UTC</div>
+                <div className="flex items-center gap-1.5"><UserRound className="size-3.5 shrink-0" aria-hidden="true" /> Activ� par : {info.actor}</div>
+                <div className="flex items-start gap-1.5"><Users className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> <span>Participants : {info.participants.length ? info.participants.join(", ") : "Aucun"}</span></div>
+              </div>
+            ) : (
+              <p className="mt-2 text-slate-500">Pas encore activ�e</p>
+            )}
           </div>
-        )}
-        {!loading && events.length > 0 && (
-          <ol className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
-            {events.map((event) => (
-              <li key={event.id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-white text-blue-600 ring-1 ring-slate-200">
-                  <Check className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-800">
-                    {event.status === "validated" ? "Validé par le demandeur" : steps.find((step) => step.key === getTicketTrackingStatus(event.status, false))?.label || (isTicketStatus(event.status) ? TICKET_STATUS_LABELS[event.status] : event.status)}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden="true" /> {new Date(event.changedAt).toLocaleString("fr-FR")}</span>
-                    <span className="inline-flex items-center gap-1 break-all"><UserRound className="size-3.5 shrink-0" aria-hidden="true" /> {event.actor}</span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+        )
+      })()}
     </section>
   )
 }
