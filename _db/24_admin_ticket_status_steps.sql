@@ -35,7 +35,7 @@ BEGIN
 
   IF NOT (
     (actor.role = 'admin' AND
-      p_new_status IN ('open', 'pending', 'in_progress', 'resolved', 'closed') AND
+      p_new_status IN ('open', 'pending', 'in_progress', 'resolved') AND
       p_new_status IS DISTINCT FROM p_expected_status) OR
     (current_ticket.created_by = p_actor_id AND
       p_expected_status = 'resolved' AND p_new_status = 'closed')

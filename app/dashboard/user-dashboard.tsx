@@ -285,7 +285,7 @@ export default function UserDashboard({
                 tone={{ badge: "bg-violet-500", wave: "text-violet-500" }}
               />
               <SummaryCard
-                label="En attente de validation"
+                label="Traitement terminé"
                 value={data.awaitingValidation}
                 hint="À valider par vos soins"
                 icon={Hourglass}

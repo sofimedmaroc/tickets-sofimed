@@ -3,7 +3,7 @@ export const TICKET_STATUS_LABELS = {
   open: "Ouvert",
   pending: "En attente de traitement",
   in_progress: "En cours de traitement",
-  resolved: "En attente de validation",
+  resolved: "Traitement terminé",
   closed: "Validé",
 } as const
 
@@ -75,13 +75,13 @@ export function getTicketStatusForStep(step: string): TicketStatus | null {
   return isTicketStatus(step) ? step : null
 }
 
-// Administrators may jump to any other step of the tracking bar.
+// Only the ticket creator validates a resolution, so administrators cannot select "closed".
 export function canAdminSetTicketStatus(
   from: string,
   to: string,
   role: string | null | undefined,
 ): to is TicketStatus {
-  return role === "admin" && isTicketStatus(to) && normalizeTicketStatus(from) !== to
+  return role === "admin" && isTicketStatus(to) && to !== "closed" && normalizeTicketStatus(from) !== to
 }
 
 export function canTransitionTicket(

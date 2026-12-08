@@ -322,6 +322,13 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
       
       if (result.success) {
         toast.success('Message envoyé avec succès! 💬', { id: loadingToast })
+        if (result.statusChange) {
+          toast.success(
+            result.statusChange.emailSent
+              ? "Statut passé à « En attente de traitement ». Email envoyé au demandeur."
+              : "Statut passé à « En attente de traitement ». L'email n'a pas pu être envoyé.",
+          )
+        }
         
         // Clear the editor
         // Trigger immediate page refresh for real-time updates

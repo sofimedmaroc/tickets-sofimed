@@ -20,6 +20,7 @@ test("admins can jump to any other tracking step", () => {
   assert.equal(getTicketStatusForStep("bogus"), null)
   assert.equal(canAdminSetTicketStatus("open", "in_progress", "admin"), true)
   assert.equal(canAdminSetTicketStatus("resolved", "open", "admin"), true)
+  assert.equal(canAdminSetTicketStatus("resolved", "closed", "admin"), false)
   assert.equal(canAdminSetTicketStatus("processing", "in_progress", "admin"), false)
   assert.equal(canAdminSetTicketStatus("open", "pending", "user"), false)
 })

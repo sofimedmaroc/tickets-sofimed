@@ -141,7 +141,9 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
         toast.error(result.error || "Échec de la mise à jour du statut.")
         return
       }
-      toast.success(`Statut mis à jour : ${steps.find((step) => step.key === key)?.label}.`)
+      toast.success(
+        `Statut mis à jour : ${steps.find((step) => step.key === key)?.label}.${result.notificationError ? "" : " Email envoyé au demandeur."}`,
+      )
       if (result.notificationError) toast.error(`Notification email non envoyée : ${result.notificationError}`)
       setFlashKey(key)
       setTimeout(() => setFlashKey(null), 900)
@@ -178,7 +180,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
             const nextAccent = steps[index + 1]
               ? TICKET_STATUS_STYLES[steps[index + 1].key as keyof typeof TICKET_STATUS_STYLES].color
               : accent
-            const clickable = editable && step.key !== "pending"
+            const clickable = editable && step.key !== "pending" && step.key !== "validated"
             return (
               <li
                 key={step.key}

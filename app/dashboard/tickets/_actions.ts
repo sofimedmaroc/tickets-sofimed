@@ -14,6 +14,7 @@ import {
   isWorkTicketStatus,
   normalizeTicketStatus,
   TICKET_STATUS_FLOW,
+  TICKET_STATUS_LABELS,
   type TicketStatus,
 } from "@/shared/ticket-status"
 import type { Ticket } from "@/types/database"
@@ -786,7 +787,7 @@ export async function sendTicketMessage(
 
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from('tickets')
-      .select('status, created_by')
+      .select('status, created_by, title, ticket_number')
       .eq('id', ticketId)
       .maybeSingle()
     if (ticketError) {
@@ -892,6 +893,7 @@ export async function sendTicketMessage(
 
     // The first administrator reply moves an open ticket to "pending"; the expected-status
     // check in the transition makes this happen only once.
+    let statusChange: { status: "pending"; emailSent: boolean } | undefined
     if (ticket.status === "open" && ticket.created_by !== currentUserId) {
       const { data: sender, error: senderError } = await supabaseAdmin
         .from("profiles")
@@ -902,19 +904,28 @@ export async function sendTicketMessage(
         console.error("Error loading message sender role:", senderError)
       } else if (sender?.role === "admin") {
         const transition = { ticketId, expectedStatus: "open", newStatus: "pending", actorId: currentUserId }
-        let { error: transitionError } = await applyTicketTransition(transition)
+        let { data: transitioned, error: transitionError } = await applyTicketTransition(transition)
         if (transitionError) {
-          ;({ error: transitionError } = await applyAdminTransitionDirect(transition))
+          ;({ data: transitioned, error: transitionError } = await applyAdminTransitionDirect(transition))
         }
         if (transitionError) {
           console.error("Error moving ticket to pending after admin reply:", transitionError)
+        } else if (transitioned) {
+          const emailError = await notifyRequesterOfStatusChange({
+            ticketId,
+            ticket,
+            oldStatus: "open",
+            newStatus: "pending",
+          })
+          if (emailError) console.error("Pending status email failed:", emailError)
+          statusChange = { status: "pending", emailSent: !emailError }
         }
       }
     }
 
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
-    return { success: true, messageId }
+    return { success: true, messageId, statusChange }
     
   } catch (error) {
     console.error("💥 Error sending message:", error)
@@ -942,10 +953,110 @@ export async function addTicketComment(state: ActionState, formData: FormData): 
   }
 }
 
-type TicketStatusEmailEvent = "taken_over" | "resolved" | "closed"
+type TicketStatusEmailEvent = "taken_over" | "resolved" | "closed" | "pending" | "status_changed"
 type TicketStatusUpdateResult =
   | { success: true; data: unknown; notificationError?: string }
   | { success: false; error: string }
+
+function escapeEmailHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] as string,
+  )
+}
+
+// Used when the Supabase email function is not configured: sends through the app's SMTP settings.
+async function sendTicketStatusEmailViaSmtp(input: {
+  ticketNumber: string
+  title: string
+  recipient: string
+  event: TicketStatusEmailEvent
+  status: string
+}): Promise<string | null> {
+  const content = {
+    pending: {
+      subject: `Votre ticket ${input.ticketNumber} est en attente de traitement`,
+      heading: "Votre ticket a été reçu par notre équipe",
+      status: TICKET_STATUS_LABELS.pending,
+    },
+    status_changed: {
+      subject: `Mise à jour du statut de votre ticket ${input.ticketNumber}`,
+      heading: "Le statut de votre ticket a changé",
+      status: input.status,
+    },
+    taken_over: {
+      subject: `Votre ticket ${input.ticketNumber} a été pris en charge`,
+      heading: "Votre ticket a été pris en charge",
+      status: TICKET_STATUS_LABELS.in_progress,
+    },
+    resolved: {
+      subject: `Le traitement de votre ticket ${input.ticketNumber} est terminé`,
+      heading: "Votre problème a été traité",
+      status: TICKET_STATUS_LABELS.resolved,
+    },
+    closed: {
+      subject: `Confirmation de fermeture du ticket ${input.ticketNumber}`,
+      heading: "Votre ticket est fermé",
+      status: TICKET_STATUS_LABELS.closed,
+    },
+  }[input.event]
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#0f172a"><h2>${content.heading}</h2><p><strong>Ticket :</strong> ${escapeEmailHtml(input.ticketNumber)}</p><p><strong>Sujet :</strong> ${escapeEmailHtml(input.title)}</p><p><strong>Statut :</strong> ${content.status}</p></div>`
+
+  try {
+    const { sendEmail } = await import("@/lib/services/email-service")
+    const result = await sendEmail({
+      to: input.recipient,
+      subject: content.subject,
+      html,
+      text: `${content.heading} — ${input.ticketNumber} : ${input.title}`,
+    })
+    return result.success ? null : "Le service email n’a pas confirmé l’envoi."
+  } catch (error) {
+    console.error("Ticket status SMTP email failed:", error instanceof Error ? error.message : "unknown error")
+    return "La configuration SMTP est incomplète."
+  }
+}
+
+// Emails the ticket requester after any status change; returns a user-facing error when it fails.
+async function notifyRequesterOfStatusChange(input: {
+  ticketId: string
+  ticket: { created_by: string; title: string | null; ticket_number: string | null }
+  oldStatus: string
+  newStatus: string
+}): Promise<string | null> {
+  const { data: creator, error: creatorError } = await supabaseAdmin
+    .from("profiles")
+    .select("email")
+    .eq("id", input.ticket.created_by)
+    .maybeSingle()
+  if (creatorError) {
+    console.error("Error loading ticket creator email:", creatorError)
+    return "Statut modifié, mais l’adresse email du demandeur n’a pas pu être vérifiée."
+  }
+  if (!creator?.email) return "Statut modifié, mais aucun email n’est enregistré pour le demandeur."
+
+  const flow: readonly string[] = TICKET_STATUS_FLOW
+  const movedBack = flow.indexOf(input.newStatus) < flow.indexOf(normalizeTicketStatus(input.oldStatus))
+  const event: TicketStatusEmailEvent = movedBack
+    ? "status_changed"
+    : input.newStatus === "pending"
+      ? "pending"
+      : input.newStatus === "in_progress"
+        ? "taken_over"
+        : input.newStatus === "resolved"
+          ? "resolved"
+          : input.newStatus === "closed"
+            ? "closed"
+            : "status_changed"
+
+  return sendTicketStatusEmail({
+    ticketId: input.ticketId,
+    ticketNumber: input.ticket.ticket_number || input.ticketId,
+    title: input.ticket.title || "Ticket SAV",
+    recipient: creator.email,
+    event,
+    status: input.newStatus,
+  })
+}
 
 async function sendTicketStatusEmail(input: {
   ticketId: string
@@ -953,12 +1064,17 @@ async function sendTicketStatusEmail(input: {
   title: string
   recipient: string
   event: TicketStatusEmailEvent
+  status: string
 }): Promise<string | null> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   const functionSecret = process.env.TICKET_STATUS_EMAIL_FUNCTION_SECRET
-  if (!supabaseUrl || !anonKey || !functionSecret) {
-    return "La configuration serveur de la notification email est incomplète."
+  const edgeEvents: TicketStatusEmailEvent[] = ["taken_over", "resolved", "closed"]
+  if (!supabaseUrl || !anonKey || !functionSecret || !edgeEvents.includes(input.event)) {
+    return sendTicketStatusEmailViaSmtp({
+      ...input,
+      status: (TICKET_STATUS_LABELS as Record<string, string>)[input.status] ?? input.status,
+    })
   }
 
   try {
@@ -1074,7 +1190,9 @@ export async function setTicketStatusFromStep(
 ): Promise<TicketStatusUpdateResult> {
   const newStatus = getTicketStatusForStep(step)
   // "En attente de traitement" is only set automatically by the first admin reply.
-  if (!newStatus || newStatus === "pending") return { success: false, error: "Statut de ticket invalide." }
+  if (!newStatus || newStatus === "pending" || newStatus === "closed") {
+    return { success: false, error: "Statut de ticket invalide." }
+  }
   return performTicketStatusUpdate(ticketId, newStatus, undefined, true)
 }
 
@@ -1156,55 +1274,16 @@ async function performTicketStatusUpdate(
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
 
-    if (newStatus !== "in_progress" && newStatus !== "resolved" && newStatus !== "closed") {
-      return { success: true, data: updatedTicket }
-    }
-    // Moving a ticket back must not notify the requester as if work progressed.
-    const flow: readonly string[] = TICKET_STATUS_FLOW
-    if (flow.indexOf(newStatus) < flow.indexOf(normalizeTicketStatus(currentTicket.status))) {
-      return { success: true, data: updatedTicket }
-    }
-
-    const { data: creator, error: creatorError } = await supabaseAdmin
-      .from("profiles")
-      .select("email")
-      .eq("id", currentTicket.created_by)
-      .maybeSingle()
-    if (creatorError) {
-      console.error("Error loading ticket creator email:", creatorError)
-      return {
-        success: true,
-        data: updatedTicket,
-        notificationError: "Statut modifié, mais l’adresse email du demandeur n’a pas pu être vérifiée.",
-      }
-    }
-    if (!creator?.email) {
-      return {
-        success: true,
-        data: updatedTicket,
-        notificationError: "Statut modifié, mais aucun email n’est enregistré pour le demandeur.",
-      }
-    }
-
-    const event: TicketStatusEmailEvent =
-      newStatus === "in_progress"
-        ? "taken_over"
-        : newStatus === "resolved"
-          ? "resolved"
-          : "closed"
-    const notificationError = await sendTicketStatusEmail({
+    const notificationError = await notifyRequesterOfStatusChange({
       ticketId,
-      ticketNumber: currentTicket.ticket_number || ticketId,
-      title: currentTicket.title || "Ticket SAV",
-      recipient: creator.email,
-      event,
+      ticket: currentTicket,
+      oldStatus: currentTicket.status,
+      newStatus,
     })
-
-    return {
-      success: true,
-      data: updatedTicket,
-      ...(notificationError ? { notificationError } : {}),
+    if (notificationError) {
+      return { success: true, data: updatedTicket, notificationError }
     }
+    return { success: true, data: updatedTicket }
   } catch (error) {
     console.error("Error updating ticket status:", error)
     return { success: false, error: "La mise à jour du statut a échoué." }
@@ -1286,36 +1365,11 @@ export async function transitionWorkTicketStatus(
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
 
-    if (nextStatus === "pending") return { success: true, status: nextStatus }
-
-    const { data: creator, error: creatorError } = await supabaseAdmin
-      .from("profiles")
-      .select("email")
-      .eq("id", ticket.created_by)
-      .maybeSingle()
-
-    if (creatorError) {
-      console.error("Error loading ticket creator email:", creatorError)
-      return {
-        success: true,
-        status: nextStatus,
-        notificationError: "Statut modifié, mais l’adresse email du demandeur n’a pas pu être vérifiée.",
-      }
-    }
-    if (!creator?.email) {
-      return {
-        success: true,
-        status: nextStatus,
-        notificationError: "Statut modifié, mais aucun email n’est enregistré pour le demandeur.",
-      }
-    }
-
-    const notificationError = await sendTicketStatusEmail({
+    const notificationError = await notifyRequesterOfStatusChange({
       ticketId,
-      ticketNumber: ticket.ticket_number || ticketId,
-      title: ticket.title || "Ticket SAV",
-      recipient: creator.email,
-      event: nextStatus === "in_progress" ? "taken_over" : "resolved",
+      ticket,
+      oldStatus: ticket.status,
+      newStatus: nextStatus,
     })
     return {
       success: true,
