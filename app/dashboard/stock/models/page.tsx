@@ -8,6 +8,7 @@ import { getStockModels, getStockStatistics } from '../_actions'
 import { Separator } from "@/components/ui/separator"
 import { StockDataTable } from "../_components/stock-table"
 import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { getSubsidiaries } from '@/lib/supabase-server'
 
 export const metadata: Metadata = {
   title: 'Models',
@@ -138,7 +139,13 @@ async function StockStats() {
 
 // Simple stock table component
 async function StockTable({ readOnly }: { readOnly: boolean }) {
-  const models = await getStockModels()
+  const [models, subsidiaries] = await Promise.all([
+    getStockModels(),
+    getSubsidiaries(),
+  ])
+  const subsidiaryNames = subsidiaries
+    .map((subsidiary) => subsidiary.name)
+    .filter((name): name is string => Boolean(name))
   
   // if (models.length === 0) {
   //   return (
@@ -159,7 +166,11 @@ async function StockTable({ readOnly }: { readOnly: boolean }) {
   // }
 
   return (
-    <StockDataTable data={models} readOnly={readOnly} />
+    <StockDataTable
+      data={models}
+      subsidiaries={subsidiaryNames}
+      readOnly={readOnly}
+    />
   )
 }
 

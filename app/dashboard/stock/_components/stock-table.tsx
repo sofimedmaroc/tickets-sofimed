@@ -95,7 +95,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { StockCreateDialog } from "./stock-create-dialog"
 import { StockEditDialog } from "./stock-edit-dialog"
-import { deleteStockModel, toggleStockModelStatus, getAssignmentsForStockModel } from "../_actions"
+import { matchesStockModelSearch } from "./stock-model-search"
+import { deleteStockModel, toggleStockModelStatus, getAssignmentsForStockModel, getStockModels } from "../_actions"
 import { getStockCategories } from "../_actions"
 import { deleteStockAssignment } from "../assignments/_actions"
 import { Loader, Trash2 } from "lucide-react"
@@ -133,6 +134,9 @@ export interface StockModel {
     category_id: string
     characteristics?: string
     specifications?: any
+    subsidiaries?: string[]
+    assignment_identifiers?: string[]
+    notes?: string | null
 }
 
 
@@ -570,9 +574,11 @@ function DraggableRow({ row }: { row: Row<StockModel> }) {
 
 export function StockDataTable({
     data: initialData,
+    subsidiaries,
     readOnly = false,
 }: {
     data: StockModel[]
+    subsidiaries: string[]
     readOnly?: boolean
 }) {
     const [models, setModels] = React.useState(() => initialData)
@@ -580,6 +586,8 @@ export function StockDataTable({
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [sorting, setSorting] = React.useState<SortingState>([])
+    const [search, setSearch] = React.useState("")
+    const [selectedSubsidiary, setSelectedSubsidiary] = React.useState("all")
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
@@ -629,8 +637,13 @@ export function StockDataTable({
     }, [])
 
     const visibleModels = React.useMemo(
-        () => (showInactive ? models : models.filter(model => model.is_active)),
-        [models, showInactive]
+        () => (showInactive ? models : models.filter(model => model.is_active))
+            .filter(model =>
+                selectedSubsidiary === "all" ||
+                model.subsidiaries?.includes(selectedSubsidiary)
+            )
+            .filter(model => matchesStockModelSearch(model, search)),
+        [models, search, selectedSubsidiary, showInactive]
     )
 
     const dataIds = React.useMemo<UniqueIdentifier[]>(
@@ -671,6 +684,20 @@ export function StockDataTable({
                 if (selectedModelForDelete) {
                     const assignments = await getAssignmentsForStockModel(selectedModelForDelete.id)
                     setAssignmentsForDelete(assignments)
+                    try {
+                        const refreshedModels = await getStockModels()
+                        const refreshedModel = refreshedModels.find(model => model.id === selectedModelForDelete.id)
+                        if (refreshedModel) {
+                            setModels(current => current.map(model =>
+                                model.id === refreshedModel.id
+                                    ? { ...model, subsidiaries: refreshedModel.subsidiaries, assignment_identifiers: refreshedModel.assignment_identifiers }
+                                    : model
+                            ))
+                        }
+                    } catch (error) {
+                        console.error('Error refreshing model search data:', error)
+                        toast.error("Impossible d'actualiser les données de recherche. Rechargez la page.")
+                    }
                 }
             }
         } catch (error) {
@@ -756,13 +783,15 @@ export function StockDataTable({
         <div className="w-full space-y-4 ">
             {/* Header Controls */}
             <div className="flex items-center justify-between gap-4">
-                <div className="flex w-full items-center gap-3">
+                <div className="flex w-full flex-wrap items-center gap-3">
                     <Input
-                        placeholder="Filtrer les modèles..."
-                        value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
-                        onChange={(event) =>
-                            table.getColumn("name")?.setFilterValue(event.target.value)
-                        }
+                        placeholder="Nom, marque, série, caractéristiques..."
+                        aria-label="Rechercher un modèle"
+                        value={search}
+                        onChange={(event) => {
+                            setSearch(event.target.value)
+                            setPagination((current) => ({ ...current, pageIndex: 0 }))
+                        }}
                         className="max-w-sm h-9"
                     />
                     <Select defaultValue="all" onValueChange={(value) => {
@@ -785,6 +814,25 @@ export function StockDataTable({
                                         <span className="text-sm">{cat.icon || "📦"}</span>
                                         {cat.name}
                                     </span>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select
+                        value={selectedSubsidiary}
+                        onValueChange={(value) => {
+                            setSelectedSubsidiary(value)
+                            setPagination((current) => ({ ...current, pageIndex: 0 }))
+                        }}
+                    >
+                        <SelectTrigger className="w-40 h-9">
+                            <SelectValue placeholder="Toutes les filiales" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Toutes les filiales</SelectItem>
+                            {subsidiaries.map((subsidiary) => (
+                                <SelectItem key={subsidiary} value={subsidiary}>
+                                    {subsidiary}
                                 </SelectItem>
                             ))}
                         </SelectContent>

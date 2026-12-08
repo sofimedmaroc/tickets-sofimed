@@ -41,6 +41,7 @@ import {
 } from "lucide-react"
 import { updateStockModel, getStockCategories } from "../_actions"
 import { StockModel } from "./stock-table"
+import { isPhoneCategoryName } from "./stock-category-utils"
 
 interface StockCategory {
   id: string
@@ -182,11 +183,19 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
   }
 
   const nextStep = () => {
-    if (currentStep < 4) setCurrentStep(currentStep + 1)
+    if (isPhoneCategory && currentStep === 1) {
+      setCurrentStep(3)
+    } else if (currentStep < 4) {
+      setCurrentStep(currentStep + 1)
+    }
   }
 
   const prevStep = () => {
-    if (currentStep > 1) setCurrentStep(currentStep - 1)
+    if (isPhoneCategory && currentStep === 3) {
+      setCurrentStep(1)
+    } else if (currentStep > 1) {
+      setCurrentStep(currentStep - 1)
+    }
   }
 
   const addCustomField = () => {
@@ -208,8 +217,11 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
     ))
   }
 
-  const isPhoneCategory = selectedCategory && categories.find(c => c.id === selectedCategory)?.name.toLowerCase().includes('phone')
+  const isPhoneCategory = isPhoneCategoryName(
+    categories.find(c => c.id === selectedCategory)?.name
+  )
   const isComputerCategory = selectedCategory && categories.find(c => c.id === selectedCategory)?.name.toLowerCase().includes('computer')
+  const lastStep = isPhoneCategory ? 3 : 4
 
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -231,16 +243,16 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
           {/* Step Indicator */}
           <div className="flex items-center justify-center mb-6">
             <div className="flex items-center space-x-2">
-              {[1, 2, 3, 4].map((step) => (
+              {(isPhoneCategory ? [1, 2] : [1, 2, 3, 4]).map((step, index, steps) => (
                 <div key={step} className="flex items-center">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                    currentStep >= step 
+                    currentStep >= (isPhoneCategory && step === 2 ? 3 : step)
                       ? 'bg-primary text-primary-foreground' 
                       : 'bg-gray-200 text-gray-600'
                   }`}>
                     {step}
                   </div>
-                  {step < 4 && (
+                  {index < steps.length - 1 && (
                     <div className={`w-12 h-0.5 mx-2 ${
                       currentStep > step ? 'bg-primary' : 'bg-gray-200'
                     }`} />
@@ -334,7 +346,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
           )}
 
           {/* Step 2: Technical Details */}
-          {currentStep === 2 && (
+          {!isPhoneCategory && currentStep === 2 && (
             <div className="space-y-4">
               <div className="text-center mb-6">
                 <h3 className="text-lg font-semibold">Détails Techniques</h3>
@@ -581,7 +593,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
           )}
 
           {/* Step 4: Additional Information */}
-          {currentStep === 4 && (
+          {(currentStep === 4 || (isPhoneCategory && currentStep === 3)) && (
             <div className="space-y-4">
               <div className="text-center mb-6">
                 <h3 className="text-lg font-semibold">Informations Supplémentaires</h3>
@@ -589,6 +601,37 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
               </div>
               
               <div className="space-y-4">
+                {isPhoneCategory && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="imei_1" className="flex items-center gap-2">
+                        <Smartphone className="h-4 w-4" />
+                        IMEI 1
+                      </Label>
+                      <Input
+                        id="imei_1"
+                        value={formData.imei_1}
+                        onChange={(e) => updateFormData('imei_1', e.target.value)}
+                        placeholder="e.g., 355859830826772"
+                        className="border-gray-400 rounded-sm"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="imei_2" className="flex items-center gap-2">
+                        <Smartphone className="h-4 w-4" />
+                        IMEI 2
+                      </Label>
+                      <Input
+                        id="imei_2"
+                        value={formData.imei_2}
+                        onChange={(e) => updateFormData('imei_2', e.target.value)}
+                        placeholder="e.g., 355859830826773"
+                        className="border-gray-400 rounded-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Label htmlFor="description" className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4" />
@@ -684,7 +727,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
             )}
             
             <div className="flex items-center gap-2">
-              {currentStep < 4 ? (
+              {currentStep < lastStep ? (
                 <Button 
                   type="button" 
                   onClick={nextStep}

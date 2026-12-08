@@ -49,30 +49,46 @@ export async function getStockModels() {
 
     if (error) {
       console.error("Error fetching stock models:", error)
-      return []
+      throw new Error("Impossible de charger les modèles de stock")
     }
 
     // Get assignment counts for each model
     const { data: assignments, error: assignError } = await supabaseAdmin
       .from('stock_assignments')
-      .select('stock_model_id, status')
+      .select('stock_model_id, status, subsidiary, serial_number, imei_1, imei_2')
 
     if (assignError) {
       console.error("Error fetching assignments:", assignError)
-      return models || []
+      throw new Error("Impossible de charger les attributions des modèles")
     }
 
     // Count assignments per model
-    const assignmentCounts = new Map<string, { total: number; active: number }>()
+    const assignmentCounts = new Map<string, {
+      total: number
+      active: number
+      subsidiaries: Set<string>
+      identifiers: Set<string>
+    }>()
     for (const assignment of assignments || []) {
       const modelId = assignment.stock_model_id
       if (!assignmentCounts.has(modelId)) {
-        assignmentCounts.set(modelId, { total: 0, active: 0 })
+        assignmentCounts.set(modelId, {
+          total: 0,
+          active: 0,
+          subsidiaries: new Set(),
+          identifiers: new Set(),
+        })
       }
       const counts = assignmentCounts.get(modelId)!
       counts.total += 1
       if (assignment.status === 'assigned') {
         counts.active += 1
+      }
+      if (assignment.subsidiary) {
+        counts.subsidiaries.add(assignment.subsidiary)
+      }
+      for (const identifier of [assignment.serial_number, assignment.imei_1, assignment.imei_2]) {
+        if (identifier) counts.identifiers.add(identifier)
       }
     }
 
@@ -82,12 +98,14 @@ export async function getStockModels() {
       category_name: model.category?.name || 'Unknown',
       total_assignments: assignmentCounts.get(model.id)?.total || 0,
       active_assignments: assignmentCounts.get(model.id)?.active || 0,
+      subsidiaries: Array.from(assignmentCounts.get(model.id)?.subsidiaries || []),
+      assignment_identifiers: Array.from(assignmentCounts.get(model.id)?.identifiers || []),
     }))
 
     return modelsWithStats
   } catch (error) {
     console.error("Error in getStockModels:", error)
-    return []
+    throw error
   }
 }
 
