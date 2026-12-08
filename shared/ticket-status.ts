@@ -69,6 +69,21 @@ export function isTicketStatus(value: string): value is TicketStatus {
   return Object.prototype.hasOwnProperty.call(TICKET_STATUS_LABELS, value)
 }
 
+// Tracking bar steps map to stored statuses; the "validated" step is stored as "closed".
+export function getTicketStatusForStep(step: string): TicketStatus | null {
+  if (step === "validated") return "closed"
+  return isTicketStatus(step) ? step : null
+}
+
+// Administrators may jump to any other step of the tracking bar.
+export function canAdminSetTicketStatus(
+  from: string,
+  to: string,
+  role: string | null | undefined,
+): to is TicketStatus {
+  return role === "admin" && isTicketStatus(to) && normalizeTicketStatus(from) !== to
+}
+
 export function canTransitionTicket(
   from: string,
   to: string,

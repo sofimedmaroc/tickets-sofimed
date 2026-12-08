@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import toast from "react-hot-toast"
 import {
   ArrowRight,
   CalendarDays,
@@ -15,6 +16,7 @@ import {
   Users,
 } from "lucide-react"
 import { getTicketStatusHistory, type StatusHistoryEvent } from "@/app/dashboard/tickets/_status-history"
+import { setTicketStatusFromStep } from "@/app/dashboard/tickets/_actions"
 import { getTicketTrackingStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
 import { PriorityBadge } from "@/lib/ticket-badges"
@@ -27,11 +29,12 @@ const steps = [
   { key: "validated", label: "Validé", icon: Flag },
 ]
 
-export function TicketStatusTracking({ ticketId, status, confirmed, priority }: {
+export function TicketStatusTracking({ ticketId, status, confirmed, priority, editable = false }: {
   ticketId: string
   priority?: "low" | "medium" | "high" | "urgent"
   status: string
   confirmed: boolean
+  editable?: boolean
 }) {
   const [events, setEvents] = useState<StatusHistoryEvent[]>([])
   const [latest, setLatest] = useState<{ status: string; confirmed: boolean } | null>(null)
@@ -41,6 +44,9 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tip, setTip] = useState<{ key: string; x: number; y: number } | null>(null)
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null)
+  const [flashKey, setFlashKey] = useState<string | null>(null)
+  const refreshRef = useRef<((initial: boolean) => Promise<void>) | null>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -83,6 +89,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
         if (active) setLoading(false)
       }
     }
+    refreshRef.current = refresh
     void refresh(true)
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") void refresh(false)
@@ -124,6 +131,30 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
     setTip({ key, x, y: rect.bottom + 8 })
   }
 
+  const selectStep = async (key: string) => {
+    if (updatingKey || steps.findIndex((step) => step.key === key) === currentIndex) return
+    setUpdatingKey(key)
+    setTip(null)
+    try {
+      const result = await setTicketStatusFromStep(ticketId, key)
+      if (!result.success) {
+        toast.error(result.error || "Échec de la mise à jour du statut.")
+        return
+      }
+      toast.success(`Statut mis à jour : ${steps.find((step) => step.key === key)?.label}.`)
+      if (result.notificationError) toast.error(`Notification email non envoyée : ${result.notificationError}`)
+      setFlashKey(key)
+      setTimeout(() => setFlashKey(null), 900)
+      await refreshRef.current?.(false)
+      router.refresh()
+    } catch (failure) {
+      console.error("Error updating ticket status from tracking bar:", failure)
+      toast.error("Échec de la mise à jour du statut. Veuillez réessayer.")
+    } finally {
+      setUpdatingKey(null)
+    }
+  }
+
   return (
     <section className="space-y-5 p-4 sm:p-6">
       <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
@@ -147,6 +178,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
             const nextAccent = steps[index + 1]
               ? TICKET_STATUS_STYLES[steps[index + 1].key as keyof typeof TICKET_STATUS_STYLES].color
               : accent
+            const clickable = editable && step.key !== "pending"
             return (
               <li
                 key={step.key}
@@ -157,10 +189,21 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
                 onFocus={(event) => showTip(step.key, event.currentTarget)}
                 onBlur={() => setTip(null)}
                 onClick={(event) => {
-                  if (tip?.key === step.key) setTip(null)
+                  if (clickable) {
+                    void selectStep(step.key)
+                  } else if (tip?.key === step.key) setTip(null)
                   else showTip(step.key, event.currentTarget)
                 }}
-                className="relative flex min-w-0 flex-1 cursor-pointer flex-col items-center rounded-xl text-center outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                onKeyDown={(event) => {
+                  if (clickable && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault()
+                    void selectStep(step.key)
+                  }
+                }}
+                role={clickable ? "button" : undefined}
+                aria-busy={updatingKey === step.key || undefined}
+                aria-disabled={clickable && updatingKey !== null ? true : undefined}
+                className={`relative flex min-w-0 flex-1 cursor-pointer flex-col items-center rounded-xl text-center outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-blue-300 ${clickable ? "hover:bg-white/70" : ""} ${updatingKey && updatingKey !== step.key ? "opacity-70" : ""}`}
               >
                 {index < steps.length - 1 && (
                   <>
@@ -180,8 +223,19 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority }: 
                 )}
                 <span
                   style={colored ? { backgroundColor: accent, borderColor: accent } : undefined}
-                  className={`relative z-20 grid size-14 shrink-0 place-items-center rounded-full border-2 transition-all duration-300 ${colored ? "text-white" : "border-slate-200 bg-white text-slate-400"} ${active ? "scale-105 shadow-md ring-4 ring-blue-100" : ""}`}>
-                  <Icon className="size-5" aria-hidden="true" />
+                  className={`relative z-20 grid size-14 shrink-0 place-items-center rounded-full border-2 transition-all duration-500 ease-out ${colored ? "text-white" : "border-slate-200 bg-white text-slate-400"} ${editable && !colored ? "hover:border-slate-300 hover:text-slate-600" : ""} ${active ? "scale-105 shadow-md ring-4 ring-blue-100" : ""}`}>
+                  {flashKey === step.key && (
+                    <span
+                      style={{ backgroundColor: accent }}
+                      className="absolute inset-0 -z-10 animate-ping rounded-full opacity-40"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {updatingKey === step.key ? (
+                    <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Icon className="size-5" aria-hidden="true" />
+                  )}
                 </span>
                 <span className="mt-3 min-w-0 px-2">
                   <span style={colored ? { color: accent } : undefined} className={`block text-xs leading-snug sm:text-sm ${colored ? "font-bold" : "font-medium text-slate-500"}`}>

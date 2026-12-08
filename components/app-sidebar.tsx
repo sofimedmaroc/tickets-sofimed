@@ -541,7 +541,7 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                             )}
                           </div>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            {ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : ''}
+                            {ticket.created_at ? new Date(ticket.created_at).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : ''}
                           </span>
                         </div>
                       </div>

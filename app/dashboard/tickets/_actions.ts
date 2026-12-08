@@ -5,11 +5,15 @@ import { createClient } from "@/utils/supabase/server"
 import { revalidatePath } from "next/cache"
 import { v4 as uuidv4 } from 'uuid'
 import {
+  canAdminSetTicketStatus,
   canTransitionTicket,
   getNextWorkTicketStatus,
+  getTicketStatusForStep,
   isTicketConversationClosed,
   isTicketStatus,
   isWorkTicketStatus,
+  normalizeTicketStatus,
+  TICKET_STATUS_FLOW,
   type TicketStatus,
 } from "@/shared/ticket-status"
 import type { Ticket } from "@/types/database"
@@ -886,6 +890,28 @@ export async function sendTicketMessage(
       return { success: false, error: "Le message n’a pas été enregistré." }
     }
 
+    // The first administrator reply moves an open ticket to "pending"; the expected-status
+    // check in the transition makes this happen only once.
+    if (ticket.status === "open" && ticket.created_by !== currentUserId) {
+      const { data: sender, error: senderError } = await supabaseAdmin
+        .from("profiles")
+        .select("role")
+        .eq("id", currentUserId)
+        .maybeSingle()
+      if (senderError) {
+        console.error("Error loading message sender role:", senderError)
+      } else if (sender?.role === "admin") {
+        const transition = { ticketId, expectedStatus: "open", newStatus: "pending", actorId: currentUserId }
+        let { error: transitionError } = await applyTicketTransition(transition)
+        if (transitionError) {
+          ;({ error: transitionError } = await applyAdminTransitionDirect(transition))
+        }
+        if (transitionError) {
+          console.error("Error moving ticket to pending after admin reply:", transitionError)
+        }
+      }
+    }
+
     revalidatePath(`/dashboard/tickets/${ticketId}`)
     revalidatePath("/dashboard/tickets")
     return { success: true, messageId }
@@ -984,10 +1010,79 @@ async function applyTicketTransition(input: {
   return { data: data?.[0] ?? null, error }
 }
 
+// Fallback for administrators when the database function predates 24_admin_ticket_status_steps.sql:
+// same update and audit log, guarded by the expected status.
+async function applyAdminTransitionDirect(input: {
+  ticketId: string
+  expectedStatus: string
+  newStatus: string
+  actorId: string
+}) {
+  const { data: actor, error: actorError } = await supabaseAdmin
+    .from("profiles")
+    .select("id, email, full_name, role")
+    .eq("id", input.actorId)
+    .maybeSingle()
+  if (actorError || actor?.role !== "admin") {
+    return { data: null, error: actorError ?? { message: "Not an admin", details: "", hint: "", code: "42501", name: "PostgrestError" } }
+  }
+
+  const changedAt = new Date().toISOString()
+  const { data, error } = await supabaseAdmin
+    .from("tickets")
+    .update({
+      status: input.newStatus,
+      updated_at: changedAt,
+      ...(input.newStatus === "resolved" ? { resolved_at: changedAt } : {}),
+      ...(input.newStatus === "closed" ? { closed_at: changedAt } : {}),
+    })
+    .eq("id", input.ticketId)
+    .eq("status", input.expectedStatus)
+    .select()
+    .maybeSingle()
+  if (error || !data) return { data: null, error }
+
+  const { error: logError } = await supabaseAdmin.from("logs").insert({
+    action: "ticket_status_transition",
+    entity_type: "ticket",
+    entity_id: input.ticketId,
+    user_id: actor.id,
+    user_email: actor.email,
+    user_role: actor.role,
+    changes: { status: { old: input.expectedStatus, new: input.newStatus } },
+    description: "Ticket status changed",
+    category: "tickets",
+    metadata: { actor_name: actor.full_name || actor.email },
+    created_at: changedAt,
+  })
+  if (logError) console.error("Error recording ticket status history:", logError)
+  return { data, error: null }
+}
+
 export async function updateTicketStatus(
   ticketId: string,
   newStatus: string,
   resolutionNotes?: string,
+): Promise<TicketStatusUpdateResult> {
+  return performTicketStatusUpdate(ticketId, newStatus, resolutionNotes, false)
+}
+
+// Used by the tracking bar: an administrator can select any step directly.
+export async function setTicketStatusFromStep(
+  ticketId: string,
+  step: string,
+): Promise<TicketStatusUpdateResult> {
+  const newStatus = getTicketStatusForStep(step)
+  // "En attente de traitement" is only set automatically by the first admin reply.
+  if (!newStatus || newStatus === "pending") return { success: false, error: "Statut de ticket invalide." }
+  return performTicketStatusUpdate(ticketId, newStatus, undefined, true)
+}
+
+async function performTicketStatusUpdate(
+  ticketId: string,
+  newStatus: string,
+  resolutionNotes: string | undefined,
+  allowAdminAnyStep: boolean,
 ): Promise<TicketStatusUpdateResult> {
   try {
     const currentUserId = await getCurrentUserId()
@@ -1023,17 +1118,29 @@ export async function updateTicketStatus(
     if (!currentTicket) {
       return { success: false, error: "Ticket introuvable." }
     }
-    if (!canTransitionTicket(currentTicket.status, newStatus, actor.role, currentTicket.created_by === currentUserId)) {
+    const isCreator = currentTicket.created_by === currentUserId
+    const allowed = allowAdminAnyStep
+      ? canAdminSetTicketStatus(currentTicket.status, newStatus, actor.role)
+      : canTransitionTicket(currentTicket.status, newStatus, actor.role, isCreator)
+    if (!allowed) {
       return { success: false, error: "Cette transition de statut n’est pas autorisée." }
     }
 
-    const { data: updatedTicket, error: updateError } = await applyTicketTransition({
+    let { data: updatedTicket, error: updateError } = await applyTicketTransition({
       ticketId,
       expectedStatus: currentTicket.status,
       newStatus,
       actorId: currentUserId,
       resolutionNotes,
     })
+    if (updateError && allowAdminAnyStep) {
+      ;({ data: updatedTicket, error: updateError } = await applyAdminTransitionDirect({
+        ticketId,
+        expectedStatus: currentTicket.status,
+        newStatus,
+        actorId: currentUserId,
+      }))
+    }
 
     if (updateError) {
       console.error("Error updating ticket status:", updateError)
@@ -1050,6 +1157,11 @@ export async function updateTicketStatus(
     revalidatePath("/dashboard/tickets")
 
     if (newStatus !== "in_progress" && newStatus !== "resolved" && newStatus !== "closed") {
+      return { success: true, data: updatedTicket }
+    }
+    // Moving a ticket back must not notify the requester as if work progressed.
+    const flow: readonly string[] = TICKET_STATUS_FLOW
+    if (flow.indexOf(newStatus) < flow.indexOf(normalizeTicketStatus(currentTicket.status))) {
       return { success: true, data: updatedTicket }
     }
 

@@ -26,14 +26,7 @@ import {
   getTicketParticipantDetails, 
   removeTicketParticipant,
   deleteTicket,
-  transitionWorkTicketStatus,
 } from "@/app/dashboard/tickets/_actions"
-import {
-  getNextWorkTicketStatus,
-  isWorkTicketStatus,
-  TICKET_STATUS_LABELS,
-  type WorkTicketStatus,
-} from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
 import type { Profile } from "@/types/database"
 
@@ -79,7 +72,6 @@ export function TicketHeader({
   const [participants, setParticipants] = useState<ParticipantDetail[]>([])
   const [isParticipantSelectorOpen, setIsParticipantSelectorOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
   const [removingParticipant, setRemovingParticipant] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -121,36 +113,6 @@ export function TicketHeader({
       toast.error('Échec de la suppression du participant. Veuillez réessayer.', { id: loadingToast })
     } finally {
       setRemovingParticipant(null)
-    }
-  }
-
-  const handleStatusChange = async (currentStatus: WorkTicketStatus) => {
-    if (isUpdatingStatus) return
-
-    if (!isAdmin()) {
-      toast.error("Seul un administrateur peut modifier le statut.")
-      return
-    }
-
-    const loadingToast = toast.loading("Mise à jour du statut du ticket...")
-    setIsUpdatingStatus(true)
-    try {
-      const result = await transitionWorkTicketStatus(ticketId, currentStatus)
-
-      if (result.success) {
-        toast.success(`Statut mis à jour : ${TICKET_STATUS_LABELS[result.status]}.`, { id: loadingToast })
-        if (result.notificationError) {
-          toast.error(`Notification email non envoyée : ${result.notificationError}`)
-        }
-        router.refresh()
-      } else {
-        toast.error(result.error || "Échec de la mise à jour du statut.", { id: loadingToast })
-      }
-    } catch (error) {
-      console.error('Error updating status:', error)
-      toast.error("Échec de la mise à jour du statut. Veuillez réessayer.", { id: loadingToast })
-    } finally {
-      setIsUpdatingStatus(false)
     }
   }
 
@@ -207,11 +169,6 @@ export function TicketHeader({
     return isAdmin()
   }
 
-  const currentWorkStatus = isWorkTicketStatus(status) ? status : null
-  const nextWorkStatus = currentWorkStatus
-    ? getNextWorkTicketStatus(currentWorkStatus)
-    : null
-
   return (
     <div className="rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:px-5">
       <div className="min-w-0 space-y-4">
@@ -228,36 +185,11 @@ export function TicketHeader({
             status={status}
             confirmed={resolutionConfirmed}
             priority={priority}
+            editable={isAdmin()}
           />
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {currentWorkStatus && nextWorkStatus && (
-                  <>
-                    {isAdmin() ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 rounded-md px-2 text-xs"
-                        onClick={() => handleStatusChange(currentWorkStatus)}
-                        disabled={isUpdatingStatus}
-                        aria-label={`Passer le statut à ${TICKET_STATUS_LABELS[nextWorkStatus]}`}
-                      >
-                        {isUpdatingStatus ? (
-                          <Loader className="mr-1 h-3 w-3 animate-spin" />
-                        ) : null}
-                        {TICKET_STATUS_LABELS[nextWorkStatus]}
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Étape suivante : {TICKET_STATUS_LABELS[nextWorkStatus]}
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <DepartmentBadge department={department} className="h-7 rounded-md px-2.5" />
               </div>
@@ -281,7 +213,7 @@ export function TicketHeader({
                       variant="ghost"
                       size="sm"
                       className="h-9 cursor-pointer gap-1.5 rounded-lg px-2.5 text-xs text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300"
-                      disabled={isDeleting || isUpdatingStatus}
+                      disabled={isDeleting}
                       title="Supprimer le ticket"
                     >
                       {isDeleting ? (
