@@ -286,14 +286,21 @@ export async function toggleStockCategoryStatus(categoryId: string): Promise<Act
 // Get category statistics
 export async function getCategoryStatistics() {
   try {
-    const { data: stats, error } = await supabaseAdmin
-      .rpc('get_category_statistics')
+    const { data: models, error } = await supabaseAdmin
+      .from('stock_models')
+      .select('purchase_price, is_active')
 
     if (error) {
-      console.error("Error fetching category statistics:", error)
+      console.error("Error fetching category statistics:", error.message)
       return { totals: {} }
     }
-    return { totals: stats }
+
+    const totalValue = (models || []).reduce(
+      (sum, model) => sum + (model.is_active ? Number(model.purchase_price) || 0 : 0),
+      0
+    )
+
+    return { totals: { total_models: models?.length || 0, total_value: totalValue } }
   } catch (error) {
     console.error("Error in getCategoryStatistics:", error)
     return { totals: {} }
