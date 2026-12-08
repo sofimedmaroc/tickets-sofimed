@@ -68,10 +68,10 @@ import {
   priorityConfig,
   statusConfig,
 } from "@/lib/ticket-badges"
+import { getTicketTrackingStatus, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status"
 import Image from "next/image"
 import { TicketCreateDialog } from "./ticket-create-dialog"
 import { getCategories } from "@/app/dashboard/tickets/_actions"
-import { isTicketResolutionValidated } from "@/shared/ticket-status"
 // import { getUserDisplayName, getUserInitials } from "@/app/dashboard/_actions"
 
 // Helper function to get appropriate icon based on name
@@ -505,11 +505,10 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                               {ticket.creator_name || 'Unknown User'}
                             </span>
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
-                              {isTicketResolutionValidated(ticket.status, ticket.resolution_confirmed === true)
-                                ? "Validé"
-                                : isTicketStatus(ticket.status)
+                              {TICKET_TRACKING_STATUS_LABELS[getTicketTrackingStatus(ticket.status, ticket.resolution_confirmed === true) as keyof typeof TICKET_TRACKING_STATUS_LABELS]
+                                ?? (isTicketStatus(ticket.status)
                                 ? statusConfig[ticket.status].label
-                                : ticket.status}
+                                : ticket.status)}
                             </span>
                             <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
                               {ticket.ticket_number}

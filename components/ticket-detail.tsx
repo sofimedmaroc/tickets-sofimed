@@ -36,7 +36,8 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isCurrentUserTicketOwner = currentUserProfile?.id === ticketData.created_by
   const hasConfirmedResolution =
-    isCurrentUserTicketOwner && Boolean(ticketData.resolution_confirmed_at)
+    isCurrentUserTicketOwner &&
+    (Boolean(ticketData.resolution_confirmed_at) || isTicketConversationClosed(ticketData.status))
   const [isConversationClosed, setIsConversationClosed] = useState(
     isTicketConversationClosed(ticketData.status) || hasConfirmedResolution,
   )
@@ -54,7 +55,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
   useEffect(() => {
     const confirmedByCurrentUser =
       currentUserProfile?.id === ticketData.created_by &&
-      Boolean(ticketData.resolution_confirmed_at)
+      (Boolean(ticketData.resolution_confirmed_at) || isTicketConversationClosed(ticketData.status))
     setIsResolutionConfirmed(confirmedByCurrentUser)
     setIsConversationClosed(
       isTicketConversationClosed(ticketData.status) || confirmedByCurrentUser,
@@ -252,13 +253,15 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
       setIsResolutionConfirmed(true)
       setIsConversationClosed(true)
       setIsConfirmationDialogOpen(false)
-      if (result.notificationError) {
+      if (result.warning) {
+        toast.error(result.warning, { id: loadingToast })
+      } else if (result.notificationError) {
         toast.error(
           `Confirmation enregistrée. ${result.notificationError}`,
           { id: loadingToast },
         )
       } else {
-        toast.success("Vous avez confirmé la résolution de ce ticket.", { id: loadingToast })
+        toast.success("Vous avez validé la résolution de ce ticket.", { id: loadingToast })
       }
       router.refresh()
     } catch (error) {
@@ -481,7 +484,7 @@ export default function TicketDetail({ ticketId, ticketData, currentUserProfile 
                         onClick={handleConfirmResolution}
                         disabled={isConfirmingResolution}
                       >
-                        {isConfirmingResolution ? "Confirmation..." : "Confirmer"}
+                        {isConfirmingResolution ? "Validation..." : "Valider"}
                       </Button>
                     </DialogFooter>
                   </DialogContent>

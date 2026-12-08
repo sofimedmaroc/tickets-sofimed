@@ -34,7 +34,7 @@ Application interne de gestion des tickets de support et du matériel. Elle perm
    ```
 
 2. Créer un fichier `.env.local` à la racine et définir les variables nécessaires (voir [Configuration](#configuration)).
-3. Initialiser la base Supabase avec le schéma et les migrations SQL du dossier `_db/`. Pour une base existante, appliquer uniquement les migrations manquantes, dans l’ordre requis, après vérification sur un environnement de test. Appliquer également `_db/23_ticket_workflow_participants.sql` avant de déployer le suivi d’étapes et la gestion des participants.
+3. Initialiser la base Supabase avec le schéma et les migrations SQL du dossier `_db/`. Pour une base existante, appliquer uniquement les migrations manquantes, dans l’ordre requis, après vérification sur un environnement de test. Appliquer `_db/23_ticket_workflow_participants.sql` et `_db/24_admin_ticket_status_steps.sql` pour le suivi des étapes, puis `_db/25_atomic_ticket_resolution_confirmation.sql` pour enregistrer atomiquement la validation du demandeur et le passage au statut `closed`.
 4. Lancer l’application :
 
    ```bash
@@ -71,10 +71,10 @@ Les valeurs enregistrées en base sont affichées avec les libellés suivants :
 | `open` | Ouvert |
 | `pending` | En attente de traitement |
 | `in_progress` | En cours de traitement |
-| `resolved` | En attente de validation |
+| `resolved` | Traitement terminé |
 | `closed` | Validé |
 
-Le parcours normal est `open` → `pending` → `in_progress` → `resolved` → `closed`. Les anciens tickets enregistrés avec `processing` sont normalisés en `in_progress`.
+Le parcours affiché est Ouvert → En attente de traitement → En cours de traitement → Traitement terminé → En attente de validation. Après confirmation par le demandeur, le dernier statut devient Validé. « En attente de validation » est un état d’affichage dérivé du statut `resolved` et de l’absence de confirmation; les valeurs enregistrées en base restent inchangées. Les anciens tickets enregistrés avec `processing` sont normalisés en `in_progress`.
 
 ## Pages principales
 

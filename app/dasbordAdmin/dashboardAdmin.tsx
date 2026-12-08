@@ -47,7 +47,7 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-import { normalizeTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status";
+import { getTicketTrackingStatus, normalizeTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TicketStatusTracking } from "@/components/ticketui/ticket-status-tracking";
 
@@ -100,6 +100,8 @@ const ticketStatuses: Record<string, { label: string; color: string; className: 
     in_progress: { label: TICKET_STATUS_LABELS.in_progress, color: TICKET_STATUS_STYLES.in_progress.color, className: TICKET_STATUS_STYLES.in_progress.badge },
     processing: { label: TICKET_STATUS_LABELS.in_progress, color: TICKET_STATUS_STYLES.in_progress.color, className: TICKET_STATUS_STYLES.in_progress.badge },
     resolved: { label: TICKET_STATUS_LABELS.resolved, color: TICKET_STATUS_STYLES.resolved.color, className: TICKET_STATUS_STYLES.resolved.badge },
+    awaiting_validation: { label: TICKET_TRACKING_STATUS_LABELS.awaiting_validation, color: TICKET_STATUS_STYLES.awaiting_validation.color, className: TICKET_STATUS_STYLES.awaiting_validation.badge },
+    validated: { label: TICKET_TRACKING_STATUS_LABELS.validated, color: TICKET_STATUS_STYLES.validated.color, className: TICKET_STATUS_STYLES.validated.badge },
     closed: { label: TICKET_STATUS_LABELS.closed, color: TICKET_STATUS_STYLES.validated.color, className: TICKET_STATUS_STYLES.validated.badge },
     cancelled: { label: "Annulé", color: "#94a3b8", className: "border-slate-200 bg-slate-100 text-slate-700" },
 };
@@ -244,20 +246,26 @@ function KpiCard({
 /* ------------------------------------------------------------------ */
 
 function TicketWorkflow({ statuses }: { statuses: StatusCount[] }) {
+    const counts = new Map(statuses.map(({ status, count }) => [status, count]));
+    // Une seule étape finale : « Validé » remplace « En attente de validation » dès qu'il n'y a plus de ticket à valider.
+    const finalKey = (counts.get("awaiting_validation") ?? 0) > 0 ? "awaiting_validation" : "validated";
     const steps = [
         { key: "open", label: TICKET_STATUS_LABELS.open, icon: FolderOpen },
         { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Hourglass },
         { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Settings },
         { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Check },
-        { key: "closed", label: TICKET_STATUS_LABELS.closed, icon: Flag },
+        {
+            key: finalKey,
+            label: TICKET_TRACKING_STATUS_LABELS[finalKey],
+            icon: finalKey === "validated" ? Flag : Hourglass,
+        },
     ];
-    const counts = new Map(statuses.map(({ status, count }) => [status, count]));
 
     return (
         <section className={`${cardClass} p-5 sm:px-6`} aria-label="États des tickets">
             <SectionTitle icon={Activity}>Étapes du traitement</SectionTitle>
             <div className="overflow-x-auto">
-                <ol className="mt-4 flex min-w-[680px]">
+                <ol className="mt-4 flex min-w-[700px]">
                     {steps.map((step, index) => {
                         const color = ticketStatuses[step.key].color;
                         const isLast = index === steps.length - 1;
@@ -471,7 +479,7 @@ export default function AdminDashboard({
     const periodStatuses = useMemo(() => {
         const counts = new Map<string, number>();
         for (const ticket of periodTickets) {
-            const status = normalizeTicketStatus(ticket.status);
+            const status = getTicketTrackingStatus(ticket.status, ticket.resolutionConfirmed);
             counts.set(status, (counts.get(status) ?? 0) + 1);
         }
         return [...counts].map(([status, count]) => ({ status, count }));
@@ -542,7 +550,7 @@ export default function AdminDashboard({
 
     const countStatus = (status: string) => periodStatuses.find((item) => item.status === status)?.count ?? 0;
     const periodTotal = periodTickets.length;
-    const resolutionRate = periodTotal ? Math.round(((countStatus("resolved") + countStatus("closed")) / periodTotal) * 100) : 0;
+    const resolutionRate = periodTotal ? Math.round(((countStatus("awaiting_validation") + countStatus("validated")) / periodTotal) * 100) : 0;
     const orderedStatuses = [...periodStatuses].sort((left, right) => statusOrder.indexOf(left.status) - statusOrder.indexOf(right.status));
     const deltaFor = (status?: string | string[]) => {
         const matches = (ticket: DashboardTicket) => !status || (Array.isArray(status) ? status.includes(ticket.status) : ticket.status === status);
@@ -667,7 +675,8 @@ export default function AdminDashboard({
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {filteredTickets.map((ticket) => {
-                                    const status = ticketStatuses[normalizeTicketStatus(ticket.status)] ?? ticketStatuses[ticket.status];
+                                    const statusKey = getTicketTrackingStatus(ticket.status, ticket.resolutionConfirmed);
+                                    const status = ticketStatuses[statusKey] ?? ticketStatuses[normalizeTicketStatus(ticket.status)] ?? ticketStatuses[ticket.status];
                                     const priority = priorities[ticket.priority];
                                     return (
                                         <tr key={ticket.id} className="transition-colors hover:bg-blue-50/40">
@@ -856,3 +865,4 @@ function QuickAction({
         </Link>
     );
 }
+

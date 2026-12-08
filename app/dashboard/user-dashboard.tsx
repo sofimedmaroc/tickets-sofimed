@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TicketStatusTracking } from "@/components/ticketui/ticket-status-tracking";
-import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS } from "@/shared/ticket-status";
+import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status";
 import type { Ticket } from "@/types/database";
 
 type DashboardTicket = Pick<
@@ -73,13 +73,7 @@ const shortDateFormat = new Intl.DateTimeFormat("fr-FR", {
 });
 
 const statusLabels: Record<string, string> = {
-  open: TICKET_STATUS_LABELS.open,
-  pending: TICKET_STATUS_LABELS.pending,
-  in_progress: TICKET_STATUS_LABELS.in_progress,
-  processing: TICKET_STATUS_LABELS.in_progress,
-  resolved: TICKET_STATUS_LABELS.resolved,
-  validated: TICKET_STATUS_LABELS.closed,
-  closed: TICKET_STATUS_LABELS.closed,
+  ...TICKET_TRACKING_STATUS_LABELS,
   cancelled: "Annulé",
 };
 
@@ -285,7 +279,7 @@ export default function UserDashboard({
                 tone={{ badge: "bg-violet-500", wave: "text-violet-500" }}
               />
               <SummaryCard
-                label="Traitement terminé"
+                label={TICKET_TRACKING_STATUS_LABELS.awaiting_validation}
                 value={data.awaitingValidation}
                 hint="À valider par vos soins"
                 icon={Hourglass}

@@ -20,7 +20,7 @@ import {
   Shield
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { isTicketResolutionValidated, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status"
+import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status"
 
 // Status types and their configurations
 export const statusConfig = {
@@ -142,19 +142,20 @@ export function StatusBadge({ status, showIcon = true, className, resolutionConf
   if (!config) return null
 
   const Icon = config.icon
-  const isValidated = isTicketResolutionValidated(status, resolutionConfirmed)
+  const displayStatus = getTicketTrackingStatus(status, resolutionConfirmed)
+  const label = TICKET_TRACKING_STATUS_LABELS[displayStatus as keyof typeof TICKET_TRACKING_STATUS_LABELS] ?? config.label
 
   return (
     <Badge 
       variant="outline" 
       className={cn(
         "text-xs h-5 px-2 font-medium flex items-center gap-1",
-        isValidated ? TICKET_STATUS_STYLES.validated.badge : config.className,
+        getTicketStatusStyle(status, resolutionConfirmed).badge,
         className
       )}
     >
       {showIcon && <Icon className="w-3 h-3" />}
-      {isValidated ? "Validé" : config.label}
+      {label}
     </Badge>
   )
 }

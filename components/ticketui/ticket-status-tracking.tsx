@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 import toast from "react-hot-toast"
 import {
+  AnimatePresence,
+  motion,
+} from "framer-motion"
+import {
   ArrowRight,
   CalendarDays,
   Check,
@@ -17,17 +21,18 @@ import {
 } from "lucide-react"
 import { getTicketStatusHistory, type StatusHistoryEvent } from "@/app/dashboard/tickets/_status-history"
 import { setTicketStatusFromStep } from "@/app/dashboard/tickets/_actions"
-import { getTicketTrackingStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES } from "@/shared/ticket-status"
+import { canAdminSetTicketStatus, getTicketStatusForStep, getTicketTrackingStatus, getTicketTrackingStatusFlow, normalizeTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUS_STYLES, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status"
 import { useRouter } from "next/navigation"
 import { PriorityBadge } from "@/lib/ticket-badges"
 
-const steps = [
+const stepDefinitions = [
   { key: "open", label: TICKET_STATUS_LABELS.open, icon: FolderOpen },
   { key: "pending", label: TICKET_STATUS_LABELS.pending, icon: Hourglass },
   { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress, icon: Settings },
   { key: "resolved", label: TICKET_STATUS_LABELS.resolved, icon: Check },
-  { key: "validated", label: "Validé", icon: Flag },
-]
+  { key: "awaiting_validation", label: TICKET_TRACKING_STATUS_LABELS.awaiting_validation, icon: Hourglass },
+  { key: "validated", label: TICKET_TRACKING_STATUS_LABELS.validated, icon: Flag },
+] as const
 
 export function TicketStatusTracking({ ticketId, status, confirmed, priority, editable = false }: {
   ticketId: string
@@ -101,7 +106,12 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
   }, [ticketId, status, confirmed, router])
 
   const currentStatus = latest?.status ?? status
-  const current = getTicketTrackingStatus(currentStatus, latest?.confirmed ?? confirmed)
+  const isConfirmed = confirmed || (latest?.confirmed ?? false)
+  const current = getTicketTrackingStatus(currentStatus, isConfirmed)
+  const visibleStepKeys = getTicketTrackingStatusFlow(currentStatus, isConfirmed)
+  const steps = stepDefinitions.filter((step) =>
+    visibleStepKeys.includes(step.key),
+  )
   const currentIndex = steps.findIndex((step) => step.key === current)
   const formatDate = (value: string) =>
     new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(value))
@@ -109,8 +119,10 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
     new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone: "UTC" }).format(new Date(value))
   const getStepInfo = (key: string) => {
     const stepEvents = events.filter((event) => {
-      const stage = getTicketTrackingStatus(event.status, false)
-      return stage === key || (key === "in_progress" && stage === "processing")
+      const stage = event.status === "closed" || event.status === "validated"
+        ? "validated"
+        : normalizeTicketStatus(event.status)
+      return stage === key || (key === "awaiting_validation" && stage === "resolved")
     })
     if (key === "open") {
       return {
@@ -170,6 +182,7 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
 
         <div className="-mx-1 mt-6 overflow-x-auto px-1 pb-2">
         <ol className="flex min-w-[760px] items-start" aria-label="Étapes du ticket">
+          <AnimatePresence initial={false} mode="popLayout">
           {steps.map((step, index) => {
             const complete = currentIndex >= 0 && index < currentIndex
             const active = index === currentIndex
@@ -180,10 +193,23 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
             const nextAccent = steps[index + 1]
               ? TICKET_STATUS_STYLES[steps[index + 1].key as keyof typeof TICKET_STATUS_STYLES].color
               : accent
-            const clickable = editable && step.key !== "pending" && step.key !== "validated"
+            const clickable = editable
+              && step.key !== "pending"
+              && step.key !== "awaiting_validation"
+              && step.key !== "validated"
+              && canAdminSetTicketStatus(currentStatus, getTicketStatusForStep(step.key) ?? "", "admin")
             return (
-              <li
+              <motion.li
                 key={step.key}
+                layout
+                initial={false}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.88 }}
+                transition={{
+                  layout: { duration: 0.4, ease: "easeInOut" },
+                  opacity: { duration: 0.2 },
+                  scale: { duration: 0.3 },
+                }}
                 aria-current={active ? "step" : undefined}
                 tabIndex={0}
                 onMouseEnter={(event) => showTip(step.key, event.currentTarget)}
@@ -250,9 +276,10 @@ export function TicketStatusTracking({ ticketId, status, confirmed, priority, ed
                     {active ? "Étape actuelle" : complete ? "Terminée" : "À venir"}
                   </span>
                 </span>
-              </li>
+              </motion.li>
             )
           })}
+          </AnimatePresence>
         </ol>
         </div>
       </div>

@@ -7,6 +7,26 @@ export const TICKET_STATUS_LABELS = {
   closed: "Validé",
 } as const
 
+export const TICKET_TRACKING_STATUS_LABELS = {
+  open: TICKET_STATUS_LABELS.open,
+  pending: TICKET_STATUS_LABELS.pending,
+  in_progress: TICKET_STATUS_LABELS.in_progress,
+  resolved: TICKET_STATUS_LABELS.resolved,
+  awaiting_validation: "En attente de validation",
+  validated: TICKET_STATUS_LABELS.closed,
+} as const
+
+export const TICKET_TRACKING_STATUS_FLOW = [
+  "open",
+  "pending",
+  "in_progress",
+  "resolved",
+  "awaiting_validation",
+  "validated",
+] as const
+
+export type TicketTrackingStatus = typeof TICKET_TRACKING_STATUS_FLOW[number]
+
 export type TicketStatus = keyof typeof TICKET_STATUS_LABELS
 
 // Display order of the tracking steps.
@@ -34,7 +54,18 @@ export function isTicketResolutionValidated(status: string, confirmed: boolean):
 
 // A ticket closed by its requester is validated, as is a resolved ticket the requester confirmed.
 export function getTicketTrackingStatus(status: string, confirmed: boolean): string {
-  return status === "closed" || (confirmed && status === "resolved") ? "validated" : normalizeTicketStatus(status)
+  if (status === "closed" || (confirmed && status === "resolved")) return "validated"
+  if (status === "resolved") return "awaiting_validation"
+  return normalizeTicketStatus(status)
+}
+
+export function getTicketTrackingStatusFlow(
+  status: string,
+  confirmed: boolean,
+): readonly TicketTrackingStatus[] {
+  // Five steps: the last slot is "En attente de validation" until validated, then "Validé".
+  const hidden = getTicketTrackingStatus(status, confirmed) === "validated" ? "awaiting_validation" : "validated"
+  return TICKET_TRACKING_STATUS_FLOW.filter((step) => step !== hidden)
 }
 
 // Single palette for every ticket status badge, chart and counter in the app.
@@ -43,6 +74,7 @@ export const TICKET_STATUS_STYLES = {
   pending: { badge: "border-orange-200 bg-orange-50 text-orange-700", color: "#f97316" },
   in_progress: { badge: "border-violet-200 bg-violet-50 text-violet-700", color: "#8b5cf6" },
   resolved: { badge: "border-yellow-300 bg-yellow-50 text-yellow-800", color: "#eab308" },
+  awaiting_validation: { badge: "border-amber-300 bg-amber-50 text-amber-800", color: "#d97706" },
   validated: { badge: "border-green-200 bg-green-50 text-green-700", color: "#16a34a" },
 } as const
 
@@ -76,12 +108,17 @@ export function getTicketStatusForStep(step: string): TicketStatus | null {
 }
 
 // Only the ticket creator validates a resolution, so administrators cannot select "closed".
+// Administrators cannot skip ahead: a step is only available once the previous one is active.
 export function canAdminSetTicketStatus(
   from: string,
   to: string,
   role: string | null | undefined,
 ): to is TicketStatus {
-  return role === "admin" && isTicketStatus(to) && to !== "closed" && normalizeTicketStatus(from) !== to
+  const current = normalizeTicketStatus(from)
+  if (role !== "admin" || !isTicketStatus(to) || to === "closed" || current === to) return false
+  const fromIndex = TICKET_STATUS_FLOW.indexOf(current as (typeof TICKET_STATUS_FLOW)[number])
+  const toIndex = TICKET_STATUS_FLOW.indexOf(to as (typeof TICKET_STATUS_FLOW)[number])
+  return fromIndex < 0 || toIndex < 0 || toIndex <= fromIndex + 1
 }
 
 export function canTransitionTicket(

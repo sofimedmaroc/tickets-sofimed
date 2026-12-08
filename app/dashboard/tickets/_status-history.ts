@@ -143,7 +143,7 @@ export async function getTicketStatusHistory(ticketId: string): Promise<
   return {
     success: true,
     status: ticket.status,
-    confirmed: logs.some((log) => log.action === "ticket_resolution_confirmed"),
+    confirmed: ticket.status === "closed" || logs.some((log) => log.action === "ticket_resolution_confirmed"),
     createdAt: ticket.created_at,
     creatorName: names.get(ticket.created_by) || "Auteur inconnu",
     openParticipantCount: activeParticipantIds.has(ticket.created_by) ? 1 : 0,

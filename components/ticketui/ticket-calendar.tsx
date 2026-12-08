@@ -10,6 +10,7 @@ import {
   getTicketTrackingStatus,
   TICKET_STATUS_LABELS,
   TICKET_STATUS_STYLES,
+  TICKET_TRACKING_STATUS_LABELS,
 } from "@/shared/ticket-status"
 
 export type CalendarTicket = {
@@ -35,7 +36,8 @@ const LEGEND = [
   { key: "pending", label: TICKET_STATUS_LABELS.pending },
   { key: "in_progress", label: TICKET_STATUS_LABELS.in_progress },
   { key: "resolved", label: TICKET_STATUS_LABELS.resolved },
-  { key: "validated", label: "Validé" },
+  { key: "awaiting_validation", label: TICKET_TRACKING_STATUS_LABELS.awaiting_validation },
+  { key: "validated", label: TICKET_TRACKING_STATUS_LABELS.validated },
 ] as const
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
@@ -67,7 +69,9 @@ function getTicketDate(ticket: CalendarTicket) {
 }
 
 function statusLabel(status: string) {
-  return status === "validated" ? "Validé" : (TICKET_STATUS_LABELS as Record<string, string>)[status] ?? status
+  return (TICKET_TRACKING_STATUS_LABELS as Record<string, string>)[status]
+    ?? (TICKET_STATUS_LABELS as Record<string, string>)[status]
+    ?? status
 }
 
 export function TicketCalendar({ tickets }: { tickets: CalendarTicket[] }) {

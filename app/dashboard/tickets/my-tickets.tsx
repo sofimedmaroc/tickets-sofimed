@@ -6,7 +6,7 @@ import { ArrowRight, Plus, Search, Ticket as TicketIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { Ticket } from "@/types/database";
 import { TicketCreateDialog } from "@/components/ticket-create-dialog";
-import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_STATUS_LABELS } from "@/shared/ticket-status";
+import { getTicketStatusStyle, getTicketTrackingStatus, TICKET_TRACKING_STATUS_LABELS } from "@/shared/ticket-status";
 
 type UserTicket = Pick<
   Ticket,
@@ -26,13 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   year: "numeric",
 });
 const statusNames: Record<string, string> = {
-  open: TICKET_STATUS_LABELS.open,
-  pending: TICKET_STATUS_LABELS.pending,
-  in_progress: TICKET_STATUS_LABELS.in_progress,
-  processing: TICKET_STATUS_LABELS.in_progress,
-  resolved: TICKET_STATUS_LABELS.resolved,
-  validated: TICKET_STATUS_LABELS.closed,
-  closed: TICKET_STATUS_LABELS.closed,
+  ...TICKET_TRACKING_STATUS_LABELS,
   cancelled: "Annulé",
 };
 const priorityNames: Record<string, string> = {

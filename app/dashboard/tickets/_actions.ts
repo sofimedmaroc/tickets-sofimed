@@ -689,7 +689,8 @@ export async function getTicketWithMessages(ticketId: string) {
       ...ticket,
       creator: profilesById.get(ticket.created_by) ?? null,
       assignee: ticket.assigned_to ? profilesById.get(ticket.assigned_to) ?? null : null,
-      resolution_confirmed_at: confirmationResult.data?.created_at ?? null,
+      resolution_confirmed_at:
+        confirmationResult.data?.created_at ?? (ticket.status === "closed" ? ticket.closed_at : null),
       messages: enhancedMessages
     }
   } catch (error) {
@@ -725,7 +726,7 @@ export async function getTicketStatus(
 
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from("tickets")
-      .select("status, created_by")
+      .select("status, created_by, closed_at")
       .eq("id", ticketId)
       .maybeSingle()
 
@@ -745,7 +746,8 @@ export async function getTicketStatus(
         console.error("Error checking resolution confirmation status:", confirmationError)
         return { success: false, error: "Impossible de vérifier l’état de cette conversation." }
       }
-      resolutionConfirmedAt = confirmation?.created_at ?? null
+      resolutionConfirmedAt =
+        confirmation?.created_at ?? (ticket.status === "closed" ? ticket.closed_at : null)
     }
 
     return { success: true, status: ticket.status, resolutionConfirmedAt }
@@ -1383,8 +1385,155 @@ export async function transitionWorkTicketStatus(
 }
 
 type TicketResolutionConfirmationResult =
-  | { success: true; confirmedAt: string; notificationError?: string }
+  | { success: true; confirmedAt: string; notificationError?: string; warning?: string }
   | { success: false; error: string }
+
+type TicketResolutionConfirmation = {
+  confirmed_at: string
+  already_confirmed: boolean
+  warning?: string
+}
+
+async function confirmTicketResolutionWithExistingTransition(input: {
+  ticketId: string
+  actorId: string
+  ticketStatus: string
+  closedAt: string | null
+  title: string | null
+  ticketNumber: string
+  ownerName: string
+  ownerEmail: string | null
+  ownerRole: string | null
+}): Promise<
+  | { success: true; confirmation: TicketResolutionConfirmation }
+  | { success: false; error: string }
+> {
+  const { data: existingConfirmation, error: existingError } =
+    await getTicketResolutionConfirmation(input.ticketId)
+  if (existingError) {
+    console.error("Error checking existing ticket resolution confirmation:", existingError)
+    return { success: false, error: "Impossible de vérifier la confirmation du ticket." }
+  }
+  if (input.ticketStatus !== "resolved" && input.ticketStatus !== "closed") {
+    return { success: false, error: "Ce ticket ne peut pas être validé dans son état actuel." }
+  }
+
+  let closedAt = input.closedAt
+  if (input.ticketStatus === "resolved") {
+    const { data: closedTicket, error: closeError } = await applyTicketTransition({
+      ticketId: input.ticketId,
+      expectedStatus: "resolved",
+      newStatus: "closed",
+      actorId: input.actorId,
+    })
+    let directClosed: { closed_at: string | null } | null = null
+    if (closeError) {
+      console.error("Error closing ticket after resolution confirmation, using direct update:", closeError)
+      // Owner already verified by the caller; guarded by the expected status.
+      const closedAtNow = new Date().toISOString()
+      const { data: updated, error: updateError } = await supabaseAdmin
+        .from("tickets")
+        .update({ status: "closed", closed_at: closedAtNow, updated_at: closedAtNow })
+        .eq("id", input.ticketId)
+        .eq("status", "resolved")
+        .select("closed_at")
+        .maybeSingle()
+      if (updateError) {
+        console.error("Direct ticket close failed:", updateError)
+        return {
+          success: false,
+          error: `La confirmation de résolution a échoué (${updateError.message}).`,
+        }
+      }
+      directClosed = updated ?? null
+    }
+
+    if (directClosed) {
+      closedAt = directClosed.closed_at
+    } else if (closedTicket) {
+      closedAt = closedTicket.closed_at
+    } else {
+      const { data: currentTicket, error: currentTicketError } = await supabaseAdmin
+        .from("tickets")
+        .select("status, closed_at")
+        .eq("id", input.ticketId)
+        .maybeSingle()
+      if (currentTicketError) {
+        console.error("Error verifying ticket resolution state:", currentTicketError)
+        return { success: false, error: "Impossible de vérifier le statut après validation." }
+      }
+      if (currentTicket?.status !== "closed") {
+        return { success: false, error: "Le ticket a changé entre-temps. Actualisez la conversation." }
+      }
+      closedAt = currentTicket.closed_at
+    }
+  }
+
+  if (existingConfirmation) {
+    return {
+      success: true,
+      confirmation: {
+        confirmed_at: existingConfirmation.created_at,
+        already_confirmed: true,
+      },
+    }
+  }
+
+  const { data: confirmation, error: insertError } = await supabaseAdmin
+    .from("logs")
+    .insert({
+      action: "ticket_resolution_confirmed",
+      entity_type: "ticket",
+      entity_id: input.ticketId,
+      user_id: input.actorId,
+      user_email: input.ownerEmail,
+      user_role: input.ownerRole,
+      description: `Résolution confirmée par ${input.ownerName} pour le ticket ${input.ticketNumber}`,
+      category: "tickets",
+      metadata: {
+        ticket_id: input.ticketId,
+        ticket_number: input.ticketNumber,
+        title: input.title,
+      },
+    })
+    .select("created_at")
+    .maybeSingle()
+
+  if (insertError?.code === "23505") {
+    const { data: duplicateConfirmation, error: duplicateError } =
+      await getTicketResolutionConfirmation(input.ticketId)
+    if (duplicateError || !duplicateConfirmation) {
+      console.error("Error loading duplicate resolution confirmation:", duplicateError)
+      return { success: false, error: "La confirmation est déjà en cours. Actualisez la conversation." }
+    }
+    return {
+      success: true,
+      confirmation: {
+        confirmed_at: duplicateConfirmation.created_at,
+        already_confirmed: true,
+      },
+    }
+  }
+  if (insertError || !confirmation?.created_at) {
+    console.error("Error recording ticket resolution confirmation:", insertError)
+    return {
+      success: true,
+      confirmation: {
+        confirmed_at: closedAt ?? new Date().toISOString(),
+        already_confirmed: true,
+        warning: "Le ticket est validé, mais son événement de confirmation n’a pas pu être enregistré.",
+      },
+    }
+  }
+
+  return {
+    success: true,
+    confirmation: {
+      confirmed_at: confirmation.created_at,
+      already_confirmed: false,
+    },
+  }
+}
 
 export async function confirmTicketResolution(
   ticketId: string,
@@ -1400,7 +1549,7 @@ export async function confirmTicketResolution(
 
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from("tickets")
-      .select("status, created_by, title, ticket_number")
+      .select("status, closed_at, created_by, title, ticket_number")
       .eq("id", ticketId)
       .maybeSingle()
 
@@ -1414,20 +1563,6 @@ export async function confirmTicketResolution(
     if (ticket.created_by !== currentUserId) {
       return { success: false, error: "Seul le propriétaire du ticket peut valider sa résolution." }
     }
-    if (ticket.status !== "resolved") {
-      return { success: false, error: "Ce ticket ne peut pas être confirmé dans son état actuel." }
-    }
-
-    const { data: existingConfirmation, error: confirmationError } =
-      await getTicketResolutionConfirmation(ticketId)
-    if (confirmationError) {
-      console.error("Error checking existing ticket resolution confirmation:", confirmationError)
-      return { success: false, error: "Impossible de vérifier la confirmation de ce ticket." }
-    }
-    if (existingConfirmation) {
-      return { success: true, confirmedAt: existingConfirmation.created_at }
-    }
-
     const { data: owner, error: ownerError } = await supabaseAdmin
       .from("profiles")
       .select("full_name, email, role")
@@ -1442,58 +1577,47 @@ export async function confirmTicketResolution(
       ticket.ticket_number || `TKT-${ticketId.slice(0, 8).toUpperCase()}`
     ).replace(/^#/, "")
     const ownerName = owner.full_name || owner.email || "Utilisateur"
-    const { data: confirmation, error: insertError } = await supabaseAdmin
-      .from("logs")
-      .insert({
-        action: "ticket_resolution_confirmed",
-        entity_type: "ticket",
-        entity_id: ticketId,
-        user_id: currentUserId,
-        user_email: owner.email,
-        user_role: owner.role,
-        description: `Résolution confirmée par ${ownerName} pour le ticket ${ticketNumber}`,
-        category: "tickets",
-        metadata: {
-          ticket_id: ticketId,
-          ticket_number: ticketNumber,
-          title: ticket.title,
-        },
+    const { data: confirmationRows, error: confirmationError } = await supabaseAdmin.rpc(
+      "confirm_ticket_resolution_with_history",
+      { p_ticket_id: ticketId, p_actor_id: currentUserId },
+    )
+    let confirmation: TicketResolutionConfirmation | null = confirmationRows?.[0] ?? null
+    if (confirmationError) {
+      console.error("Error confirming ticket resolution in the database:", confirmationError)
+      const fallback = await confirmTicketResolutionWithExistingTransition({
+        ticketId,
+        actorId: currentUserId,
+        ticketStatus: ticket.status,
+        closedAt: ticket.closed_at,
+        title: ticket.title,
+        ticketNumber,
+        ownerName,
+        ownerEmail: owner.email,
+        ownerRole: owner.role,
       })
-      .select("created_at")
-      .maybeSingle()
-
-    if (insertError?.code === "23505") {
-      const { data: duplicateConfirmation, error: duplicateError } =
-        await getTicketResolutionConfirmation(ticketId)
-      if (duplicateError || !duplicateConfirmation) {
-        console.error("Error loading duplicate resolution confirmation:", duplicateError)
-        return { success: false, error: "La confirmation est déjà en cours. Actualisez la conversation." }
-      }
-      return { success: true, confirmedAt: duplicateConfirmation.created_at }
+      if (!fallback.success) return fallback
+      confirmation = fallback.confirmation
     }
-    if (insertError) {
-      console.error("Error recording ticket resolution confirmation:", insertError)
-      return { success: false, error: "La confirmation de résolution a échoué." }
-    }
-    if (!confirmation?.created_at) {
+    if (!confirmation?.confirmed_at) {
       return {
         success: false,
-        error: "La confirmation de résolution a échoué.",
+        error: "La validation du ticket n’a pas été enregistrée.",
       }
-    }
-
-    const { error: closeError } = await applyTicketTransition({
-      ticketId,
-      expectedStatus: "resolved",
-      newStatus: "closed",
-      actorId: currentUserId,
-    })
-    if (closeError) {
-      console.error("Error closing ticket after resolution confirmation:", closeError)
     }
 
     let notificationError: string | undefined
     try {
+      if (confirmation.already_confirmed) {
+        revalidatePath(`/dashboard/tickets/${ticketId}`)
+        revalidatePath("/dashboard/tickets")
+        revalidatePath("/dashboard")
+        return {
+          success: true,
+          confirmedAt: confirmation.confirmed_at,
+          ...(confirmation.warning ? { warning: confirmation.warning } : {}),
+        }
+      }
+
       const [{ getAdminEmails, sendEmailToRecipients }, { getTicketResolutionConfirmedAdminEmail }] =
         await Promise.all([
           import("@/lib/services/email-service"),
@@ -1508,7 +1632,7 @@ export async function confirmTicketResolution(
           ticketNumber: `#${ticketNumber}`,
           title: ticket.title || "Sans titre",
           ownerName,
-          confirmedAt: confirmation.created_at,
+          confirmedAt: confirmation.confirmed_at,
           ticketId,
         })
         const results = await sendEmailToRecipients(adminEmails, subject, html)
@@ -1532,8 +1656,9 @@ export async function confirmTicketResolution(
 
     return {
       success: true,
-      confirmedAt: confirmation.created_at,
+      confirmedAt: confirmation.confirmed_at,
       ...(notificationError ? { notificationError } : {}),
+      ...(confirmation.warning ? { warning: confirmation.warning } : {}),
     }
   } catch (error) {
     console.error("Error confirming ticket resolution:", error)
