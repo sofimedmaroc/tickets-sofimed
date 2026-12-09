@@ -55,7 +55,7 @@ export const statusConfig = {
     className: TICKET_STATUS_STYLES.validated.badge
   },
   cancelled: {
-    label: "Cancelled",
+    label: "Annulé",
     icon: Ban,
     className: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
   }
@@ -64,22 +64,22 @@ export const statusConfig = {
 // Priority types and their configurations
 export const priorityConfig = {
   low: {
-    label: "Low",
+    label: "Faible",
     icon: ArrowDown,
     className: "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
   },
   medium: {
-    label: "Medium",
+    label: "Moyenne",
     icon: Minus,
     className: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
   },
   high: {
-    label: "High",
+    label: "Élevée",
     icon: ArrowUp,
     className: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
   },
   urgent: {
-    label: "Urgent",
+    label: "Urgente",
     icon: Zap,
     className: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
   }

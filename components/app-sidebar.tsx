@@ -442,7 +442,7 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
               {activeItem?.title}
             </div>
             <Label className="flex items-center gap-2 text-sm">
-              <span>Masquer les tickets rÃ©solus</span>
+              <span>Masquer les tickets résolus</span>
               <Switch
                 className="shadow-none"
                 checked={hideResolved}
@@ -462,8 +462,11 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
               {isTicketsPage ? (
                 // Show tickets if on tickets page
                 filteredTickets.length > 0 ? (
-                  filteredTickets.map((ticket) => (
-                    <Link
+                  filteredTickets.map((ticket) => {
+                    const unreadCount = ticket.unread_count ?? 0
+
+                    return (
+                      <Link
                       href={`/dashboard/tickets/${ticket.id}`}
                       key={ticket.id}
                       className="group relative hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex items-start gap-3 border-b px-4 py-3 text-sm transition-colors last:border-b-0"
@@ -487,7 +490,7 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                               'bg-gradient-to-br from-violet-500 to-violet-600',
                               'bg-gradient-to-br from-rose-500 to-rose-600'
                             ];
-                            const name = ticket.creator_name || 'Unknown';
+                            const name = ticket.creator_name || 'Inconnu';
                             const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
                             return colors[hash % colors.length];
                           })()
@@ -502,7 +505,7 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-medium text-sm text-sidebar-foreground truncate">
-                              {ticket.creator_name || 'Unknown User'}
+                              {ticket.creator_name || 'Utilisateur inconnu'}
                             </span>
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
                               {TICKET_TRACKING_STATUS_LABELS[getTicketTrackingStatus(ticket.status, ticket.resolution_confirmed === true) as keyof typeof TICKET_TRACKING_STATUS_LABELS]
@@ -514,9 +517,9 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                               {ticket.ticket_number}
                             </span>
                           </div>
-                          {(ticket.unread_count ?? 0) > 0 && (
+                          {unreadCount > 0 && (
                             <Badge variant="destructive" className="text-xs h-5 px-2 bg-red-500 text-white rounded-full font-medium">
-                              {ticket.unread_count} new
+                              {unreadCount} nouveau{unreadCount > 1 ? "x" : ""}
                             </Badge>
                           )}
                         </div>
@@ -544,14 +547,15 @@ export function AppSidebar({ tickets = [], userProfile, isTicketsListVisible = t
                           </span>
                         </div>
                       </div>
-                    </Link>
-                  ))
+                      </Link>
+                    )
+                  })
                 ) : (
                   <div className="p-4 text-center text-sm text-gray-500">
                     <div className="space-y-2">
                       <MessageCircle className="w-8 h-8 mx-auto text-gray-400" />
-                      <p>No tickets yet</p>
-                      <p className="text-xs">Create your first ticket to get started</p>
+                      <p>Aucun ticket pour le moment</p>
+                      <p className="text-xs">Créez votre premier ticket pour commencer</p>
                     </div>
                   </div>
                 )

@@ -9,7 +9,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
 import {
   SidebarInset,
   SidebarProvider,
@@ -18,7 +17,6 @@ import {
 import { usePathname } from 'next/navigation'
 import { Ticket } from "@/app/dashboard/tickets/tickets-layout-client"
 import React, { useEffect, useState } from 'react'
-import Image from "next/image"
 import Link from "next/link"
 import { Bell, Search, ArrowLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import { TicketsMobileList } from "@/components/tickets-mobile-list"
@@ -47,54 +45,10 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
   const isTicketsIndex = pathname === '/dashboard/tickets'
   const isAdminView = userProfile?.role === "admin" || userProfile?.role === "manager"
   const sidebarWidth = isTicketsPage && isTicketsListVisible ? "calc(220px + min(340px, 42vw))" : "220px"
-  const [subsidiaryLogo, setSubsidiaryLogo] = useState<string | null>(null)
-  const [isLoadingLogo, setIsLoadingLogo] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
 
   console.log("🏠 DashboardLayoutClient - tickets received:", tickets?.length || 0)
-
-  // Function to get subsidiary logo
-  const getSubsidiaryLogo = (subsidiaryName: string) => {
-    const logoMap: Record<string, string> = {
-      'sofimed': '/logo/sofimed-min.png',
-      'sofimed-fz': '/logo/sofimed-fz-min.png',
-      'jensen': '/logo/jensen-pompes-min.png',
-      'petronaco': '/logo/petronaco-min.png',
-      'sonepam': '/logo/sonepam-min.png',
-      'said_you': '/logo/said_you.png'
-    }
-
-    const normalizedName = subsidiaryName.toLowerCase().replace(/[^a-z0-9]/g, '-')
-
-    for (const [key, logoPath] of Object.entries(logoMap)) {
-      if (normalizedName.includes(key) || key.includes(normalizedName)) {
-        return logoPath
-      }
-    }
-
-    return '/logo/sofimed-min.png'
-  }
-
-  // Load subsidiary logo when component mounts
-  useEffect(() => {
-    const loadSubsidiaryLogo = async () => {
-      if (!userProfile?.subsidiary) return
-
-      setIsLoadingLogo(true)
-      try {
-        const logoPath = getSubsidiaryLogo(userProfile.subsidiary)
-        setSubsidiaryLogo(logoPath)
-      } catch (error) {
-        console.error('Error loading subsidiary logo:', error)
-        setSubsidiaryLogo('/logo/sofimed-min.png')
-      } finally {
-        setIsLoadingLogo(false)
-      }
-    }
-
-    loadSubsidiaryLogo()
-  }, [userProfile?.subsidiary])
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -231,17 +185,6 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
               className="size-9 shrink-0 rounded-lg text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 md:hidden"
               aria-label="Ouvrir la navigation"
             />
-            {isLoadingLogo ? (
-              <div className="hidden h-7 w-24 animate-pulse rounded-md bg-slate-100 lg:block" />
-            ) : subsidiaryLogo ? (
-              <Image
-                src={subsidiaryLogo}
-                alt={`${userProfile?.subsidiary || 'Entreprise'} — logo`}
-                className="hidden h-7 w-auto max-w-28 object-contain lg:block"
-                width={150}
-                height={60}
-              />
-            ) : null}
             {isTicketsPage && (
               <Button
                 type="button"
@@ -272,9 +215,6 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
                   Liste
                 </Link>
               </Button>
-            )}
-            {subsidiaryLogo && (
-              <Separator orientation="vertical" className="hidden h-6 lg:block" />
             )}
             <div className="min-w-0">
               <h1 className="truncate text-sm font-semibold text-slate-800 md:hidden">
