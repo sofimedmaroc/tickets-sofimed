@@ -92,7 +92,7 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
-import { sendPasswordResetForUser, updateUser, setUserActiveState } from "@/app/dashboard/users/_actions"
+import { sendPasswordResetForUser, updateUser, setUserActiveState, decideRegistration } from "@/app/dashboard/users/_actions"
 import { Switch } from "@/components/ui/switch"
 
 // User type definition
@@ -106,6 +106,7 @@ export interface User {
   phone_number?: string
   role: 'user' | 'agent' | 'admin' | 'manager'
   is_active: boolean
+  account_status: 'pending' | 'approved' | 'rejected'
   created_at: string
   updated_at: string
   avatar_url: string
@@ -433,7 +434,7 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
       <div className="flex items-center gap-2">
         <div className={`h-2 w-2 rounded-full ${row.original.is_active ? 'bg-green-500' : 'bg-gray-500'}`} />
         <span className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-gray-500'}`}>
-          {row.original.is_active ? "Actif" : "Inactif"}
+          {row.original.account_status === 'pending' ? "En attente de validation" : row.original.account_status === 'rejected' ? "Refusé" : row.original.is_active ? "Actif" : "Inactif"}
         </span>
       </div>
     ),
@@ -480,6 +481,30 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
+            {user.account_status === 'pending' ? (
+              <>
+                {(['approved', 'rejected'] as const).map((decision) => (
+                  <DropdownMenuItem key={decision} onClick={async () => {
+                    try {
+                      const result = await decideRegistration(user.id, decision)
+                      if (result?.error) { toast.error(result.error); return }
+                      if (!result?.success) { toast.error('Impossible de traiter la demande.'); return }
+                      onUserUpdate(user.id, { account_status: decision, is_active: decision === 'approved' })
+                      if (result.warning) toast.warning(result.warning)
+                      else toast.success(decision === 'approved' ? 'Inscription validée.' : 'Inscription refusée.')
+                    } catch (error) {
+                      console.error('Registration decision failed:', error)
+                      toast.error('Impossible de traiter la demande.')
+                    }
+                  }}>
+                    {decision === 'approved' ? 'Valider' : 'Refuser'}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            ) : user.account_status === 'rejected' ? (
+              <DropdownMenuItem disabled>Inscription refusée</DropdownMenuItem>
+            ) : (
+            <>
             <DropdownMenuItem asChild>
               <UserEditModal
                 user={user}
@@ -561,6 +586,8 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
                 Réactiver
               </DropdownMenuItem>
             )}
+            </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )
@@ -626,7 +653,7 @@ export function UsersDataTable({
   )
 
   const visibleUsers = React.useMemo(
-    () => (showInactive ? users : users.filter(user => user.is_active)),
+    () => (showInactive ? users : users.filter(user => user.is_active || user.account_status === 'pending')),
     [users, showInactive]
   )
 

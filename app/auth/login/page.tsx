@@ -1,139 +1,51 @@
-import React from 'react';
-import { Eye, EyeOff } from 'lucide-react';
-import LoginForm from './login-form';
+import React from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
+import { Monitor, Headset, Package, User, SquarePen } from 'lucide-react'
+import LoginForm from './login-form'
 
-// --- HELPER COMPONENTS (ICONS) ---
+// --- DONNÉES ---
 
-// const GoogleIcon = () => (
-//     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 48 48">
-//         <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s12-5.373 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-2.641-.21-5.236-.611-7.743z" />
-//         <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
-//         <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
-//         <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C42.022 35.026 44 30.038 44 24c0-2.641-.21-5.236-.611-7.743z" />
-//     </svg>
-// );
+const features = [
+  { icon: Monitor, label: 'Parc informatique' },
+  { icon: Headset, label: 'Support & Tickets' },
+  { icon: Package, label: 'Stock & Équipements' },
+]
 
+// --- SOUS-COMPOSANTS ---
 
-// --- TYPE DEFINITIONS ---
+const Logo = () => (
+  <Image
+    src="/logo/sofimed-min.png"
+    alt="SOFIMED"
+    width={500}
+    height={150}
+    priority
+    className="h-14 w-auto sm:h-16"
+  />
+)
 
-export interface Testimonial {
-    avatarSrc: string;
-    name: string;
-    handle: string;
-    text: string;
+const AuthTabs = ({ active }: { active: 'login' | 'register' }) => {
+  const base =
+    'flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+  const on = 'bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/80'
+  const off = 'text-slate-500 hover:text-blue-700'
+
+  return (
+    <div className="flex rounded-2xl bg-slate-100 p-1">
+      <Link href="/auth/login" className={`${base} ${active === 'login' ? on : off}`}>
+        <User className="h-4 w-4" />
+        Connexion
+      </Link>
+      <Link href="/auth/register" className={`${base} ${active === 'register' ? on : off}`}>
+        <SquarePen className="h-4 w-4" />
+        Inscription
+      </Link>
+    </div>
+  )
 }
 
-interface SignInPageProps {
-    title?: React.ReactNode;
-    description?: React.ReactNode;
-    heroImageSrc?: string;
-    testimonials?: Testimonial[];
-    onResetPassword?: () => void;
-}
-
-// --- SUB-COMPONENTS ---
-
-const GlassInputWrapper = ({ children }: { children: React.ReactNode }) => (
-    <div className="rounded-2xl border border-border bg-foreground/5 backdrop-blur-sm transition-colors focus-within:border-primary focus-within:bg-primary/10">
-        {children}
-    </div>
-);
-
-const TestimonialCard = ({ testimonial, delay }: { testimonial: Testimonial, delay: string }) => (
-    <div className={`animate-testimonial ${delay} flex items-start gap-3 rounded-3xl bg-card/40 dark:bg-zinc-800/40 backdrop-blur-xl border border-white/10 p-5 w-64`}>
-        <img src={testimonial.avatarSrc} className="h-10 w-10 object-cover rounded-2xl" alt="avatar" />
-        <div className="text-sm leading-snug">
-            <p className="flex items-center gap-1 font-medium">{testimonial.name}</p>
-            <p className="text-muted-foreground">{testimonial.handle}</p>
-            <p className="mt-1 text-foreground/80">{testimonial.text}</p>
-        </div>
-    </div>
-);
-
-// --- MAIN COMPONENT ---
-
-const SignInPage: React.FC<SignInPageProps> = ({
-    title = <span className="font-light text-foreground tracking-tighter">Bienvenue</span>,
-    description = "Access your account and continue your journey with us",
-    heroImageSrc,
-    testimonials = [],
-    onResetPassword,
-}) => {
-
-    return (
-        <div className="h-[100dvh] flex flex-col md:flex-row font-geist w-[100dvw]">
-            {/* Left column: sign-in form */}
-            <section className="flex-1 flex items-center justify-center p-8">
-                <div className="w-full max-w-md">
-                    <div className="flex flex-col gap-6">
-                        <h1 className="animate-element animate-delay-100 text-4xl md:text-5xl font-semibold leading-tight">{title}</h1>
-                        <p className="animate-element animate-delay-200 text-muted-foreground">{description}</p>
-
-                        <LoginForm onResetPassword={onResetPassword} />
-
-                        {/* <div className="animate-element animate-delay-700 relative flex items-center justify-center">
-              <span className="w-full border-t border-border"></span>
-              <span className="px-4 text-sm text-muted-foreground bg-background absolute">Or continue with</span>
-            </div> */}
-
-                        {/* <button onClick={onGoogleSignIn} className="animate-element animate-delay-800 w-full flex items-center justify-center gap-3 border border-border rounded-2xl py-4 hover:bg-secondary transition-colors">
-                <GoogleIcon />
-                Continue with Google
-            </button> */}
-
-                        {/* <p className="animate-element animate-delay-900 text-center text-sm text-muted-foreground">
-              New to our platform? <a href="#" onClick={(e) => { e.preventDefault(); onCreateAccount?.(); }} className="text-violet-400 hover:underline transition-colors">Create Account</a>
-            </p> */}
-                    </div>
-                </div>
-            </section>
-
-            {/* Right column: hero image + testimonials */}
-            <section className="hidden md:block flex-1 relative overflow-hidden rounded-3xl p-4">
-            {heroImageSrc && (
-                <>
-                    {/* Background Image with Animation */}
-                    <div
-                        className="absolute inset-4 rounded-3xl bg-cover bg-center animate-slide-right animate-delay-300"
-                        style={{ backgroundImage: `url(${heroImageSrc})` }}
-                    />
-
-                    {/* Overlay with Welcome Message */}
-                    <div className="absolute z-10 p-4">
-                        <div className="bg-gradient-to-t from-black/70 to-black/30 backdrop-blur-sm rounded-3xl w-full h-full flex justify-center items-center text-white">
-                            {/* <div className="flex flex-col gap-4 text-center px-8">
-                                <h1 className="text-4xl font-bold md:text-5xl lg:text-6xl">Welcome Back!</h1>
-                                <p className="text-lg md:text-xl text-gray-200">
-                                    Access your account and continue.
-                                </p>
-                            </div> */}
-                        </div>
-                    </div>
-
-                    {/* Testimonials */}
-                    {testimonials.length > 0 && (
-                        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-4 px-8 w-full justify-center z-20">
-                            <TestimonialCard testimonial={testimonials[0]} delay="animate-delay-1000" />
-                            {testimonials[1] && (
-                                <div className="hidden xl:flex">
-                                    <TestimonialCard testimonial={testimonials[1]} delay="animate-delay-1200" />
-                                </div>
-                            )}
-                            {testimonials[2] && (
-                                <div className="hidden 2xl:flex">
-                                    <TestimonialCard testimonial={testimonials[2]} delay="animate-delay-1400" />
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </>
-            )}
-            </section>
-        </div>
-    );
-};
-
-
+// --- PAGE PRINCIPALE ---
 
 interface LoginPageProps {
   searchParams: Promise<{
@@ -144,13 +56,117 @@ interface LoginPageProps {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { error, message } = await searchParams
-  
+
   return (
-    <SignInPage 
-      title="Bienvenue" 
-      description="Accédez à votre compte et créer votre ticket" 
-      heroImageSrc="/banner.png" 
-      testimonials={[]} 
-    />
+    <main className="relative flex min-h-[100dvh] w-full flex-col overflow-hidden bg-[#f5f8fc] lg:flex-row">
+      {/* ---------- Colonne gauche : visuel + présentation ---------- */}
+      <section className="relative flex min-h-[340px] flex-col justify-between overflow-hidden px-6 py-8 sm:px-10 lg:min-h-[100dvh] lg:w-[52%] lg:px-14 lg:py-12 xl:px-20">
+        {/* Image de fond */}
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: 'url(/banner.png)' }}
+        />
+        {/* Dégradé bleu par-dessus l'image */}
+        <div className="absolute inset-0 bg-gradient-to-br from-[#082456]/95 via-[#123f80]/90 to-[#1266a4]/75" />
+        {/* Vague décorative en bas */}
+        <svg
+          className="absolute inset-x-0 bottom-0 h-40 w-full text-white/90"
+          viewBox="0 0 1440 200"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path fill="currentColor" d="M0 140C300 60 700 190 1100 120c140-25 250-60 340-100V200H0Z" opacity=".12" />
+          <path fill="currentColor" d="M0 170C320 100 720 210 1100 160c140-18 250-40 340-70V200H0Z" opacity=".18" />
+        </svg>
+
+        <div className="relative z-10">
+          <Logo />
+        </div>
+
+        <div className="relative z-10 my-10 max-w-xl lg:my-16">
+          <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-blue-50 backdrop-blur-sm">
+            <span className="h-2 w-2 rounded-full bg-sky-300" />
+            Espace de travail SOFIMED
+          </span>
+          <h2 className="text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-4xl xl:text-5xl">
+            Gestion Intelligente
+            <br />
+            de votre <span className="text-sky-300">parc informatique</span>
+          </h2>
+          <p className="mt-5 max-w-md text-base leading-relaxed text-blue-50/90 sm:text-lg">
+            Une solution moderne pour gérer, suivre et optimiser vos équipements IT.
+          </p>
+          <div className="mt-7 h-1 w-20 rounded-full bg-sky-400" />
+        </div>
+
+        <div className="relative z-10 space-y-8">
+          <ul className="flex flex-wrap gap-3">
+            {features.map(({ icon: Icon, label }) => (
+              <li
+                key={label}
+                className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-medium text-white backdrop-blur-sm"
+              >
+                <Icon className="h-4 w-4 shrink-0 text-sky-200" strokeWidth={1.75} />
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-xs text-blue-100/90">© 2026 SOFIMED. Tous droits réservés.</p>
+        </div>
+      </section>
+
+      {/* ---------- Colonne droite : carte de connexion ---------- */}
+      <section className="relative flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
+        {/* Formes décoratives */}
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 right-10 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl" />
+
+        <div className="relative z-10 w-full max-w-md rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-[0_24px_70px_-20px_rgba(15,42,85,0.18)] sm:p-10">
+          <div className="mb-7">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Votre espace</p>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Bienvenue</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">Connectez-vous à votre espace</p>
+          </div>
+
+          <AuthTabs active="login" />
+
+          {(error || message) && (
+            <div
+              role="alert"
+              className={`mt-5 rounded-xl border px-4 py-3 text-sm ${
+                error
+                  ? 'border-red-200 bg-red-50 text-red-700'
+                  : 'border-blue-200 bg-blue-50 text-blue-700'
+              }`}
+            >
+              {error ?? message}
+            </div>
+          )}
+
+          <div className="mt-6">
+            {/* Champs : email pro, mot de passe (avec œil), lien "Mot de passe oublié ?", bouton "Se connecter" */}
+            <LoginForm />
+          </div>
+
+          <div className="relative my-7 flex items-center justify-center">
+            <span className="absolute inset-x-0 top-1/2 border-t border-slate-200" />
+            <span className="relative bg-white px-4 text-sm text-slate-500">ou</span>
+          </div>
+
+          <p className="text-center text-sm text-slate-600">
+            Vous n&apos;avez pas de compte ?{' '}
+            <Link href="/auth/register" className="font-semibold text-blue-700 hover:underline">
+              Créer un compte
+            </Link>
+          </p>
+        </div>
+
+        <p className="absolute bottom-6 right-8 hidden items-center gap-3 text-xs font-medium tracking-widest text-slate-600 xl:flex">
+          Ensemble, vers une IT plus performante
+          <span className="h-1 w-16 rounded-full bg-gradient-to-r from-blue-700 to-sky-400" />
+        </p>
+      </section>
+    </main>
   )
 }

@@ -1,13 +1,13 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff, Loader } from 'lucide-react';
+import { Eye, EyeOff, Loader, LockKeyhole, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { login, signup } from './actions';
 import Link from 'next/link';
 
 const GlassInputWrapper = ({ children }: { children: React.ReactNode }) => (
-  <div className="rounded-2xl border border-border bg-foreground/5 backdrop-blur-sm transition-colors focus-within:border-primary focus-within:bg-primary/10">
+  <div className="rounded-xl border border-slate-200 bg-slate-50 transition focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-100">
     {children}
   </div>
 );
@@ -91,33 +91,42 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       handleLogin(formData)
     }} className="space-y-5">
       <div className="animate-element animate-delay-300">
-        <label className="text-sm font-medium text-muted-foreground">Email</label>
+        <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-slate-700">Email</label>
         <GlassInputWrapper>
-          <input
-            name="email"
-            type="email"
-            placeholder="Entrer votre email"
-            className="w-full bg-transparent text-sm p-4 rounded-2xl focus:outline-none"
-            required
-          />
+          <div className="relative">
+            <Mail aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="Entrer votre email"
+              className="w-full rounded-xl bg-transparent py-3.5 pl-12 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              required
+            />
+          </div>
         </GlassInputWrapper>
       </div>
 
       <div className="animate-element animate-delay-400">
-        <label className="text-sm font-medium text-muted-foreground">Mot de passe</label>
+        <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-slate-700">Mot de passe</label>
         <GlassInputWrapper>
           <div className="relative">
+            <LockKeyhole aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
+              id="login-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               placeholder="Entrer votre mot de passe"
-              className="w-full bg-transparent text-sm p-4 pr-12 rounded-2xl focus:outline-none"
+              className="w-full rounded-xl bg-transparent py-3.5 pl-12 pr-12 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-3 flex items-center"
+              className="absolute inset-y-0 right-3 flex items-center rounded-md text-slate-500 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+              aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
             >
               {showPassword ? (
                 <EyeOff className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
@@ -132,7 +141,7 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       <div className="animate-element animate-delay-500 flex items-center justify-between text-sm">
         <Link
           href="/auth/reset-password"
-          className="hover:underline text-primary transition-colors ml-auto"
+          className="ml-auto font-medium text-blue-700 transition-colors hover:underline"
         >
           Mot de passe oublié ?
         </Link>
@@ -141,7 +150,7 @@ export default function LoginForm({ onResetPassword }: LoginFormProps) {
       <button
         type="submit"
         disabled={isLoading}
-        className="animate-element animate-delay-600 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="animate-element animate-delay-600 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 py-3.5 font-semibold text-white shadow-lg shadow-blue-700/20 transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoading && <Loader className="h-4 w-4 animate-spin" />}
         {isLoading ? 'Connexion...' : 'Se connecter'}

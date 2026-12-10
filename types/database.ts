@@ -53,6 +53,12 @@ export interface Database {
         Row: SubsidiaryStats
       }
     }
+    Functions: {
+      registration_validation_ready: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+    }
   }
 }
 
@@ -69,6 +75,7 @@ export interface Profile {
   phone_number?: string
   role: 'user' | 'agent' | 'admin'
   is_active: boolean
+  account_status: 'pending' | 'approved' | 'rejected'
   created_at: string
   updated_at: string
 }
@@ -85,6 +92,7 @@ export interface ProfileInsert {
   phone_number?: string
   role?: 'user' | 'agent' | 'admin'
   is_active?: boolean
+  account_status?: 'pending' | 'approved' | 'rejected'
 }
 
 export interface ProfileUpdate {
@@ -98,6 +106,7 @@ export interface ProfileUpdate {
   phone_number?: string
   role?: 'user' | 'agent' | 'admin'
   is_active?: boolean
+  account_status?: 'pending' | 'approved' | 'rejected'
 }
 
 // Department types

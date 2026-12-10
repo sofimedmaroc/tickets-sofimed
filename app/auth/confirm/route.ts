@@ -12,8 +12,6 @@ export async function GET(request: NextRequest) {
 
   // Handle both token formats
   const authToken = token_hash || token
-  console.log(authToken, type)
-  console.log(token_hash, token)
 
   if (authToken && type) {
     const supabase = await createClient()
@@ -30,7 +28,6 @@ export async function GET(request: NextRequest) {
       error = result.error
     } else if (token && type === 'recovery') {
       // New format for password recovery
-      console.log('verifying recovery token:', token)
       
       // For recovery tokens, always use verifyOtp with the token as token_hash
       console.log('Using verifyOtp for recovery token')

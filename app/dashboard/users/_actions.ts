@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache"
 import { v4 as uuidv4 } from 'uuid'
 import sharp from 'sharp'
 import { getCurrentUserProfile } from "@/app/dashboard/_actions"
+import { isProfessionalEmail } from "@/lib/registration-email"
 
 type ActionState = {
   error?: string
   success?: boolean
+  warning?: string
   data?: any
 } | null
 
@@ -86,7 +88,7 @@ async function optimizeAndUploadUserImage(
 export async function createUser(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const actor = await getCurrentUserProfile()
-    if (actor?.role !== "admin") return { error: "Seul un administrateur peut créer un utilisateur." }
+    if (actor?.role !== "admin" || !actor.is_active) return { error: "Seul un administrateur peut créer un utilisateur." }
     // Generate a new UUID for the user
     const userId = uuidv4()
     
@@ -124,6 +126,7 @@ export async function createUser(state: ActionState, formData: FormData): Promis
         avatar_url: avatarUrl, // This can be null
       },
       email_confirm: true,
+      app_metadata: { admin_created: true },
     }
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser(userData)
@@ -133,8 +136,8 @@ export async function createUser(state: ActionState, formData: FormData): Promis
       return { error: error.message }
     }
 
-    // The trigger only copies full_name — update the profile with all other fields
-    const { error: profileError } = await supabaseAdmin
+    // Keep the profile details in sync with the administrator's form.
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .update({
         department: formData.get("department") as string,
@@ -145,10 +148,21 @@ export async function createUser(state: ActionState, formData: FormData): Promis
         avatar_url: avatarUrl,
       })
       .eq('id', userId)
+      .select('is_active')
+      .single()
 
-    if (profileError) {
+    if (profileError || !profile?.is_active) {
       console.error("Error updating profile after creation:", profileError)
-      // User was created but profile update failed — not critical, log and continue
+      return { error: "Compte créé, mais son activation a échoué. Contactez un administrateur." }
+    }
+
+    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(userId)
+    const user = authData.user
+    const ban = user && 'banned_until' in user ? user.banned_until : null
+    const bannedUntil = typeof ban === 'string' ? Date.parse(ban) : null
+    if (authError || !user || (bannedUntil !== null && (!Number.isFinite(bannedUntil) || bannedUntil > Date.now()))) {
+      console.error("Error checking created Auth account:", authError)
+      return { error: "Compte créé, mais son activation Auth n’a pas pu être vérifiée." }
     }
 
     console.log("User created successfully:", data)
@@ -319,7 +333,7 @@ export async function getUserForPasswordReset(userId: string) {
 export async function updateUser(userId: string, formData: FormData): Promise<ActionState> {
   try {
     const actor = await getCurrentUserProfile()
-    if (actor?.role !== "admin") return { error: "Seul un administrateur peut modifier un utilisateur." }
+    if (actor?.role !== "admin" || !actor.is_active) return { error: "Seul un administrateur peut modifier un utilisateur." }
     const fullName = formData.get("full_name") as string
     const department = formData.get("department") as string
     const subsidiary = formData.get("subsidiary") as string
@@ -349,6 +363,7 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
       .from('profiles')
       .update(updateData)
       .eq('id', userId)
+      .eq('account_status', 'approved')
       .select()
       .single()
 
@@ -371,6 +386,8 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
  */
 export async function setUserActiveState(userId: string, isActive: boolean): Promise<ActionState> {
   try {
+    const actor = await getCurrentUserProfile()
+    if (actor?.role !== "admin" || !actor.is_active) return { error: "Seul un administrateur peut modifier le statut d’un utilisateur." }
     const { data: updatedProfile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .update({
@@ -378,6 +395,7 @@ export async function setUserActiveState(userId: string, isActive: boolean): Pro
         updated_at: new Date().toISOString(),
       })
       .eq('id', userId)
+      .eq('account_status', 'approved')
       .select('id, email, full_name, department, subsidiary, job_title, phone_number, role, is_active, updated_at, avatar_url')
       .single()
 
@@ -393,4 +411,49 @@ export async function setUserActiveState(userId: string, isActive: boolean): Pro
     console.error("Error in setUserActiveState:", error)
     return { error: "Failed to update user status" }
   }
+}
+
+export async function decideRegistration(userId: string, decision: 'approved' | 'rejected'): Promise<ActionState> {
+  const actor = await getCurrentUserProfile()
+  if (actor?.role !== 'admin' || !actor.is_active) return { error: 'Seul un administrateur actif peut traiter une demande.' }
+  if (actor.id === userId) return { error: 'Vous ne pouvez pas traiter votre propre demande.' }
+  if (decision !== 'approved' && decision !== 'rejected') return { error: 'Décision invalide.' }
+
+  const { data: profile, error: lookupError } = await supabaseAdmin
+    .from('profiles').select('email').eq('id', userId).eq('account_status', 'pending').maybeSingle()
+  if (lookupError || !profile) {
+    if (lookupError) console.error('Registration lookup failed:', lookupError)
+    return { error: 'Demande introuvable ou déjà traitée.' }
+  }
+  if (decision === 'approved' && !isProfessionalEmail(profile.email)) {
+    return { error: 'Cette adresse ne correspond pas au domaine professionnel autorisé.' }
+  }
+  const { error } = await supabaseAdmin.from('profiles')
+    .update({ account_status: decision, is_active: decision === 'approved' })
+    .eq('id', userId).eq('account_status', 'pending').eq('email', profile.email).select('id').single()
+  if (error) {
+    console.error('Registration decision failed:', error)
+    if (error.message.includes('registration_has_sessions')) {
+      return { error: 'Cette demande possède des sessions existantes. Contactez le responsable Supabase avant de la traiter.' }
+    }
+    return { error: 'Impossible de traiter la demande. Vérifiez le compte et réessayez.' }
+  }
+  revalidatePath('/dashboard/users')
+  if (decision === 'approved') {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL
+    if (!siteUrl) {
+      console.error('Missing site URL for registration activation')
+      return { success: true, warning: 'Compte validé, mais lien non envoyé : URL du site non configurée.' }
+    }
+    try {
+      const { error: emailError } = await supabaseAdmin.auth.resetPasswordForEmail(profile.email, {
+        redirectTo: `${siteUrl.replace(/\/+$/, '')}/auth/confirm`,
+      })
+      if (emailError) throw emailError
+    } catch (emailError) {
+      console.error('Registration activation email failed:', emailError)
+      return { success: true, warning: 'Compte validé, mais le lien n’a pas été envoyé. Renvoyez le lien de réinitialisation.' }
+    }
+  }
+  return { success: true }
 }
