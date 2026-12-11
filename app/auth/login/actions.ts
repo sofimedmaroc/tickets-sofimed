@@ -13,7 +13,7 @@ export async function signup(formData: FormData) {
 
   if (name.length < 3 || name.length > 200) return { error: 'Veuillez saisir votre nom complet.' }
   if (!isProfessionalEmail(email)) {
-    return { error: 'Veuillez utiliser une adresse professionnelle SOFIMED valide.' }
+    return { error: 'Veuillez utiliser une adresse professionnelle autorisée.' }
   }
   if (typeof password !== 'string' || password.length < 8) return { error: 'Le mot de passe doit contenir au moins 8 caractères.' }
   if (password !== confirmation) return { error: 'Les mots de passe ne correspondent pas.' }

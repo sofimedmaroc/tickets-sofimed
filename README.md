@@ -64,7 +64,7 @@ Pour les courriels de statut, configurer également dans les secrets de la fonct
 
 ## Inscription
 
-L’inscription accepte les adresses `sofimedmaroc.com` et ses sous-domaines. Les demandes apparaissent en attente dans la gestion des utilisateurs ; un administrateur actif peut les valider ou les refuser.
+L’inscription accepte les adresses `sofimedmaroc.com`, `jensenpompes.com`, `petronaco.com`, `sofimedfreezone.com` et leurs sous-domaines. Les demandes apparaissent en attente dans la gestion des utilisateurs ; un administrateur actif peut les valider ou les refuser.
 
 Avant déploiement, désactiver les inscriptions publiques dans Supabase Auth et suivre la procédure ci-dessous. La migration corrigée doit encore être testée sur une instance Supabase distincte avant application en production. Si des clés étrangères existent sur le département ou la filiale des profils, vérifier que les valeurs « Non affecté » et « Non affectée » sont autorisées. Ne pas réactiver les inscriptions publiques directes : les demandes passent par l’application.
 
