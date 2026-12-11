@@ -165,13 +165,16 @@ export async function updateStockCategory(categoryId: string, formData: FormData
       return { error: "User not authenticated" }
     }
 
-    const name = formData.get('name') as string
+    const name = (formData.get('name') as string | null)?.trim()
     const description = formData.get('description') as string
     const icon = formData.get('icon') as string
-    const is_active = formData.get('is_active') === 'true'
+    const status = formData.get('is_active')
 
     if (!name) {
-      return { error: "Name is required" }
+      return { error: "Le nom de la catégorie est obligatoire." }
+    }
+    if (status !== 'true' && status !== 'false') {
+      return { error: "Le statut de la catégorie est invalide." }
     }
 
     const { data, error } = await supabaseAdmin
@@ -180,7 +183,7 @@ export async function updateStockCategory(categoryId: string, formData: FormData
         name,
         description,
         icon,
-        is_active
+        is_active: status === 'true'
       })
       .eq('id', categoryId)
       .select()
@@ -220,17 +223,25 @@ export async function deleteStockCategory(categoryId: string): Promise<ActionSta
     }
 
     if (models && models.length > 0) {
-      return { error: "Cannot delete category that is being used by stock models" }
+      return { error: "Impossible de supprimer cette catégorie : elle est utilisée par des modèles de stock." }
     }
 
-    const { error } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from('stock_categories')
       .delete()
       .eq('id', categoryId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       console.error("Error deleting stock category:", error)
+      if (error.code === '23503') {
+        return { error: "Impossible de supprimer cette catégorie : elle est utilisée par des modèles de stock." }
+      }
       return { error: error.message }
+    }
+    if (!data) {
+      return { error: "Cette catégorie n'existe plus." }
     }
 
     revalidatePath('/dashboard/stock/categories')

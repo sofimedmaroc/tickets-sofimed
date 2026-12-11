@@ -48,10 +48,12 @@ import {
     useReactTable,
     VisibilityState,
 } from "@tanstack/react-table"
-import { toast } from "sonner"
+import toast from "react-hot-toast"
+import { useRouter } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
 import { CategoryCreateDialog } from "./category-create-dialog"
+import { deleteStockCategory, updateStockCategory } from "../_actions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -61,7 +63,6 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
     DialogBody,
 } from "@/components/ui/dialog"
 import {
@@ -74,6 +75,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
     Select,
     SelectContent,
@@ -122,7 +124,10 @@ function DragHandle({ id }: { id: string }) {
     )
 }
 
-const columns: ColumnDef<StockCategory>[] = [
+const createColumns = (
+    onEdit: (category: StockCategory) => void,
+    onDelete: (category: StockCategory) => void,
+): ColumnDef<StockCategory>[] => [
     {
         id: "select",
         header: ({ table }) => (
@@ -230,25 +235,14 @@ const columns: ColumnDef<StockCategory>[] = [
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem asChild>
-                            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
-                                <IconEdit className="h-3 w-3 mr-1" />
-                                Modifier
-                            </Button>
+                        <DropdownMenuItem onSelect={() => onEdit(category)}>
+                            <IconEdit className="h-4 w-4 mr-2" />
+                            Modifier
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className="text-red-600 focus:text-red-600"
-                            onClick={() => {
-                                toast.promise(
-                                    new Promise((resolve) => setTimeout(resolve, 1000)),
-                                    {
-                                        loading: `Suppression de ${category.name}...`,
-                                        success: "Catégorie supprimée avec succès",
-                                        error: "Échec de la suppression de la catégorie",
-                                    }
-                                )
-                            }}
+                            onSelect={() => onDelete(category)}
                         >
                             <IconTrash className="h-4 w-4 mr-2" />
                             Supprimer
@@ -292,7 +286,11 @@ export function CategoriesDataTable({
     data: StockCategory[]
     readOnly?: boolean
 }) {
+    const router = useRouter()
     const [data, setData] = React.useState(() => initialData)
+    const [editingCategory, setEditingCategory] = React.useState<StockCategory | null>(null)
+    const [deletingCategory, setDeletingCategory] = React.useState<StockCategory | null>(null)
+    const [isSaving, setIsSaving] = React.useState(false)
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -301,6 +299,10 @@ export function CategoriesDataTable({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    React.useEffect(() => {
+        setData(initialData)
+    }, [initialData])
 
     const sortableId = React.useId()
     const sensors = useSensors(
@@ -315,9 +317,60 @@ export function CategoriesDataTable({
     )
 
     const activeColumns = React.useMemo(
-        () => readOnly ? columns.filter(col => col.id !== 'actions') : columns,
+        () => {
+            const columns = createColumns(setEditingCategory, setDeletingCategory)
+            return readOnly ? columns.filter(col => col.id !== 'actions') : columns
+        },
         [readOnly]
     )
+
+    async function handleEdit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (!editingCategory || isSaving) return
+
+        const formData = new FormData(event.currentTarget)
+        setIsSaving(true)
+        try {
+            const result = await updateStockCategory(editingCategory.id, formData)
+            if (!result?.success || !result.data) {
+                toast.error(result?.error || "Impossible de modifier la catégorie.")
+                return
+            }
+            setData(current => current.map(category =>
+                category.id === editingCategory.id ? { ...category, ...result.data } : category
+            ))
+            setEditingCategory(null)
+            toast.success("Catégorie modifiée avec succès.")
+            router.refresh()
+        } catch (error) {
+            console.error("Error updating category:", error)
+            toast.error("Impossible de modifier la catégorie.")
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    async function handleDelete() {
+        if (!deletingCategory || isSaving) return
+
+        setIsSaving(true)
+        try {
+            const result = await deleteStockCategory(deletingCategory.id)
+            if (!result?.success) {
+                toast.error(result?.error || "Impossible de supprimer la catégorie.")
+                return
+            }
+            setData(current => current.filter(category => category.id !== deletingCategory.id))
+            setDeletingCategory(null)
+            toast.success("Catégorie supprimée avec succès.")
+            router.refresh()
+        } catch (error) {
+            console.error("Error deleting category:", error)
+            toast.error("Impossible de supprimer la catégorie.")
+        } finally {
+            setIsSaving(false)
+        }
+    }
 
     const table = useReactTable({
         data,
@@ -357,6 +410,71 @@ export function CategoriesDataTable({
 
     return (
         <div className="w-full space-y-4 ">
+            <Dialog open={!!editingCategory} onOpenChange={(open) => {
+                if (!open && !isSaving) setEditingCategory(null)
+            }}>
+                {editingCategory && (
+                    <DialogContent showCloseButton={!isSaving}>
+                        <DialogHeader>
+                            <DialogTitle>Modifier la catégorie</DialogTitle>
+                            <DialogDescription>Modifiez les informations de la catégorie.</DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleEdit}>
+                            <DialogBody className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-category-name">Nom *</Label>
+                                    <Input id="edit-category-name" name="name" defaultValue={editingCategory.name} required disabled={isSaving} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-category-description">Description</Label>
+                                    <Textarea id="edit-category-description" name="description" defaultValue={editingCategory.description ?? ""} disabled={isSaving} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-category-icon">Icône</Label>
+                                    <Input id="edit-category-icon" name="icon" defaultValue={editingCategory.icon ?? ""} disabled={isSaving} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit-category-status">Statut</Label>
+                                    <Select name="is_active" defaultValue={String(editingCategory.is_active)} disabled={isSaving}>
+                                        <SelectTrigger id="edit-category-status">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="true">Actif</SelectItem>
+                                            <SelectItem value="false">Inactif</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </DialogBody>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setEditingCategory(null)} disabled={isSaving}>Annuler</Button>
+                                <Button type="submit" disabled={isSaving}>{isSaving ? "Enregistrement..." : "Enregistrer"}</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                )}
+            </Dialog>
+            <Dialog open={!!deletingCategory} onOpenChange={(open) => {
+                if (!open && !isSaving) setDeletingCategory(null)
+            }}>
+                {deletingCategory && (
+                    <DialogContent showCloseButton={!isSaving}>
+                        <DialogHeader>
+                            <DialogTitle>Supprimer la catégorie</DialogTitle>
+                            <DialogDescription>
+                                Supprimer « {deletingCategory.name} » ? Cette action est irréversible.
+                                Les catégories liées à des modèles ne peuvent pas être supprimées.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button variant="outline" onClick={() => setDeletingCategory(null)} disabled={isSaving}>Annuler</Button>
+                            <Button variant="destructive" onClick={handleDelete} disabled={isSaving}>
+                                {isSaving ? "Suppression..." : "Supprimer"}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                )}
+            </Dialog>
             {/* Header Controls */}
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-2">

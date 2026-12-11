@@ -93,7 +93,6 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
 import { sendPasswordResetForUser, updateUser, setUserActiveState, decideRegistration } from "@/app/dashboard/users/_actions"
-import { Switch } from "@/components/ui/switch"
 
 // User type definition
 export interface User {
@@ -643,7 +642,7 @@ export function UsersDataTable({
     pageIndex: 0,
     pageSize: 10,
   })
-  const [showInactive, setShowInactive] = React.useState(false)
+  const [statusFilter, setStatusFilter] = React.useState("default")
 
   const sortableId = React.useId()
   const sensors = useSensors(
@@ -653,8 +652,19 @@ export function UsersDataTable({
   )
 
   const visibleUsers = React.useMemo(
-    () => (showInactive ? users : users.filter(user => user.is_active || user.account_status === 'pending')),
-    [users, showInactive]
+    () => users.filter(user => {
+      switch (statusFilter) {
+        case "active":
+          return user.account_status === 'approved' && user.is_active
+        case "inactive":
+          return user.account_status === 'approved' && !user.is_active
+        case "all":
+          return true
+        default:
+          return user.is_active || user.account_status === 'pending'
+      }
+    }),
+    [users, statusFilter]
   )
 
   const dataIds = React.useMemo<UniqueIdentifier[]>(
@@ -726,12 +736,20 @@ export function UsersDataTable({
             }
             className="max-w-sm h-9"
           />
-          <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5">
-            <Switch id="toggle-inactive" checked={showInactive} onCheckedChange={setShowInactive} />
-            <Label htmlFor="toggle-inactive" className="text-sm text-muted-foreground">
-              Afficher les utilisateurs désactivés
-            </Label>
-          </div>
+          <Select value={statusFilter} onValueChange={(value) => {
+            setStatusFilter(value)
+            setPagination(prev => ({ ...prev, pageIndex: 0 }))
+          }}>
+            <SelectTrigger aria-label="Filtrer par statut" className="h-9 w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Actifs et en attente</SelectItem>
+              <SelectItem value="active">Actifs</SelectItem>
+              <SelectItem value="inactive">Désactivés</SelectItem>
+              <SelectItem value="all">Tous les utilisateurs</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-center gap-2">
           <DropdownMenu>

@@ -1,9 +1,8 @@
 import React, { Suspense } from "react"
 import { Metadata } from 'next'
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Package, Users, DollarSign, Smartphone } from "lucide-react"
+import { Package, Users, DollarSign, Smartphone } from "lucide-react"
 import { getStockCategoriesWithStats, getCategoryStatistics } from './_actions'
 import { Separator } from "@/components/ui/separator"
 import { CategoriesDataTable } from "./_components/categories-table"
@@ -132,26 +131,6 @@ async function CategoriesStats() {
 // Categories table component
 async function CategoriesTable({ readOnly }: { readOnly: boolean }) {
   const categories = await getStockCategoriesWithStats()
-
-  if (categories.length === 0) {
-    return (
-      <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
-        <Package className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucune catégorie</h3>
-        <p className="mt-1 text-sm text-gray-500">
-          Commencez par créer votre première catégorie.
-        </p>
-        {!readOnly && (
-          <div className="mt-6">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Ajouter une Catégorie
-            </Button>
-          </div>
-        )}
-      </div>
-    )
-  }
 
   return (
     <CategoriesDataTable data={categories} readOnly={readOnly} />
