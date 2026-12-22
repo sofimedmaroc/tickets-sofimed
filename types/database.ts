@@ -38,6 +38,41 @@ export interface Database {
         Insert: SubsidiaryInsert
         Update: SubsidiaryUpdate
       }
+      stock_categories: {
+        Row: StockCategory
+        Insert: StockCategoryInsert
+        Update: StockCategoryUpdate
+      }
+      stock_models: {
+        Row: StockModel
+        Insert: StockModelInsert
+        Update: StockModelUpdate
+      }
+      stock_equipments: {
+        Row: StockEquipment
+        Insert: StockEquipmentInsert
+        Update: StockEquipmentUpdate
+      }
+      stock_assignments: {
+        Row: StockAssignment
+        Insert: StockAssignmentInsert
+        Update: StockAssignmentUpdate
+      }
+      stock_movements: {
+        Row: StockMovement
+        Insert: StockMovementInsert
+        Update: never
+      }
+      stock_logs: {
+        Row: StockLog
+        Insert: StockLogInsert
+        Update: never
+      }
+      stock_migration_map: {
+        Row: StockMigrationMap
+        Insert: StockMigrationMapInsert
+        Update: StockMigrationMapUpdate
+      }
     }
     Views: {
       ticket_chat_list: {
@@ -58,6 +93,82 @@ export interface Database {
         Args: Record<string, never>
         Returns: boolean
       }
+      create_stock_equipment: {
+        Args: {
+          p_model_id: string
+          p_equipment_number?: string | null
+          p_serial_number?: string | null
+          p_imei_1?: string | null
+          p_imei_2?: string | null
+          p_ip_address?: string | null
+          p_asset_condition?: string | null
+          p_operational_status?: string
+          p_presence_confirmed?: boolean | null
+          p_serial_verified?: boolean
+          p_subsidiary_id?: string | null
+          p_location?: string | null
+          p_acquisition_date?: string | null
+          p_comment?: string | null
+          p_actor_id?: string | null
+        }
+        Returns: string
+      }
+      assign_stock_equipment: {
+        Args: {
+          p_equipment_id: string
+          p_collaborator_id: string
+          p_subsidiary_id: string
+          p_location?: string | null
+          p_comment?: string | null
+          p_assigned_at?: string
+          p_actor_id?: string | null
+        }
+        Returns: string
+      }
+      update_stock_equipment: {
+        Args: {
+          p_equipment_id: string
+          p_equipment_number?: string | null
+          p_serial_number?: string | null
+          p_imei_1?: string | null
+          p_imei_2?: string | null
+          p_ip_address?: string | null
+          p_asset_condition?: string | null
+          p_operational_status?: string | null
+          p_presence_confirmed?: boolean | null
+          p_serial_verified?: boolean | null
+          p_subsidiary_id?: string | null
+          p_location?: string | null
+          p_acquisition_date?: string | null
+          p_comment?: string | null
+          p_actor_id?: string | null
+        }
+        Returns: string
+      }
+      return_stock_equipment: {
+        Args: {
+          p_assignment_id: string
+          p_return_condition: string
+          p_new_status: string
+          p_location?: string | null
+          p_comment?: string | null
+          p_returned_at?: string
+          p_actor_id?: string | null
+        }
+        Returns: string
+      }
+      reassign_stock_equipment: {
+        Args: {
+          p_assignment_id: string
+          p_new_collaborator_id: string
+          p_new_subsidiary_id: string
+          p_location?: string | null
+          p_comment?: string | null
+          p_reassigned_at?: string
+          p_actor_id?: string | null
+        }
+        Returns: string
+      }
     }
   }
 }
@@ -73,7 +184,7 @@ export interface Profile {
   subsidiary: string
   job_title?: string
   phone_number?: string
-  role: 'user' | 'agent' | 'admin'
+  role: 'user' | 'agent' | 'admin' | 'manager'
   is_active: boolean
   account_status: 'pending' | 'approved' | 'rejected'
   created_at: string
@@ -90,7 +201,7 @@ export interface ProfileInsert {
   subsidiary: string
   job_title?: string
   phone_number?: string
-  role?: 'user' | 'agent' | 'admin'
+  role?: 'user' | 'agent' | 'admin' | 'manager'
   is_active?: boolean
   account_status?: 'pending' | 'approved' | 'rejected'
 }
@@ -104,7 +215,7 @@ export interface ProfileUpdate {
   subsidiary?: string
   job_title?: string
   phone_number?: string
-  role?: 'user' | 'agent' | 'admin'
+  role?: 'user' | 'agent' | 'admin' | 'manager'
   is_active?: boolean
   account_status?: 'pending' | 'approved' | 'rejected'
 }
@@ -143,6 +254,211 @@ export interface SubsidiaryUpdate {
   name?: string
   image?: string
 }
+
+export interface StockCategory {
+  id: string
+  name: string
+  description: string | null
+  icon: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type StockCategoryInsert = Omit<StockCategory, "id" | "created_at" | "updated_at"> & {
+  id?: string
+  is_active?: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export type StockCategoryUpdate = Partial<StockCategoryInsert>
+
+export interface StockModel {
+  id: string
+  model_number: string
+  old_id: number | null
+  old_user_id: number | null
+  name: string
+  description: string | null
+  characteristics: string | null
+  category_id: string
+  brand: string
+  model: string
+  specifications: Record<string, unknown> | null
+  purchase_price: number | null
+  sell_price: number | null
+  is_active: boolean
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type StockModelInsert = Omit<StockModel, "id" | "model_number" | "created_at" | "updated_at"> & {
+  id?: string
+  model_number?: string
+  old_id?: number | null
+  old_user_id?: number | null
+  is_active?: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export type StockModelUpdate = Partial<StockModelInsert>
+
+export interface StockEquipment {
+  id: string
+  model_id: string
+  equipment_number: string | null
+  serial_number: string | null
+  imei_1: string | null
+  imei_2: string | null
+  ip_address: string | null
+  asset_condition: StockAssetCondition | null
+  operational_status: StockOperationalStatus
+  presence_confirmed: boolean | null
+  serial_verified: boolean
+  reconciliation_status: StockReconciliationStatus
+  subsidiary_id: string | null
+  location: string | null
+  acquisition_date: string | null
+  deactivated_at: string | null
+  legacy_model_id: string | null
+  legacy_assignment_id: string | null
+  legacy_old_id: number | null
+  legacy_data: Record<string, unknown>
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type StockEquipmentInsert = Omit<StockEquipment, "id" | "created_at" | "updated_at"> & {
+  id?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export type StockEquipmentUpdate = Partial<StockEquipmentInsert>
+export type StockAssetCondition = "new" | "excellent" | "good" | "fair" | "poor" | "broken"
+export type StockOperationalStatus =
+  | "unconfirmed"
+  | "available"
+  | "assigned"
+  | "maintenance"
+  | "out_of_service"
+  | "retired"
+  | "lost"
+export type StockReconciliationStatus = "unresolved" | "candidate" | "confirmed" | "rejected"
+
+export interface StockAssignment {
+  id: string
+  assignment_number: string
+  stock_model_id: string
+  user_id: string
+  serial_number: string | null
+  imei_1: string | null
+  imei_2: string | null
+  ip_address: string | null
+  condition: StockAssetCondition | string
+  status: string
+  assigned_date: string
+  returned_date: string | null
+  notes: string | null
+  department: string | null
+  subsidiary: string | null
+  created_at: string
+  updated_at: string
+  archived_date: string | null
+  archived_by: string | null
+  last_user_id: string | null
+  archive_reason: string | null
+  equipment_id: string | null
+  assigned_at: string | null
+  assigned_by: string | null
+  ended_at: string | null
+  ended_by: string | null
+  end_reason: string | null
+  return_condition: string | null
+  return_comment: string | null
+  legacy_migration_status: string | null
+}
+
+export type StockAssignmentInsert = Omit<StockAssignment, "id" | "assignment_number" | "created_at" | "updated_at"> & {
+  id?: string
+  assignment_number?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export type StockAssignmentUpdate = Partial<StockAssignmentInsert>
+
+export interface StockMovement {
+  id: string
+  equipment_id: string
+  assignment_id: string | null
+  movement_type: string
+  occurred_at: string
+  actor_id: string
+  collaborator_id: string | null
+  from_subsidiary_id: string | null
+  to_subsidiary_id: string | null
+  from_location: string | null
+  to_location: string | null
+  old_status: string | null
+  new_status: string | null
+  comment: string | null
+  legacy_log_id: string | null
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export type StockMovementInsert = Omit<StockMovement, "id" | "created_at"> & {
+  id?: string
+  created_at?: string
+}
+
+export interface StockLog {
+  id: string
+  legacy_log_id: string | null
+  entity_type: string
+  entity_id: string | null
+  action: string
+  actor_id: string
+  old_values: Record<string, unknown> | null
+  new_values: Record<string, unknown> | null
+  changes: Record<string, unknown> | null
+  description: string | null
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export type StockLogInsert = Omit<StockLog, "id" | "created_at"> & {
+  id?: string
+  created_at?: string
+}
+
+export interface StockMigrationMap {
+  id: string
+  source_table: string
+  source_id: string
+  target_table: string
+  target_id: string
+  match_type: string
+  confidence: "high" | "manual" | "ambiguous" | "unresolved"
+  resolution_status: "pending" | "approved" | "rejected"
+  evidence: Record<string, unknown>
+  reviewed_by: string | null
+  reviewed_at: string | null
+  created_at: string
+}
+
+export type StockMigrationMapInsert = Omit<StockMigrationMap, "id" | "created_at"> & {
+  id?: string
+  created_at?: string
+}
+
+export type StockMigrationMapUpdate = Partial<StockMigrationMapInsert>
 
 // Department stats view type
 export interface DepartmentStats {

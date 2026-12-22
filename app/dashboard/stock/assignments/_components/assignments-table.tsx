@@ -105,6 +105,7 @@ export interface StockAssignment {
   model_number: string
   brand: string
   category_name: string
+  category_id?: string | null
   category_icon: string
   full_name: string
   email: string
@@ -497,7 +498,7 @@ const createColumns = (
                             className="flex items-center gap-2 cursor-pointer text-blue-600 focus:text-blue-600 focus:bg-blue-50"
                         >
                             <IconEdit className="h-4 w-4" />
-                            <span>Modifier l'Attribution</span>
+                            <span>Modifier l&apos;Attribution</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         {assignment.status !== 'archived' ? (
@@ -567,7 +568,7 @@ export function AssignmentsDataTable({
     })
     const [selectedCategory, setSelectedCategory] = React.useState<{ id: string | null, name: string | null } | null>(null)
     const [globalFilter, setGlobalFilter] = React.useState("")
-    const [categories, setCategories] = React.useState<any[]>([])
+    const [categories, setCategories] = React.useState<Array<{ id: string; name: string; icon?: string | null }>>([])
     const [statusFilter, setStatusFilter] = React.useState("all")
     const [modifyDialogOpen, setModifyDialogOpen] = React.useState(false)
     const [detailsDialogOpen, setDetailsDialogOpen] = React.useState(false)
@@ -631,11 +632,11 @@ export function AssignmentsDataTable({
         // Apply category filter
         if (selectedCategory?.id || selectedCategory?.name) {
             filtered = filtered.filter(item => {
-                if (selectedCategory?.id && (item as any).category_id) {
-                    return String((item as any).category_id) === String(selectedCategory.id)
+                if (selectedCategory?.id && item.category_id) {
+                    return String(item.category_id) === String(selectedCategory.id)
                 }
-                if (selectedCategory?.name && (item as any).category_name) {
-                    return String((item as any).category_name) === String(selectedCategory.name)
+                if (selectedCategory?.name && item.category_name) {
+                    return String(item.category_name) === String(selectedCategory.name)
                 }
                 return false
             })
@@ -954,18 +955,18 @@ export function AssignmentsDataTable({
                         <DialogHeader>
                             <DialogTitle className="text-red-600 flex items-center gap-2">
                                 <Trash2 className="h-5 w-5" />
-                                Supprimer l'attribution
+                                Supprimer l&apos;attribution
                             </DialogTitle>
                             <DialogDescription asChild>
                                 <div className="space-y-3 pt-2">
-                                    <p className="text-gray-700">Cette action est <span className="font-semibold text-red-600">irréversible</span>. L'attribution sera définitivement supprimée.</p>
+                                    <p className="text-gray-700">Cette action est <span className="font-semibold text-red-600">irréversible</span>. L&apos;attribution sera définitivement supprimée.</p>
                                     <div className="bg-gray-50 p-3 rounded-md border">
                                         <div className="text-sm text-gray-600 space-y-1">
                                             <div className="block"><strong>Équipement :</strong> <span className="font-mono text-red-600">{selectedAssignmentForDelete.model} {selectedAssignmentForDelete.brand}</span></div>
                                             <div className="block"><strong>Utilisateur :</strong> {selectedAssignmentForDelete.full_name}</div>
                                             <div className="block"><strong>Numéro de série :</strong> {selectedAssignmentForDelete.serial_number || 'N/A'}</div>
                                             <div className="block"><strong>Statut :</strong> <span className="font-semibold">{selectedAssignmentForDelete.status}</span></div>
-                                            <div className="block"><strong>Date d'attribution :</strong> {selectedAssignmentForDelete.assigned_date ? new Date(selectedAssignmentForDelete.assigned_date).toLocaleDateString('fr-FR') : 'N/A'}</div>
+                                            <div className="block"><strong>Date d&apos;attribution :</strong> {selectedAssignmentForDelete.assigned_date ? new Date(selectedAssignmentForDelete.assigned_date).toLocaleDateString('fr-FR') : 'N/A'}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1006,4 +1007,4 @@ export function AssignmentsDataTable({
             )}
     </div>
   )
-} 
+}

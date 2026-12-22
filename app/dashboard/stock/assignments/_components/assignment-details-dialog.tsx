@@ -145,7 +145,7 @@ export function AssignmentDetailsDialog({ assignment, isOpen, onClose }: Assignm
         <DialogHeader className="px-6 pt-6">
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5" />
-            Détails de l'Attribution - {assignment.assignment_number}
+            Détails de l&apos;Attribution - {assignment.assignment_number}
           </DialogTitle>
         </DialogHeader>
 
@@ -252,11 +252,11 @@ export function AssignmentDetailsDialog({ assignment, isOpen, onClose }: Assignm
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
               <div className="space-y-2">
                 <div>
-                  <span className="text-sm font-medium text-gray-600">Numéro d'attribution:</span>
+                  <span className="text-sm font-medium text-gray-600">Numéro d&apos;attribution:</span>
                   <p className="text-sm font-mono">{assignment.assignment_number}</p>
                 </div>
                 <div>
-                  <span className="text-sm font-medium text-gray-600">Date d'attribution:</span>
+                  <span className="text-sm font-medium text-gray-600">Date d&apos;attribution:</span>
                   <p className="text-sm">{formatDate(assignment.assigned_date)}</p>
                 </div>
                 {assignment.returned_date && (
@@ -331,8 +331,8 @@ export function AssignmentDetailsDialog({ assignment, isOpen, onClose }: Assignm
                     </Button>
                   </div>
                   <p className="text-xs text-gray-500">
-                    Ce QR code permet à n'importe qui d'accéder aux informations de cet équipement sans connexion.
-                  </p>
+                    Ce QR code permet à n&apos;importe qui d&apos;accéder aux informations de cet équipement sans connexion.
+                       </p>
                 </div>
               </div>
             </div>

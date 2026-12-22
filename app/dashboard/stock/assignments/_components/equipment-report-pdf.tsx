@@ -181,7 +181,7 @@ const EquipmentReportPDF: React.FC<EquipmentReportPDFProps> = ({ data }) => (
         </View>
         <View style={styles.titleSection}>
           <Text style={styles.title}>
-            CONVENTION RELATIVE À L'ÉTAT DES LIEU{'\n'}
+            CONVENTION RELATIVE À L&apos;ÉTAT DES LIEU{'\n'}
             DU MATÉRIEL DE TRAVAIL
           </Text>
         </View>
@@ -351,11 +351,11 @@ const EquipmentReportPDF: React.FC<EquipmentReportPDFProps> = ({ data }) => (
       <View style={styles.signatureSection}>
         <View style={styles.signatureBox}>
           <Text style={styles.bold}>
-            L'<Text style={styles.underline}>employeur</Text>,
+            L&apos;<Text style={styles.underline}>employeur</Text>,
           </Text>
           <Text style={styles.small}>
-            (précédé de la mention manuscrite "lu et approuvé").
-          </Text>
+            (précédé de la mention manuscrite &quot;lu et approuvé&quot;).
+               </Text>
           <View style={styles.signatureLine} />
         </View>
         <View style={styles.signatureBox}>

@@ -201,7 +201,7 @@ export function AssignmentModifyDialog({
       // Close dialog and trigger success callback with updated data
       onClose()
       if (onSuccess && result.data) {
-        onSuccess(result.data)
+        onSuccess(result.data as StockAssignment)
       }
       
     } catch (error) {
@@ -247,9 +247,9 @@ export function AssignmentModifyDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[900px] max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl">Modifier l'Attribution de Stock</DialogTitle>
+          <DialogTitle className="text-xl">Modifier l&apos;Attribution de Stock</DialogTitle>
           <DialogDescription className="text-sm">
-            Modifier les détails de l'attribution de stock pour {assignment.full_name}.
+            Modifier les détails de l&apos;attribution de stock pour {assignment.full_name}.
           </DialogDescription>
         </DialogHeader>
         
@@ -277,7 +277,7 @@ export function AssignmentModifyDialog({
             <div className="space-y-3">
               <div className="text-center">
                 <h3 className="text-base font-semibold">Équipement</h3>
-                <p className="text-xs text-muted-foreground">Informations de l'équipement</p>
+                <p className="text-xs text-muted-foreground">Informations de l&apos;équipement</p>
               </div>
               
               <div className="p-3 border rounded-lg bg-gray-50">
@@ -300,7 +300,7 @@ export function AssignmentModifyDialog({
             <div className="space-y-3">
               <div className="text-center">
                 <h3 className="text-base font-semibold">Utilisateur</h3>
-                <p className="text-xs text-muted-foreground">Modifier l'utilisateur assigné</p>
+                <p className="text-xs text-muted-foreground">Modifier l&apos;utilisateur assigné</p>
               </div>
               
               <div className="space-y-2">
@@ -369,7 +369,7 @@ export function AssignmentModifyDialog({
           {/* Assignment Details */}
           <div className="space-y-3">
             <div className="text-center">
-              <h3 className="text-base font-semibold">Détails de l'Attribution</h3>
+              <h3 className="text-base font-semibold">Détails de l&apos;Attribution</h3>
               <p className="text-xs text-muted-foreground">Modifier les détails spécifiques</p>
             </div>
             
@@ -438,7 +438,7 @@ export function AssignmentModifyDialog({
               <div className="space-y-1">
                 <Label htmlFor="assigned_date" className="flex items-center gap-1 text-sm">
                   <Calendar className="h-3 w-3" />
-                  Date d'Attribution
+                  Date d&apos;Attribution
                 </Label>
                 <Input
                   id="assigned_date"

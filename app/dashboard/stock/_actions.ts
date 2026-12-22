@@ -1,35 +1,18 @@
 "use server"
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { createClient } from "@/utils/supabase/server"
 import { revalidatePath } from "next/cache"
+import { requireStockAdmin } from "@/lib/stock-security"
 
 type ActionState = {
   error?: string
   success?: boolean
-  data?: any
+  data?: unknown
 } | null
 
 /**
  * Helper function to get current authenticated user ID
  */
-async function getCurrentUserId(): Promise<string | null> {
-  try {
-    const supabase = await createClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    
-    if (error || !user) {
-      console.error('Error getting current user:', error)
-      return null
-    }
-    
-    return user.id
-  } catch (error) {
-    console.error('Exception getting current user:', error)
-    return null
-  }
-}
-
 // ===================================================================
 // STOCK MODELS ACTIONS
 // ===================================================================
@@ -140,6 +123,7 @@ export async function getStockModel(modelId: string) {
  */
 export async function createStockModel(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const name = formData.get("name") as string
     const description = formData.get("description") as string
     const categoryId = formData.get("category_id") as string
@@ -161,7 +145,7 @@ export async function createStockModel(state: ActionState, formData: FormData): 
     }
 
     // Build specifications JSONB object
-    const specifications: any = {}
+    const specifications: Record<string, string | undefined> = {}
     if (serialNumber?.trim()) specifications.serial_number = serialNumber.trim()
     if (ipAddress?.trim()) specifications.ip_address = ipAddress.trim()
     if (internalRef?.trim()) specifications.internal_ref = internalRef.trim()
@@ -211,6 +195,7 @@ export async function createStockModel(state: ActionState, formData: FormData): 
  */
 export async function updateStockModel(modelId: string, formData: FormData): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const name = formData.get("name") as string
     const description = formData.get("description") as string
     const categoryId = formData.get("category_id") as string
@@ -232,7 +217,7 @@ export async function updateStockModel(modelId: string, formData: FormData): Pro
     }
 
     // Build specifications JSONB object
-    const specifications: any = {}
+    const specifications: Record<string, string | undefined> = {}
     if (serialNumber?.trim()) specifications.serial_number = serialNumber.trim()
     if (ipAddress?.trim()) specifications.ip_address = ipAddress.trim()
     if (internalRef?.trim()) specifications.internal_ref = internalRef.trim()
@@ -304,14 +289,17 @@ export async function getAssignmentsForStockModel(modelId: string) {
     }
 
     // Flatten the data structure
-    return (assignments || []).map((assignment: any) => ({
+    return (assignments || []).map((assignment) => {
+      const profile = Array.isArray(assignment.profiles) ? assignment.profiles[0] : assignment.profiles
+      return {
       id: assignment.id,
       serial_number: assignment.serial_number,
       status: assignment.status,
       assigned_date: assignment.assigned_date,
-      full_name: assignment.profiles?.full_name || 'N/A',
-      email: assignment.profiles?.email || 'N/A',
-    }))
+      full_name: profile?.full_name || 'N/A',
+      email: profile?.email || 'N/A',
+      }
+    })
   } catch (error) {
     console.error("Error in getAssignmentsForStockModel:", error)
     return []
@@ -322,6 +310,15 @@ export async function getAssignmentsForStockModel(modelId: string) {
  * Delete a stock model
  */
 export async function deleteStockModel(modelId: string): Promise<ActionState> {
+  void modelId
+  try {
+    await requireStockAdmin()
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Accès refusé" }
+  }
+
+  return { error: "La suppression d'un modèle est désactivée. Désactivez-le pour préserver les relations historiques." }
+  /*
   try {
     // Check if model has any assignments
     const { data: assignments, error: checkError } = await supabaseAdmin
@@ -356,6 +353,7 @@ export async function deleteStockModel(modelId: string): Promise<ActionState> {
     console.error("Error in deleteStockModel:", error)
     return { error: "Failed to delete stock model" }
   }
+  */
 }
 
 /**
@@ -363,6 +361,7 @@ export async function deleteStockModel(modelId: string): Promise<ActionState> {
  */
 export async function toggleStockModelStatus(modelId: string): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     // Get current status
     const { data: model, error: fetchError } = await supabaseAdmin
       .from('stock_models')
@@ -428,6 +427,7 @@ export async function getStockCategories() {
  */
 export async function createStockCategory(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const name = formData.get("name") as string
     const description = formData.get("description") as string
     const icon = formData.get("icon") as string
@@ -467,6 +467,7 @@ export async function createStockCategory(state: ActionState, formData: FormData
  */
 export async function toggleStockCategoryStatus(categoryId: string): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     // Get current status
     const { data: category, error: fetchError } = await supabaseAdmin
       .from('stock_categories')
@@ -550,6 +551,12 @@ export async function getUsersForStockModel(modelId: string) {
  * Create a new stock assignment
  */
 export async function createStockAssignment(state: ActionState, formData: FormData): Promise<ActionState> {
+  void state
+  void formData
+  return {
+    error: "Création d'affectation désactivée dans l'ancien flux. Sélectionnez un équipement physique depuis le nouveau module Stock.",
+  }
+  /*
   try {
     const stockModelId = formData.get("stock_model_id") as string
     const userId = formData.get("user_id") as string
@@ -603,14 +610,21 @@ export async function createStockAssignment(state: ActionState, formData: FormDa
     console.error("Error in createStockAssignment:", error)
     return { error: "Failed to create stock assignment" }
   }
+  */
 }
 
 /**
  * Update stock assignment status
  */
 export async function updateStockAssignmentStatus(assignmentId: string, status: string): Promise<ActionState> {
+  void assignmentId
+  void status
+  return {
+    error: "Mise à jour directe d'une affectation désactivée. Utilisez les fonctions de restitution et réaffectation.",
+  }
+  /*
   try {
-    const updateData: any = { status }
+    const updateData: { status: string; returned_date?: string } = { status }
     
     if (status === 'returned') {
       updateData.returned_date = new Date().toISOString().split('T')[0]
@@ -634,6 +648,7 @@ export async function updateStockAssignmentStatus(assignmentId: string, status: 
     console.error("Error in updateStockAssignmentStatus:", error)
     return { error: "Failed to update assignment status" }
   }
+  */
 }
 
 // ===================================================================
@@ -713,7 +728,7 @@ export async function getStockStatistics() {
     const assignedCountByCategory = new Map<string, number>()
     for (const a of assignments || []) {
       if (!a.status || a.status !== 'assigned') continue
-      const cid = modelToCategory.get(a.stock_model_id as any)
+      const cid = modelToCategory.get(String(a.stock_model_id))
       if (!cid) continue
       assignedCountByCategory.set(cid, (assignedCountByCategory.get(cid) || 0) + 1)
     }
@@ -745,4 +760,4 @@ export async function getStockStatistics() {
     console.error("Error in getStockStatistics:", error)
     return { stats: [], totals: {} }
   }
-} 
+}

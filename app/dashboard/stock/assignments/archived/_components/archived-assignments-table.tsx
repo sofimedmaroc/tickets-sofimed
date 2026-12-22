@@ -106,7 +106,7 @@ export interface ArchivedAssignment {
   equipment_model_number: string
   purchase_price: number
   sell_price: number
-  specifications: any
+  specifications: Record<string, unknown>
   
   // Category details
   category_name: string

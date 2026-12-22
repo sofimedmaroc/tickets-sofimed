@@ -133,7 +133,7 @@ export interface StockModel {
     description: string
     category_id: string
     characteristics?: string
-    specifications?: any
+    specifications?: Record<string, unknown>
     subsidiaries?: string[]
     assignment_identifiers?: string[]
     notes?: string | null
@@ -398,7 +398,7 @@ const createColumns = (
         header: "Réf Interne",
         cell: ({ row }) => (
             <span className="text-sm text-muted-foreground font-mono">
-                {row.original.specifications?.internal_ref || "—"}
+                {String(row.original.specifications?.internal_ref || "—")}
             </span>
         ),
     },
@@ -624,7 +624,7 @@ export function StockDataTable({
                 setIsLoadingCategories(true)
                 const cats = await getStockCategories()
                 if (mounted && Array.isArray(cats)) {
-                    setCategories(cats.map((c: any) => ({ id: c.id, name: c.name, icon: c.icon })))
+                    setCategories(cats.map((category) => ({ id: category.id, name: category.name, icon: category.icon })))
                 }
             } catch (e) {
                 // no-op
@@ -1074,7 +1074,7 @@ export function StockDataTable({
                                         </div>
                                     ) : (
                                         <p className="text-sm text-gray-600">
-                                            Ce modèle n'a aucune attribution active. La suppression peut être effectuée.
+                                            Ce modèle n&apos;a aucune attribution active. La suppression peut être effectuée.
                                         </p>
                                     )}
                                 </div>
@@ -1116,4 +1116,4 @@ export function StockDataTable({
             )}
         </div>
     )
-} 
+}

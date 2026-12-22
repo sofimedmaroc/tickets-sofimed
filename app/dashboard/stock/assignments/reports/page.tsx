@@ -80,7 +80,7 @@ async function ReportsStats() {
         <div className="p-6 pt-0">
           <div className="text-2xl font-bold">{stats.total_reports}</div>
           <p className="text-xs text-muted-foreground">
-            Tous les rapports d'équipement
+            Tous les rapports d&apos;équipement
           </p>
         </div>
       </div>
@@ -135,10 +135,10 @@ async function ReportsTable() {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
         <FileText className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun rapport d'équipement</h3>
+        <h3 className="mt-2 text-sm font-medium text-gray-900">Aucun rapport d&apos;équipement</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Les rapports d'équipement apparaîtront ici lorsqu'ils seront créés.
-        </p>
+          Les rapports d&apos;équipement apparaîtront ici lorsqu&apos;ils seront créés.
+             </p>
       </div>
     )
   }
@@ -152,9 +152,9 @@ export default async function ReportsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Rapports d'Équipement</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Rapports d&apos;Équipement</h1>
           <p className="text-muted-foreground">
-            Consulter et gérer les rapports de problèmes d'équipement
+            Consulter et gérer les rapports de problèmes d&apos;équipement
           </p>
         </div>
       </div>

@@ -280,9 +280,9 @@ export function EquipmentReportDialog() {
       
       <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl">Rapport d'État du Matériel</DialogTitle>
+          <DialogTitle className="text-xl">Rapport d&apos;État du Matériel</DialogTitle>
           <DialogDescription className="text-sm">
-            Générer un rapport détaillé sur l'état du matériel de travail
+            Générer un rapport détaillé sur l&apos;état du matériel de travail
           </DialogDescription>
         </DialogHeader>
         
@@ -290,8 +290,8 @@ export function EquipmentReportDialog() {
           {/* User Selection */}
           <div className="space-y-3">
             <div className="text-center">
-              <h3 className="text-base font-semibold">Sélectionner l'Utilisateur</h3>
-              <p className="text-xs text-muted-foreground">Choisir l'utilisateur pour générer le rapport</p>
+              <h3 className="text-base font-semibold">Sélectionner l&apos;Utilisateur</h3>
+              <p className="text-xs text-muted-foreground">Choisir l&apos;utilisateur pour générer le rapport</p>
             </div>
             
             <div className="space-y-2">
@@ -375,8 +375,8 @@ export function EquipmentReportDialog() {
           {selectedUser && (
             <div className="space-y-3">
               <div className="text-center">
-                <h3 className="text-base font-semibold">Sélectionner l'Équipement</h3>
-                <p className="text-xs text-muted-foreground">Choisir l'équipement à évaluer</p>
+                <h3 className="text-base font-semibold">Sélectionner l&apos;Équipement</h3>
+                <p className="text-xs text-muted-foreground">Choisir l&apos;équipement à évaluer</p>
               </div>
               
               <div className="space-y-2">
@@ -443,7 +443,7 @@ export function EquipmentReportDialog() {
             <div className="space-y-4">
               <div className="text-center">
                 <h3 className="text-base font-semibold">Problèmes Détectés</h3>
-                <p className="text-xs text-muted-foreground">Décrire les problèmes observés sur l'équipement</p>
+                <p className="text-xs text-muted-foreground">Décrire les problèmes observés sur l&apos;équipement</p>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

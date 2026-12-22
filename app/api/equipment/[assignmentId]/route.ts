@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { getCurrentUserProfile } from '@/app/dashboard/_actions'
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ assignmentId: string }> }
 ) {
   try {
+    const currentProfile = await getCurrentUserProfile()
+    const canViewSensitiveDetails = currentProfile?.is_active === true &&
+      ['admin', 'manager'].includes(currentProfile.role)
+
     const { assignmentId } = await params
 
     if (!assignmentId) {
@@ -69,57 +74,48 @@ export async function GET(
       return NextResponse.json({ error: 'Assignment details not found' }, { status: 404 })
     }
 
-    // Sanitize the data for public access
+    const maskSerial = (serial: string | null) => {
+      if (!serial) return null
+      const suffix = serial.slice(-4)
+      return `${'*'.repeat(Math.max(0, serial.length - suffix.length))}${suffix}`
+    }
+
     const publicData = {
       id: assignment.id,
       assignment_number: assignment.assignment_number,
+      access_level: canViewSensitiveDetails ? 'internal' : 'public',
       equipment: {
         model: stockModel.model,
         model_number: stockModel.model_number,
         brand: stockModel.brand,
         category_name: stockCategory.name,
         category_icon: stockCategory.icon,
-        serial_number: assignment.serial_number,
-        imei_1: assignment.imei_1,
-        imei_2: assignment.imei_2,
-        ip_address: assignment.ip_address,
+        serial_number: canViewSensitiveDetails ? assignment.serial_number : maskSerial(assignment.serial_number),
+        imei_1: canViewSensitiveDetails ? assignment.imei_1 : null,
+        imei_2: canViewSensitiveDetails ? assignment.imei_2 : null,
+        ip_address: canViewSensitiveDetails ? assignment.ip_address : null,
         condition: assignment.condition,
         status: assignment.status,
-        characteristics: stockModel.characteristics,
-        specifications: stockModel.specifications
+        characteristics: canViewSensitiveDetails ? stockModel.characteristics : null,
+        specifications: canViewSensitiveDetails ? stockModel.specifications : null
       },
-      user: {
+      user: canViewSensitiveDetails ? {
         full_name: profile.full_name,
         email: profile.email,
         role: profile.role,
         department: assignment.department,
         subsidiary: assignment.subsidiary
-      },
+      } : null,
       assignment: {
         assigned_date: assignment.assigned_date,
         returned_date: assignment.returned_date,
-        notes: assignment.notes
+        notes: canViewSensitiveDetails ? assignment.notes : null
       },
       metadata: {
         created_at: assignment.created_at,
         updated_at: assignment.updated_at,
         access_date: new Date().toISOString()
       }
-    }
-
-    // Log the access (optional - for analytics)
-    try {
-      await supabaseAdmin
-        .from('equipment_access_logs')
-        .insert({
-          assignment_id: assignmentId,
-          access_date: new Date().toISOString(),
-          user_agent: request.headers.get('user-agent') || 'Unknown',
-          ip_address: request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'Unknown'
-        })
-    } catch (logError) {
-      // Don't fail the request if logging fails
-      console.error('Error logging access:', logError)
     }
 
     return NextResponse.json(publicData)

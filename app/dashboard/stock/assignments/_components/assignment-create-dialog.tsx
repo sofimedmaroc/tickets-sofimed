@@ -53,7 +53,7 @@ export function AssignmentCreateDialog() {
   const [isLoading, setIsLoading] = useState(false)
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
   const [showDispositionPrompt, setShowDispositionPrompt] = useState(false)
-  const [createdAssignment, setCreatedAssignment] = useState<any>(null)
+  const [createdAssignment, setCreatedAssignment] = useState(false)
   const [stockModels, setStockModels] = useState<StockModel[]>([])
   const [selectedStockModel, setSelectedStockModel] = useState<string>("")
   const [stockModelQuery, setStockModelQuery] = useState("")
@@ -251,7 +251,7 @@ export function AssignmentCreateDialog() {
       toast.success('Attribution de stock créée avec succès! 🎉', { id: loadingToast })
       
       // Store the created assignment and show disposition prompt
-      setCreatedAssignment(result)
+      setCreatedAssignment(true)
       setShowDispositionPrompt(true)
       setIsLoading(false)
       
@@ -273,7 +273,7 @@ export function AssignmentCreateDialog() {
     setSearchQuery("")
     setSearchResults([])
     setShowDispositionPrompt(false)
-    setCreatedAssignment(null)
+    setCreatedAssignment(false)
     setFormData({
       serial_number: '',
       imei_1: '',
@@ -335,7 +335,7 @@ export function AssignmentCreateDialog() {
           <DialogHeader>
             <DialogTitle className="text-xl">Attribution Créée avec Succès! 🎉</DialogTitle>
             <DialogDescription className="text-sm">
-              L'attribution de stock a été créée avec succès. Voulez-vous télécharger le document de disposition?
+              L&apos;attribution de stock a été créée avec succès. Voulez-vous télécharger le document de disposition?
             </DialogDescription>
           </DialogHeader>
           
@@ -346,14 +346,14 @@ export function AssignmentCreateDialog() {
                 <div>
                   <div className="font-medium">Attribution Confirmée</div>
                   <div className="text-sm text-green-700">
-                    L'équipement a été assigné avec succès à l'utilisateur.
+                    L&apos;équipement a été assigné avec succès à l&apos;utilisateur.
                   </div>
                 </div>
               </div>
             </div>
             
             <div className="text-sm text-muted-foreground">
-              Le document de disposition est un accord formel entre l'employeur et l'employé concernant la mise à disposition du matériel de travail.
+              Le document de disposition est un accord formel entre l&apos;employeur et l&apos;employé concernant la mise à disposition du matériel de travail.
             </div>
           </DialogBody>
 
@@ -416,7 +416,7 @@ export function AssignmentCreateDialog() {
             {/* Stock Model Selection */}
             <div className="space-y-3">
               <div className="text-center">
-                <h3 className="text-base font-semibold">Sélectionner l'Équipement</h3>
+                <h3 className="text-base font-semibold">Sélectionner l&apos;Équipement</h3>
                 <p className="text-xs text-muted-foreground">Choisir le modèle de stock à attribuer</p>
               </div>
               
@@ -518,8 +518,8 @@ export function AssignmentCreateDialog() {
             {/* User Selection */}
             <div className="space-y-3">
               <div className="text-center">
-                <h3 className="text-base font-semibold">Sélectionner l'Utilisateur</h3>
-                <p className="text-xs text-muted-foreground">Choisir l'utilisateur à qui attribuer l'équipement</p>
+                <h3 className="text-base font-semibold">Sélectionner l&apos;Utilisateur</h3>
+                <p className="text-xs text-muted-foreground">Choisir l&apos;utilisateur à qui attribuer l&apos;équipement</p>
               </div>
               
               <div className="space-y-2">
@@ -604,7 +604,7 @@ export function AssignmentCreateDialog() {
           {/* Step 3: Assignment Details */}
           <div className="space-y-3">
             <div className="text-center">
-              <h3 className="text-base font-semibold">Détails de l'Attribution</h3>
+              <h3 className="text-base font-semibold">Détails de l&apos;Attribution</h3>
               <p className="text-xs text-muted-foreground">Fournir des détails spécifiques pour cette attribution</p>
             </div>
             
@@ -738,4 +738,4 @@ export function AssignmentCreateDialog() {
       </DialogContent>
     </Dialog>
   )
-} 
+}

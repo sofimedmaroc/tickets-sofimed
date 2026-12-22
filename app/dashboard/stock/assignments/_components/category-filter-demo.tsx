@@ -14,14 +14,19 @@ interface CategoryFilterDemoProps {
 }
 
 export function CategoryFilterDemo({ onCategoryChange, selectedCategoryId }: CategoryFilterDemoProps) {
-  const [categories, setCategories] = React.useState<any[]>([])
+  const [categories, setCategories] = React.useState<Array<{ id: string; name: string; icon?: string; is_active: boolean }>>([])
   const [loading, setLoading] = React.useState(true)
 
   React.useEffect(() => {
     async function loadCategories() {
       try {
         const cats = await getStockCategories()
-        setCategories(cats)
+        setCategories(cats.map((category) => ({
+          id: category.id,
+          name: category.name,
+          icon: category.icon ?? undefined,
+          is_active: category.is_active,
+        })))
       } catch (error) {
         console.error("Failed to load categories:", error)
       } finally {

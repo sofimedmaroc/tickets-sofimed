@@ -40,7 +40,6 @@ import {
   X 
 } from "lucide-react"
 import { updateStockModel, getStockCategories } from "../_actions"
-import { StockModel } from "./stock-table"
 import { isPhoneCategoryName } from "./stock-category-utils"
 
 interface StockCategory {
@@ -50,7 +49,18 @@ interface StockCategory {
 }
 
 interface StockEditDialogProps {
-  model: StockModel
+  model: {
+    id: string
+    name: string
+    category_id: string
+    model: string
+    brand: string
+    characteristics?: string | null
+    purchase_price: number | null
+    sell_price: number | null
+    description: string | null
+    specifications?: Record<string, unknown> | null
+  }
   onSuccess?: () => void
 }
 
@@ -100,19 +110,21 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
 
   const populateFormData = () => {
     // Extract data from specifications JSONB field
-    const specs = model.specifications as any || {}
+    const specs = (model.specifications && typeof model.specifications === "object"
+      ? model.specifications
+      : {}) as Record<string, unknown>
     
     setFormData(prev => ({
       ...prev,
-      serial_number: specs.serial_number || '',
-      ip_address: specs.ip_address || '',
-      internal_ref: specs.internal_ref || '',
-      purchase_date: specs.purchase_date || '',
-      service_date: specs.service_date || '',
-      warranty: specs.warranty || '',
-      condition: specs.condition || '',
-      imei_1: specs.imei_1 || '',
-      imei_2: specs.imei_2 || ''
+      serial_number: String(specs.serial_number || ''),
+      ip_address: String(specs.ip_address || ''),
+      internal_ref: String(specs.internal_ref || ''),
+      purchase_date: String(specs.purchase_date || ''),
+      service_date: String(specs.service_date || ''),
+      warranty: String(specs.warranty || ''),
+      condition: String(specs.condition || ''),
+      imei_1: String(specs.imei_1 || ''),
+      imei_2: String(specs.imei_2 || '')
     }))
   }
 
@@ -235,7 +247,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
         <DialogHeader>
           <DialogTitle>Modifier Modèle de Stock</DialogTitle>
           <DialogDescription>
-            Modifier les informations du modèle "{model.name}".
+            Modifier les informations du modèle &quot;{model.name}&quot;.
           </DialogDescription>
         </DialogHeader>
         
@@ -482,7 +494,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
             <div className="space-y-4">
               <div className="text-center mb-6">
                 <h3 className="text-lg font-semibold">Dates et Statut</h3>
-                <p className="text-sm text-muted-foreground">Modifiez les dates importantes et l'état du matériel</p>
+                <p className="text-sm text-muted-foreground">Modifiez les dates importantes et l&apos;état du matériel</p>
               </div>
               
               <div className="space-y-4">
@@ -490,7 +502,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
                   <div className="space-y-2">
                     <Label htmlFor="purchase_date" className="flex items-center gap-2">
                       <Calendar className="h-4 w-4" />
-                      Date d'Achat
+                      Date d&apos;Achat
                     </Label>
                     <Input
                       id="purchase_date"
@@ -560,7 +572,7 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
                   <div className="space-y-2">
                     <Label htmlFor="purchase_price" className="flex items-center gap-2">
                       <DollarSign className="h-4 w-4" />
-                      Prix d'Achat
+                      Prix d&apos;Achat
                     </Label>
                     <Input
                       id="purchase_price"

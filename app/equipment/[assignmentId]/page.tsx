@@ -11,13 +11,14 @@ import { notFound } from 'next/navigation'
 interface EquipmentData {
   id: string
   assignment_number: string
+  access_level: "public" | "internal"
   equipment: {
     model: string
     model_number: string
     brand: string
     category_name: string
     category_icon: string
-    serial_number: string
+    serial_number: string | null
     imei_1?: string
     imei_2?: string
     ip_address?: string
@@ -32,7 +33,7 @@ interface EquipmentData {
     role: string
     department: string
     subsidiary: string
-  }
+  } | null
   assignment: {
     assigned_date: string
     returned_date?: string
@@ -129,24 +130,12 @@ export default function PublicEquipmentPage({
   const [equipmentData, setEquipmentData] = useState<EquipmentData | null>(null)
   const [loading, setLoading] = useState(true)
   const [showFullIMEI, setShowFullIMEI] = useState(false)
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
 
   React.useEffect(() => {
     async function loadData() {
       const { assignmentId } = await params
       const data = await getEquipmentData(assignmentId)
       setEquipmentData(data)
-      
-      // Check if user is logged in by trying to access dashboard
-      try {
-        const response = await fetch('/api/auth/session', {
-          credentials: 'include'
-        })
-        setIsLoggedIn(response.ok)
-      } catch (error) {
-        setIsLoggedIn(false)
-      }
-      
       setLoading(false)
     }
     loadData()
@@ -176,6 +165,9 @@ export default function PublicEquipmentPage({
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Détails de l'Équipement</h1>
               <p className="text-gray-600">Attribution #{equipmentData.assignment_number}</p>
+              {equipmentData.access_level === "public" && (
+                <p className="mt-1 text-xs text-gray-500">Vue publique : les données personnelles sont masquées.</p>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className={getStatusColor(equipmentData.equipment.status)}>
@@ -225,7 +217,7 @@ export default function PublicEquipmentPage({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-600">IMEI:</span>
-                      {isLoggedIn && (
+                      {equipmentData.access_level === "internal" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -287,7 +279,7 @@ export default function PublicEquipmentPage({
           </Card>
 
           {/* User Information */}
-          <Card>
+          {equipmentData.user && <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <User className="h-5 w-5 text-green-600" />
@@ -316,7 +308,7 @@ export default function PublicEquipmentPage({
                 </div>
               </div>
             </CardContent>
-          </Card>
+          </Card>}
 
           {/* Assignment Information */}
           <Card>

@@ -70,8 +70,8 @@ async function CategoriesStats() {
 
   const totalCategories = categories.length
   const activeCategories = categories.filter(cat => cat.is_active).length
-  const totalModels = (stats.totals as any)?.total_models || 0
-  const totalValue = (stats.totals as any)?.total_value || 0
+  const totalModels = ("total_models" in stats.totals ? stats.totals.total_models : 0) ?? 0
+  const totalValue = ("total_value" in stats.totals ? stats.totals.total_value : 0) ?? 0
   
   return (
     <div className="grid gap-4 md:grid-cols-4">
@@ -166,4 +166,4 @@ export default async function CategoriesPage() {
       </Suspense>
     </div>
   )
-} 
+}

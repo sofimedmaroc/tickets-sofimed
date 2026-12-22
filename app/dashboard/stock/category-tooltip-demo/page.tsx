@@ -74,7 +74,7 @@ export default function CategoryTooltipDemoPage() {
             </p>
             <ol className="list-decimal list-inside space-y-2 text-gray-600 ml-4">
               <li>Navigate to <code className="bg-gray-100 px-1 rounded">/dashboard/stock/assignments</code></li>
-              <li>Look for the "Category" filter button in the table header</li>
+              <li>Look for the &quot;Category&quot; filter button in the table headereader</li>
               <li>Click it to see the tooltip with available categories</li>
               <li>Select a category to filter the assignments table</li>
             </ol>

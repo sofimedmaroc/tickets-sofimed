@@ -61,7 +61,17 @@ export async function login(formData: FormData) {
   const { data: authData, error } = await supabase.auth.signInWithPassword(credentials)
 
   if (error) {
-    console.error('Login error:', error)
+    // AuthError properties are not enumerable, so logging the object itself can
+    // produce `{}` and hide the upstream status (for example, a gateway 504).
+    console.error('Login error:', {
+      name: error.name,
+      message: error.message,
+      status: error.status,
+      code: error.code,
+    })
+    if (error.status !== undefined && error.status >= 500) {
+      return { error: 'Le service de connexion est temporairement indisponible. Veuillez réessayer dans quelques instants.' }
+    }
     return { error: 'Identifiants de connexion invalides' }
   }
 

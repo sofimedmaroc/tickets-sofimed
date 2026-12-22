@@ -455,7 +455,7 @@ export function StockCreateDialog() {
             <div className="space-y-4">
               <div className="text-center mb-6">
                 <h3 className="text-lg font-semibold">Dates et Statut</h3>
-                <p className="text-sm text-muted-foreground">Définissez les dates importantes et l'état du matériel</p>
+                <p className="text-sm text-muted-foreground">Définissez les dates importantes et l&apos;état du matériel</p>
               </div>
               
               <div className="space-y-4">
@@ -463,7 +463,7 @@ export function StockCreateDialog() {
                   <div className="space-y-2">
                     <Label htmlFor="purchase_date" className="flex items-center gap-2">
                       <Calendar className="h-4 w-4" />
-                      Date d'Achat
+                      Date d&apos;Achat
                     </Label>
                     <Input
                       id="purchase_date"
@@ -531,7 +531,7 @@ export function StockCreateDialog() {
                   <div className="space-y-2">
                     <Label htmlFor="purchase_price" className="flex items-center gap-2">
                       <DollarSign className="h-4 w-4" />
-                      Prix d'Achat
+                      Prix d&apos;Achat
                     </Label>
                     <Input
                       id="purchase_price"

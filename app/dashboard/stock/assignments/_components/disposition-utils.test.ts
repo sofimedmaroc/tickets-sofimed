@@ -54,7 +54,7 @@ export function testDispositionDataPreparation() {
 // Run tests if this file is executed directly
 if (typeof window !== 'undefined') {
   // Browser environment - can be called from console
-  (window as any).testDispositionUtils = {
+  (window as Window & { testDispositionUtils?: Record<string, () => unknown> }).testDispositionUtils = {
     testTemplateSelection: testDispositionTemplateSelection,
     testDataPreparation: testDispositionDataPreparation
   }

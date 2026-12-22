@@ -273,7 +273,7 @@ export default function EquipmentReportForm() {
     ? assignments.filter(assignment => assignment.user_id === selectedUser.id)
     : []
 
-  const updateReportData = (field: keyof FormData, value: any) => {
+  const updateReportData = (field: keyof FormData, value: string) => {
     setReportData(prev => ({ ...prev, [field]: value }))
   }
 
@@ -527,7 +527,7 @@ export default function EquipmentReportForm() {
       <DialogContent className="sm:max-w-[900px] max-h-[95vh] overflow-y-auto p-0">
         <div className="p-4 border-b">
           <DialogHeader>
-            <DialogTitle>Générer un rapport d'équipement</DialogTitle>
+            <DialogTitle>Générer un rapport d&apos;équipement</DialogTitle>
             <DialogDescription>
               Remplissez le formulaire ci-dessous pour générer un rapport
             </DialogDescription>
@@ -599,7 +599,7 @@ export default function EquipmentReportForm() {
 // EquipmentConditionForm Component
 interface EquipmentConditionFormProps {
   data?: FormData
-  onChange?: (field: keyof FormData, value: any) => void
+  onChange?: (field: keyof FormData, value: string) => void
   readOnly?: boolean
   users?: User[]
   assignments?: StockAssignment[]
@@ -640,7 +640,7 @@ function EquipmentConditionForm({
   subsidiaryLogo = null,
   isLoadingLogo = false
 }: EquipmentConditionFormProps) {
-  const updateField = (field: keyof FormData, value: any) => {
+  const updateField = (field: keyof FormData, value: string) => {
     if (onChange && !readOnly) {
       onChange(field, value)
     }
@@ -675,7 +675,7 @@ function EquipmentConditionForm({
           </div>
           <div className="flex-1 p-3 flex items-center justify-center">
             <h1 className="font-bold text-base text-center leading-tight">
-              CONVENTION RELATIVE À L'ÉTAT DES LIEU<br />
+              CONVENTION RELATIVE À L&apos;ÉTAT DES LIEU<br />
               DU MATÉRIEL DE TRAVAIL
             </h1>
           </div>
@@ -1017,7 +1017,7 @@ function EquipmentConditionForm({
       <div className="grid grid-cols-2 gap-8">
         <div>
           <p className="font-bold text-sm">
-            L'<span className="underline">employeur</span>,
+            L&apos;<span className="underline">employeur</span>,
           </p>
           <p className="text-xs mt-1">
             {'(précédé de la mention manuscrite "lu et approuvé").'}
@@ -1033,4 +1033,4 @@ function EquipmentConditionForm({
       </div>
     </div>
   )
-} 
+}

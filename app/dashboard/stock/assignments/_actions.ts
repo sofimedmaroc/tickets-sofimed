@@ -3,34 +3,24 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { createClient } from "@/utils/supabase/server"
 import { revalidatePath } from "next/cache"
+import { requireStockAdmin, requireStockManagerOrAdmin } from "@/lib/stock-security"
 
 type ActionState = {
   error?: string
   success?: boolean
-  data?: any
+  data?: unknown
 } | null
 type ActionResult = Exclude<ActionState, null>
+
+async function getCurrentUserId(): Promise<string | null> {
+  const supabase = await createClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  return error || !user ? null : user.id
+}
 
 /**
  * Helper function to get current authenticated user ID
  */
-async function getCurrentUserId(): Promise<string | null> {
-  try {
-    const supabase = await createClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    
-    if (error || !user) {
-      console.error('Error getting current user:', error)
-      return null
-    }
-    
-    return user.id
-  } catch (error) {
-    console.error('Exception getting current user:', error)
-    return null
-  }
-}
-
 // ===================================================================
 // STOCK ASSIGNMENTS ACTIONS
 // ===================================================================
@@ -64,10 +54,10 @@ export async function getStockAssignments() {
     }
 
     // Flatten/enrich rows to match table expectations and filtering
-    const assignments = (data || []).map((row: any) => {
-      const sm = row.stock_models || {}
-      const sc = sm.stock_categories || {}
-      const profile = row.profiles || {}
+    const assignments = (data || []).map((row) => {
+      const sm = row.stock_models?.[0] || {}
+      const sc = sm.stock_categories?.[0] || {}
+      const profile = row.profiles?.[0] || {}
       return {
         id: row.id,
         assignment_id: row.id,
@@ -136,224 +126,30 @@ export async function getStockAssignment(assignmentId: string) {
  * Create a new stock assignment
  */
 export async function createStockAssignment(state: ActionState, formData: FormData): Promise<ActionState> {
-  try {
-    const stockModelId = formData.get("stock_model_id") as string
-    const userId = formData.get("user_id") as string
-    const serialNumber = formData.get("serial_number") as string
-    const imei1 = formData.get("imei_1") as string
-    const imei2 = formData.get("imei_2") as string
-    const ipAddress = formData.get("ip_address") as string
-    const condition = formData.get("condition") as string || 'good'
-    const notes = formData.get("notes") as string
-
-    if (!stockModelId || !userId) {
-      return { error: "Stock model and user are required" }
-    }
-
-    // Get user profile for department and subsidiary
-    const { data: userProfile } = await supabaseAdmin
-      .from('profiles')
-      .select('department, subsidiary')
-      .eq('id', userId)
-      .single()
-
-    const assignmentData = {
-      stock_model_id: stockModelId,
-      user_id: userId,
-      serial_number: serialNumber?.trim() || null,
-      imei_1: imei1?.trim() || null,
-      imei_2: imei2?.trim() || null,
-      ip_address: ipAddress?.trim() || null,
-      condition: condition,
-      notes: notes?.trim() || null,
-      department: userProfile?.department || 'General',
-      subsidiary: userProfile?.subsidiary || 'Main'
-    }
-
-    const { data: newAssignment, error } = await supabaseAdmin
-      .from('stock_assignments')
-      .insert(assignmentData)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Error creating stock assignment:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true, data: newAssignment }
-    
-  } catch (error) {
-    console.error("Error in createStockAssignment:", error)
-    return { error: "Failed to create stock assignment" }
-  }
+  void state
+  void formData
+  return { error: "Création directe désactivée. Utilisez l’action d’attribution d’un équipement physique." }
 }
-
-/**
- * Update a stock assignment
- */
 export async function updateStockAssignment(assignmentId: string, formData: FormData): Promise<ActionResult> {
-  try {
-    const serialNumber = formData.get("serial_number") as string
-    const imei1 = formData.get("imei_1") as string
-    const imei2 = formData.get("imei_2") as string
-    const ipAddress = formData.get("ip_address") as string
-    const condition = formData.get("condition") as string
-    const status = formData.get("status") as string
-    const assignedDate = formData.get("assigned_date") as string
-    const notes = formData.get("notes") as string
-
-    const updateData = {
-      serial_number: serialNumber?.trim() || null,
-      imei_1: imei1?.trim() || null,
-      imei_2: imei2?.trim() || null,
-      ip_address: ipAddress?.trim() || null,
-      condition: condition || 'good',
-      status: status || 'assigned',
-      assigned_date: assignedDate?.trim() || null,
-      notes: notes?.trim() || null
-    }
-
-    const { data: updatedAssignment, error } = await supabaseAdmin
-      .from('stock_assignments')
-      .update(updateData)
-      .eq('id', assignmentId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Error updating stock assignment:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true, data: updatedAssignment }
-    
-  } catch (error) {
-    console.error("Error in updateStockAssignment:", error)
-    return { error: "Failed to update stock assignment" }
-  }
+  void assignmentId
+  void formData
+  return { error: "Modification directe désactivée pour préserver l’historique des affectations." }
 }
-
-/**
- * Update stock assignment status
- */
 export async function updateStockAssignmentStatus(assignmentId: string, status: string): Promise<ActionState> {
-  try {
-    const updateData: any = { status }
-    
-    if (status === 'returned') {
-      updateData.returned_date = new Date().toISOString().split('T')[0]
-    }
-
-    const { error } = await supabaseAdmin
-      .from('stock_assignments')
-      .update(updateData)
-      .eq('id', assignmentId)
-
-    if (error) {
-      console.error("Error updating assignment status:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true }
-    
-  } catch (error) {
-    console.error("Error in updateStockAssignmentStatus:", error)
-    return { error: "Failed to update assignment status" }
-  }
+  void assignmentId
+  void status
+  return { error: "Modification directe désactivée. Utilisez les actions de restitution ou réaffectation." }
 }
-
-/**
- * Archive a stock assignment
- */
 export async function archiveStockAssignment(assignmentId: string, archiveReason?: string): Promise<ActionState> {
-  try {
-    const currentUserId = await getCurrentUserId()
-    if (!currentUserId) {
-      return { error: "Authentication required" }
-    }
-
-    const { data, error } = await supabaseAdmin
-      .from('stock_assignments')
-      .update({
-        status: 'archived',
-        archived_date: new Date().toISOString().split('T')[0],
-        archived_by: currentUserId,
-        last_user_id: (await supabaseAdmin
-          .from('stock_assignments')
-          .select('user_id')
-          .eq('id', assignmentId)
-          .single()).data?.user_id,
-        archive_reason: archiveReason?.trim() || null
-      })
-      .eq('id', assignmentId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Error archiving assignment:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true, data }
-    
-  } catch (error) {
-    console.error("Error in archiveStockAssignment:", error)
-    return { error: "Failed to archive assignment" }
-  }
+  void assignmentId
+  void archiveReason
+  return { error: "Archivage direct désactivé pour préserver l’historique des affectations." }
 }
-
-/**
- * Unarchive a stock assignment
- */
 export async function unarchiveStockAssignment(assignmentId: string, newUserId?: string): Promise<ActionState> {
-  try {
-    const updateData: any = {
-      status: newUserId ? 'assigned' : 'returned',
-      archived_date: null,
-      archived_by: null,
-      last_user_id: null,
-      archive_reason: null
-    }
-
-    if (newUserId) {
-      updateData.user_id = newUserId
-      updateData.assigned_date = new Date().toISOString().split('T')[0]
-    }
-
-    const { data, error } = await supabaseAdmin
-      .from('stock_assignments')
-      .update(updateData)
-      .eq('id', assignmentId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Error unarchiving assignment:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true, data }
-    
-  } catch (error) {
-    console.error("Error in unarchiveStockAssignment:", error)
-    return { error: "Failed to unarchive assignment" }
-  }
+  void assignmentId
+  void newUserId
+  return { error: "Restauration directe désactivée. Utilisez les actions transactionnelles du stock." }
 }
-
-/**
- * Get archived assignments with full details
- */
 export async function getArchivedAssignments() {
   try {
     const { data: assignments, error } = await supabaseAdmin
@@ -388,12 +184,12 @@ export async function getArchivedAssignments() {
     }
 
     // Flatten/enrich the data
-    const archivedAssignments = (assignments || []).map((row: any) => {
-      const sm = row.stock_models || {}
-      const sc = sm.stock_categories || {}
-      const profile = row.profiles || {}
-      const lastUser = row.last_user || {}
-      const archivedByUser = row.archived_by_user || {}
+    const archivedAssignments = (assignments || []).map((row) => {
+      const sm = row.stock_models?.[0] || {}
+      const sc = sm.stock_categories?.[0] || {}
+      const profile = row.profiles?.[0] || {}
+      const lastUser = row.last_user?.[0] || {}
+      const archivedByUser = row.archived_by_user?.[0] || {}
       
       return {
         id: row.id,
@@ -462,24 +258,9 @@ export async function getArchivedAssignments() {
  * Delete a stock assignment
  */
 export async function deleteStockAssignment(assignmentId: string): Promise<ActionState> {
-  try {
-    const { error } = await supabaseAdmin
-      .from('stock_assignments')
-      .delete()
-      .eq('id', assignmentId)
-
-    if (error) {
-      console.error("Error deleting stock assignment:", error)
-      return { error: error.message }
-    }
-
-    revalidatePath("/dashboard/stock/assignments")
-    revalidatePath("/dashboard/stock")
-    return { success: true }
-    
-  } catch (error) {
-    console.error("Error in deleteStockAssignment:", error)
-    return { error: "Failed to delete stock assignment" }
+  void assignmentId
+  return {
+    error: "La suppression d'une affectation est interdite afin de préserver l'historique.",
   }
 }
 
@@ -616,11 +397,12 @@ export async function getSubsidiaryLogo(subsidiaryName: string) {
     console.error("Error in getSubsidiaryLogo:", error)
     return '/logo/sofimed-min.png'
   }
-} 
+}
 
 // Equipment Report Actions
 export async function createEquipmentReport(formData: FormData) {
   try {
+    await requireStockManagerOrAdmin()
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { error: "Authentication required" }
@@ -741,6 +523,7 @@ export async function getEquipmentReport(reportId: string) {
 // Update equipment report status
 export async function updateEquipmentReportStatus(reportId: string, status: string, notes?: string) {
   try {
+    await requireStockManagerOrAdmin()
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { error: "Authentication required" }
@@ -785,6 +568,7 @@ export async function updateEquipmentReportStatus(reportId: string, status: stri
 // Delete equipment report
 export async function deleteEquipmentReport(reportId: string) {
   try {
+    await requireStockAdmin()
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { error: "Authentication required" }
@@ -876,4 +660,4 @@ export async function getEquipmentReportsStatistics() {
     console.error("Error in getEquipmentReportsStatistics:", error)
     return { total_reports: 0 }
   }
-} 
+}

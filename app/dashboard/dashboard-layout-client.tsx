@@ -123,6 +123,12 @@ export default function DashboardLayoutClient({ tickets, userProfile, children }
         case 'models':
           label = 'Modèles'
           break
+        case 'equipments':
+          label = 'Équipements'
+          break
+        case 'history':
+          label = 'Historique'
+          break
         case 'reports':
           label = 'Rapports'
           break

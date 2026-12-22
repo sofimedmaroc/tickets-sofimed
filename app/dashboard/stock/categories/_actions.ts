@@ -3,11 +3,12 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { revalidatePath } from "next/cache"
 import { getCurrentUserId } from "../../tickets/_actions"
+import { requireStockAdmin } from "@/lib/stock-security"
 
 type ActionState = {
   error?: string
   success?: boolean
-  data?: any
+  data?: Record<string, unknown>
 } | null
 
 // Helper function to get current user ID
@@ -80,7 +81,7 @@ export async function getStockCategoriesWithStats() {
     const assignedCountByCategory = new Map<string, number>()
     for (const a of assignments || []) {
       if (!a.status || a.status !== 'assigned') continue
-      const cid = modelToCategory.get(a.stock_model_id as any)
+      const cid = modelToCategory.get(String(a.stock_model_id))
       if (!cid) continue
       assignedCountByCategory.set(cid, (assignedCountByCategory.get(cid) || 0) + 1)
     }
@@ -119,6 +120,7 @@ export async function getStockCategory(categoryId: string) {
 // Create a new stock category
 export async function createStockCategory(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { error: "Authentication required" }
@@ -160,6 +162,7 @@ export async function createStockCategory(state: ActionState, formData: FormData
 // Update a stock category
 export async function updateStockCategory(categoryId: string, formData: FormData): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const userId = await getCurrentUserId()
     if (!userId) {
       return { error: "User not authenticated" }
@@ -205,6 +208,7 @@ export async function updateStockCategory(categoryId: string, formData: FormData
 // Delete a stock category
 export async function deleteStockCategory(categoryId: string): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const userId = await getCurrentUserId()
     if (!userId) {
       return { error: "User not authenticated" }
@@ -255,6 +259,7 @@ export async function deleteStockCategory(categoryId: string): Promise<ActionSta
 // Toggle category status
 export async function toggleStockCategoryStatus(categoryId: string): Promise<ActionState> {
   try {
+    await requireStockAdmin()
     const userId = await getCurrentUserId()
     if (!userId) {
       return { error: "User not authenticated" }
@@ -316,4 +321,4 @@ export async function getCategoryStatistics() {
     console.error("Error in getCategoryStatistics:", error)
     return { totals: {} }
   }
-} 
+}
