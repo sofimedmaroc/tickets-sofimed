@@ -2,7 +2,13 @@ import "server-only"
 
 import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { isEquipmentAvailable } from "@/lib/stock-rules"
+import {
+  countAttributionOperations,
+  getLegacyEquipmentStatus,
+  isEquipmentAvailable,
+  isLegacyAssignmentActive,
+  isLegacyEquipmentAvailable,
+} from "@/lib/stock-rules"
 import type {
   StockAssignmentDetails,
   StockEquipment,
@@ -90,7 +96,7 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
       .range(from, to), "Impossible de charger les équipements."),
     readAllRows((from, to) => supabaseAdmin
       .from("stock_assignments")
-      .select("stock_model_id, equipment_id, status, ended_at")
+      .select("stock_model_id, equipment_id, status, ended_at, condition")
       .order("id")
       .range(from, to), "Impossible de charger les affectations."),
   ])
@@ -100,28 +106,34 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
   return models.map((model) => {
     const modelEquipment = equipment.filter((item) => item.model_id === model.id)
     const modelAssignments = assignments.filter((item) => item.stock_model_id === model.id)
+    const unresolvedAssignments = modelAssignments.filter((item) => item.equipment_id === null)
     const activeAssignmentEquipmentIds = new Set(
       modelAssignments
-        .filter((item) => item.equipment_id !== null && item.status === "assigned" && item.ended_at === null)
+        .filter((item) => item.equipment_id !== null && isLegacyAssignmentActive(item))
         .map((item) => item.equipment_id as string)
     )
 
     return {
       ...model,
-      equipmentCount: modelEquipment.length,
-      assignedCount: modelEquipment.filter((item) =>
-        item.operational_status === "assigned" || activeAssignmentEquipmentIds.has(item.id)
-      ).length,
-      availableCount: modelEquipment.filter((item) =>
+      equipmentCount: modelEquipment.length + unresolvedAssignments.length,
+      assignedCount:
+        modelEquipment.filter((item) =>
+          item.operational_status === "assigned" || activeAssignmentEquipmentIds.has(item.id)
+        ).length +
+        unresolvedAssignments.filter(isLegacyAssignmentActive).length,
+      availableCount:
+        modelEquipment.filter((item) =>
         isEquipmentAvailable(item, activeAssignmentEquipmentIds)
-      ).length,
-      maintenanceCount: modelEquipment.filter((item) => item.operational_status === "maintenance").length,
-      retiredCount: modelEquipment.filter((item) =>
-        item.operational_status === "retired" || item.operational_status === "out_of_service"
-      ).length,
-      unresolvedLegacyCount: modelAssignments.filter((item) =>
-        item.equipment_id === null
-      ).length,
+        ).length +
+        unresolvedAssignments.filter(isLegacyEquipmentAvailable).length,
+      maintenanceCount:
+        modelEquipment.filter((item) => item.operational_status === "maintenance").length +
+        unresolvedAssignments.filter((item) => item.status === "maintenance").length,
+      retiredCount:
+        modelEquipment.filter((item) =>
+          item.operational_status === "retired" || item.operational_status === "out_of_service"
+        ).length,
+      unresolvedLegacyCount: unresolvedAssignments.length,
     }
   })
 }
@@ -137,10 +149,10 @@ export async function getStockOverview(): Promise<StockOverview> {
         .range(from, to), "Impossible de charger les équipements."),
       readAllRows((from, to) => supabaseAdmin
         .from("stock_assignments")
-        .select("id, equipment_id, status, ended_at, stock_model_id")
+        .select("id, equipment_id, status, ended_at, stock_model_id, condition, subsidiary")
         .order("id")
         .range(from, to), "Impossible de charger les affectations."),
-      readAllRows((from, to) => supabaseAdmin.from("stock_movements").select("id, movement_type").order("id").range(from, to), "Impossible de charger les mouvements."),
+      readAllRows((from, to) => supabaseAdmin.from("stock_movements").select("id, movement_type, assignment_id").order("id").range(from, to), "Impossible de charger les mouvements."),
       readAllRows((from, to) => supabaseAdmin.from("stock_categories").select("id, name").order("id").range(from, to), "Impossible de charger les catégories."),
       readAllRows((from, to) => supabaseAdmin.from("subsidiaries").select("id, name").order("id").range(from, to), "Impossible de charger les filiales."),
     ])
@@ -158,55 +170,98 @@ export async function getStockOverview(): Promise<StockOverview> {
     assignments
       .filter((assignment) =>
         assignment.equipment_id !== null &&
-        assignment.ended_at === null &&
-        assignment.status === "assigned"
+        isLegacyAssignmentActive(assignment)
       )
       .map((assignment) => assignment.equipment_id)
   )
 
-  const availableEquipments = equipment.filter((item) =>
+  const unresolvedAssignments = assignments.filter(
+    (assignment) => assignment.equipment_id === null
+  )
+  const availablePhysicalEquipment = equipment.filter((item) =>
     isEquipmentAvailable(item as StockEquipment, activeAssignmentIds)
+  )
+  const availablePhysicalIds = new Set(
+    availablePhysicalEquipment.map((item) => item.id)
+  )
+  const physicalItems = equipment.map((item) => ({
+    id: item.id,
+    modelId: item.model_id,
+    status:
+      activeAssignmentIds.has(item.id) || item.operational_status === "assigned"
+        ? "assigned" as StockOperationalStatus
+        : item.operational_status === "available"
+          ? availablePhysicalIds.has(item.id)
+            ? "available" as StockOperationalStatus
+            : "unconfirmed" as StockOperationalStatus
+          : item.operational_status,
+    subsidiaryId: item.subsidiary_id,
+    subsidiaryName: null as string | null,
+  }))
+  const legacyItems = unresolvedAssignments.map((assignment) => ({
+    id: assignment.id,
+    modelId: assignment.stock_model_id,
+    status:
+      assignment.status === "assigned"
+        ? isLegacyAssignmentActive(assignment)
+          ? "assigned" as StockOperationalStatus
+          : "unconfirmed" as StockOperationalStatus
+        : assignment.status === "returned"
+          ? isLegacyEquipmentAvailable(assignment)
+            ? "available" as StockOperationalStatus
+            : "unconfirmed" as StockOperationalStatus
+          : getLegacyEquipmentStatus(assignment.status),
+    subsidiaryId: null as string | null,
+    subsidiaryName: assignment.subsidiary,
+  }))
+  const inventoryItems = [...physicalItems, ...legacyItems]
+  const subsidiaryByNormalizedName = new Map(
+    subsidiaries.map((subsidiary) => [
+      subsidiary.name.trim().toLocaleLowerCase("fr"),
+      subsidiary.id,
+    ])
   )
 
   return {
     activeModels: models.filter((model) => model.is_active === true).length,
-    activeAssignments: activeAssignmentIds.size,
-    availableEquipments: availableEquipments.length,
-    attributionOperations: movements.filter((movement) =>
-      movement.movement_type === "assignment" || movement.movement_type === "reassignment"
-    ).length,
-    physicalEquipments: equipment.length,
+    activeAssignments: inventoryItems.filter((item) => item.status === "assigned").length,
+    availableEquipments: inventoryItems.filter((item) => item.status === "available").length,
+    attributionOperations: countAttributionOperations(movements, assignments),
+    physicalEquipments: inventoryItems.length,
     legacyAssignments: assignments.length,
     linkedAssignments: assignments.filter((assignment) => assignment.equipment_id !== null).length,
-    unresolvedAssignments: assignments.filter((assignment) => assignment.equipment_id === null).length,
+    unresolvedAssignments: unresolvedAssignments.length,
     pendingReconciliation: equipment.filter((item) =>
       item.reconciliation_status === "unresolved" || item.reconciliation_status === "candidate"
     ).length,
     categoryDistribution: categories.map((category) => {
       const modelIds = new Set(models.filter((model) => model.category_id === category.id).map((model) => model.id))
-      const items = equipment.filter((item) => modelIds.has(item.model_id))
+      const items = inventoryItems.filter((item) => modelIds.has(item.modelId))
       return {
         categoryId: category.id,
         categoryName: category.name,
         equipmentCount: items.length,
-        activeCount: items.filter((item) => activeAssignmentIds.has(item.id)).length,
-        availableCount: items.filter((item) =>
-          availableEquipments.some((available) => available.id === item.id)
-        ).length,
+        activeCount: items.filter((item) => item.status === "assigned").length,
+        availableCount: items.filter((item) => item.status === "available").length,
       }
     }),
     statusDistribution: Array.from(statuses, (status) => ({
       status,
-      count: status === "assigned"
-        ? equipment.filter((item) => item.operational_status === "assigned" || activeAssignmentIds.has(item.id)).length
-        : status === "available"
-          ? availableEquipments.length
-          : equipment.filter((item) => item.operational_status === status).length,
+      count: inventoryItems.filter((item) => item.status === status).length,
     })),
     subsidiaryDistribution: subsidiaries.map((subsidiary) => ({
       subsidiaryId: subsidiary.id,
       name: subsidiary.name,
-      count: equipment.filter((item) => item.subsidiary_id === subsidiary.id).length,
+      count: inventoryItems.filter((item) =>
+        item.subsidiaryId === subsidiary.id ||
+        (
+          item.subsidiaryId === null &&
+          item.subsidiaryName !== null &&
+          subsidiaryByNormalizedName.get(
+            item.subsidiaryName.trim().toLocaleLowerCase("fr")
+          ) === subsidiary.id
+        )
+      ).length,
     })),
   }
 }
