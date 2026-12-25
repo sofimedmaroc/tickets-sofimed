@@ -16,6 +16,15 @@ import {
 } from "@/components/ui/select"
 import type { StockModelSummary } from "@/lib/stock-types"
 import { StockEditDialog } from "../_components/stock-edit-dialog"
+import {
+  STOCK_TABLE_CELL,
+  STOCK_TABLE_CONTAINER,
+  STOCK_TABLE_EMPTY,
+  STOCK_TABLE_FOOTER,
+  STOCK_TABLE_HEADER,
+  STOCK_TABLE_ROW,
+  STOCK_TABLE_TOOLBAR,
+} from "../_components/table-styles"
 
 type ModelStatusFilter = "all" | "active" | "inactive"
 
@@ -48,7 +57,7 @@ export function CatalogueTable({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_180px]">
+      <div className={`${STOCK_TABLE_TOOLBAR} md:grid-cols-[1fr_220px_180px]`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
@@ -86,10 +95,10 @@ export function CatalogueTable({
         </Select>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className={STOCK_TABLE_CONTAINER}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className={STOCK_TABLE_HEADER}>
               <tr>
                 <th className="px-4 py-3">Modèle</th>
                 <th className="px-4 py-3">Catégorie</th>
@@ -99,13 +108,13 @@ export function CatalogueTable({
                 <th className="px-4 py-3 text-center">Disponibles</th>
                 <th className="px-4 py-3">À rapprocher</th>
                 <th className="px-4 py-3">Statut</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th className="min-w-[190px] px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((model) => (
-                <tr key={model.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-4">
+                <tr key={model.id} className={STOCK_TABLE_ROW}>
+                  <td className={STOCK_TABLE_CELL}>
                     <p className="font-semibold text-slate-950">{model.brand} · {model.model}</p>
                     <p className="mt-1 text-xs text-slate-500">{model.name} · {model.model_number}</p>
                   </td>
@@ -125,9 +134,9 @@ export function CatalogueTable({
                     </Badge>
                   </td>
                   <td className="px-4 py-4 text-right">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                       {isAdmin && <StockEditDialog model={model} onSuccess={() => window.location.reload()} />}
-                      <Button asChild variant="ghost" size="sm">
+                      <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs">
                         <Link href={`/dashboard/stock/equipments?model=${model.id}`}>
                           <Eye className="size-4" /> Voir
                         </Link>
@@ -138,7 +147,7 @@ export function CatalogueTable({
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-14 text-center text-slate-500">
+                  <td colSpan={9} className={STOCK_TABLE_EMPTY}>
                     <PackageSearch className="mx-auto mb-3 size-8 text-slate-300" />
                     Aucun modèle ne correspond aux filtres.
                   </td>
@@ -147,7 +156,7 @@ export function CatalogueTable({
             </tbody>
           </table>
         </div>
-        <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+        <div className={STOCK_TABLE_FOOTER}>
           {filtered.length} modèle{filtered.length > 1 ? "s" : ""} affiché{filtered.length > 1 ? "s" : ""}
         </div>
       </div>

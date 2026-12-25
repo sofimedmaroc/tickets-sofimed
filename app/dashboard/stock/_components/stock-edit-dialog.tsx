@@ -238,8 +238,12 @@ export function StockEditDialog({ model, onSuccess }: StockEditDialogProps) {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs w-full flex items-center justify-start">
-          <Edit className="h-3 w-3 mr-1" />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 text-xs"
+        >
+          <Edit className="size-3.5" />
           Modifier
         </Button>
       </DialogTrigger>

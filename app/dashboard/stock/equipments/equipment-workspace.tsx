@@ -39,6 +39,15 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import type { StockEquipmentDetails } from "@/lib/stock-types"
 import { canAssignEquipment, getEffectiveEquipmentStatus } from "@/lib/stock-rules"
+import {
+  STOCK_TABLE_CELL,
+  STOCK_TABLE_CONTAINER,
+  STOCK_TABLE_EMPTY,
+  STOCK_TABLE_FOOTER,
+  STOCK_TABLE_HEADER,
+  STOCK_TABLE_ROW,
+  STOCK_TABLE_TOOLBAR,
+} from "../_components/table-styles"
 
 type Reference = {
   models: Array<{ id: string; name: string; brand: string; model: string }>
@@ -187,7 +196,7 @@ export function EquipmentWorkspace({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:grid-cols-[1fr_220px_180px_180px_auto]">
+      <div className={`${STOCK_TABLE_TOOLBAR} lg:grid-cols-[1fr_220px_180px_180px_auto]`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Inventaire, série, IMEI, collaborateur…" className="pl-9" />
@@ -242,10 +251,10 @@ export function EquipmentWorkspace({
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className={STOCK_TABLE_CONTAINER}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1050px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <thead className={STOCK_TABLE_HEADER}>
               <tr>
                 <th className="px-4 py-3">Équipement</th>
                 <th className="px-4 py-3">Modèle</th>
@@ -258,8 +267,8 @@ export function EquipmentWorkspace({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-4">
+                <tr key={item.id} className={STOCK_TABLE_ROW}>
+                  <td className={STOCK_TABLE_CELL}>
                     <p className="font-semibold text-slate-950">{item.equipment_number || item.id.slice(0, 8)}</p>
                     <p className="mt-1 font-mono text-xs text-slate-500">{item.serial_number || "Série non renseignée"}</p>
                   </td>
@@ -322,7 +331,7 @@ export function EquipmentWorkspace({
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-16 text-center">
+                  <td colSpan={7} className={STOCK_TABLE_EMPTY}>
                     <PackagePlus className="mx-auto mb-3 size-9 text-slate-300" />
                     <p className="font-medium text-slate-700">Aucun équipement physique ne correspond</p>
                     <p className="mt-1 text-sm text-slate-500">
@@ -334,7 +343,7 @@ export function EquipmentWorkspace({
             </tbody>
           </table>
         </div>
-        <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">{filtered.length} équipement(s)</div>
+        <div className={STOCK_TABLE_FOOTER}>{filtered.length} équipement(s)</div>
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

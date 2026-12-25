@@ -19,6 +19,15 @@ import {
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
+import {
+    STOCK_TABLE_CELL,
+    STOCK_TABLE_CONTAINER,
+    STOCK_TABLE_EMPTY,
+    STOCK_TABLE_FOOTER,
+    STOCK_TABLE_HEADER,
+    STOCK_TABLE_HEADER_CELL,
+    STOCK_TABLE_ROW,
+} from "../../../_components/table-styles"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -397,7 +406,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
     return (
         <div className="w-full space-y-4">
             {/* Header Controls */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:flex-row lg:items-center">
                 <div className="flex items-center space-x-2">
                     <Input
                         placeholder="Filtrer les rapports..."
@@ -457,14 +466,14 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
             </div>
 
             {/* Table */}
-            <div className="border border-gray-400/50 rounded-lg overflow-hidden bg-sidebar">
+            <div className={STOCK_TABLE_CONTAINER}>
                 <Table>
-                    <TableHeader>
+                    <TableHeader className={STOCK_TABLE_HEADER}>
                         {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id} className="border-gray-400/50 hover:bg-transparent">
+                            <TableRow key={headerGroup.id} className="border-slate-200 hover:bg-transparent">
                                 {headerGroup.headers.map((header) => {
                                     return (
-                                        <TableHead key={header.id} className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                                        <TableHead key={header.id} className={STOCK_TABLE_HEADER_CELL}>
                                             {header.isPlaceholder
                                                 ? null
                                                 : flexRender(
@@ -483,10 +492,10 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                                 <TableRow
                                     key={row.id}
                                     data-state={row.getIsSelected() && "selected"}
-                                    className="hover:bg-muted/50 border-gray-400/50"
+                                    className={STOCK_TABLE_ROW}
                                 >
                                     {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id} className="px-4 py-3">
+                                        <TableCell key={cell.id} className={STOCK_TABLE_CELL}>
                                             {flexRender(
                                                 cell.column.columnDef.cell,
                                                 cell.getContext()
@@ -499,7 +508,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                             <TableRow>
                                 <TableCell
                                     colSpan={table.getAllColumns().length}
-                                    className="h-24 text-center text-muted-foreground"
+                                    className={STOCK_TABLE_EMPTY}
                                 >
                                     Aucun rapport trouvé.
                                 </TableCell>
@@ -510,7 +519,7 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between">
+            <div className={`flex flex-col justify-between gap-4 sm:flex-row sm:items-center ${STOCK_TABLE_FOOTER}`}>
                 <div className="text-sm text-muted-foreground">
                     {table.getFilteredSelectedRowModel().rows.length} de{" "}
                     {table.getFilteredRowModel().rows.length} rapport(s) sélectionné(s).

@@ -91,6 +91,15 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import {
+    STOCK_TABLE_CELL,
+    STOCK_TABLE_CONTAINER,
+    STOCK_TABLE_EMPTY,
+    STOCK_TABLE_FOOTER,
+    STOCK_TABLE_HEADER,
+    STOCK_TABLE_HEADER_CELL,
+    STOCK_TABLE_ROW,
+} from "../../_components/table-styles"
 
 export interface StockCategory {
     id: string
@@ -264,14 +273,14 @@ function DraggableRow({ row }: { row: Row<StockCategory> }) {
             data-state={row.getIsSelected() && "selected"}
             data-dragging={isDragging}
             ref={setNodeRef}
-            className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 hover:bg-muted/50 border-gray-400/50"
+            className={`relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80 ${STOCK_TABLE_ROW}`}
             style={{
                 transform: CSS.Transform.toString(transform),
                 transition: transition,
             }}
         >
             {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id} className="px-4 py-3">
+                <TableCell key={cell.id} className={STOCK_TABLE_CELL}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </TableCell>
             ))}
@@ -476,7 +485,7 @@ export function CategoriesDataTable({
                 )}
             </Dialog>
             {/* Header Controls */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:flex-row lg:items-center">
                 <div className="flex items-center space-x-2">
                     <Input
                         placeholder="Filtrer les catégories..."
@@ -525,7 +534,7 @@ export function CategoriesDataTable({
             </div>
 
             {/* Table */}
-            <div className="border border-gray-400/50 rounded-lg overflow-hidden bg-sidebar">
+            <div className={STOCK_TABLE_CONTAINER}>
                 <DndContext
                     collisionDetection={closestCenter}
                     modifiers={[restrictToVerticalAxis]}
@@ -534,12 +543,12 @@ export function CategoriesDataTable({
                     id={sortableId}
                 >
                     <Table>
-                        <TableHeader>
+                        <TableHeader className={STOCK_TABLE_HEADER}>
                             {table.getHeaderGroups().map((headerGroup) => (
-                                <TableRow key={headerGroup.id} className="border-gray-400/50 hover:bg-transparent">
+                                <TableRow key={headerGroup.id} className="border-slate-200 hover:bg-transparent">
                                     {headerGroup.headers.map((header) => {
                                         return (
-                                            <TableHead key={header.id} className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                                            <TableHead key={header.id} className={STOCK_TABLE_HEADER_CELL}>
                                                 {header.isPlaceholder
                                                     ? null
                                                     : flexRender(
@@ -566,7 +575,7 @@ export function CategoriesDataTable({
                                 <TableRow>
                                     <TableCell
                                         colSpan={activeColumns.length}
-                                        className="h-24 text-center text-muted-foreground"
+                                        className={STOCK_TABLE_EMPTY}
                                     >
                                         Aucune catégorie trouvée.
                                     </TableCell>
@@ -578,14 +587,14 @@ export function CategoriesDataTable({
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between">
+            <div className={`flex flex-col justify-between gap-4 sm:flex-row sm:items-center ${STOCK_TABLE_FOOTER}`}>
                 <div className="text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} category(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} sur{" "}
+                    {table.getFilteredRowModel().rows.length} catégorie(s) sélectionnée(s).
                 </div>
                 <div className="flex items-center gap-6">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Rows per page</span>
+                        <span className="text-sm text-muted-foreground">Lignes par page</span>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
                             onValueChange={(value) => {
@@ -605,7 +614,7 @@ export function CategoriesDataTable({
                         </Select>
                     </div>
                     <div className="text-sm text-muted-foreground">
-                        Page {table.getState().pagination.pageIndex + 1} of{" "}
+                        Page {table.getState().pagination.pageIndex + 1} sur{" "}
                         {table.getPageCount()}
                     </div>
                     <div className="flex items-center gap-2">
