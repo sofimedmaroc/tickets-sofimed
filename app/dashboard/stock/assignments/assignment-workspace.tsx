@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
 import { AlertTriangle, ArrowRightLeft, Link2, Search, Undo2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -29,6 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import type { StockAssignmentDetails } from "@/lib/stock-types"
 import type { StockEquipmentDetails } from "@/lib/stock-types"
+import { matchesAssignmentState } from "@/lib/stock-rules"
 import { reconcileStockAssignmentAction } from "./reconciliation-actions"
 
 type UserOption = { id: string; full_name: string; email: string }
@@ -47,7 +48,7 @@ export function AssignmentWorkspace({
   subsidiaries: SubsidiaryOption[]
   equipments: StockEquipmentDetails[]
   isAdmin: boolean
-  initialState?: "active" | "ended" | "unresolved" | "all"
+  initialState?: "active" | "available" | "ended" | "unresolved" | "all"
 }) {
   const router = useRouter()
   const [query, setQuery] = useState("")
@@ -58,13 +59,11 @@ export function AssignmentWorkspace({
   const [equipmentQuery, setEquipmentQuery] = useState("")
   const [chosenEquipmentId, setChosenEquipmentId] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  useEffect(() => setState(initialState || "active"), [initialState])
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase()
     return assignments.filter((item) =>
-      (state === "all" ||
-        (state === "active" && item.status === "assigned" && item.ended_at === null) ||
-        (state === "ended" && (item.status !== "assigned" || item.ended_at !== null)) ||
-        (state === "unresolved" && item.equipment_id === null)) &&
+      matchesAssignmentState(item, state) &&
       (!search || [
         item.assignment_number,
         item.collaborator?.full_name,
@@ -154,10 +153,22 @@ export function AssignmentWorkspace({
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Collaborateur, série, modèle, numéro d’attribution…" className="pl-9" />
         </div>
-        <Select value={state} onValueChange={(value) => setState(value as typeof state)}>
+        <Select
+          value={state}
+          onValueChange={(value) => {
+            const nextState = value as typeof state
+            setState(nextState)
+            const params = new URLSearchParams(window.location.search)
+            if (nextState === "active") params.delete("state")
+            else params.set("state", nextState)
+            const nextUrl = params.size ? `${window.location.pathname}?${params}` : window.location.pathname
+            window.history.replaceState(null, "", nextUrl)
+          }}
+        >
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="active">Actives</SelectItem>
+            <SelectItem value="available">Disponibles</SelectItem>
             <SelectItem value="ended">Terminées</SelectItem>
             <SelectItem value="unresolved">À rapprocher</SelectItem>
             <SelectItem value="all">Toutes</SelectItem>

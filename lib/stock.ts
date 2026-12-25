@@ -4,7 +4,9 @@ import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import {
   countAttributionOperations,
+  getEffectiveEquipmentStatus,
   getLegacyEquipmentStatus,
+  isAttributionOperation,
   isEquipmentAvailable,
   isLegacyAssignmentActive,
   isLegacyEquipmentAvailable,
@@ -17,6 +19,7 @@ import type {
   StockModelSummary,
   StockMovementDetails,
   StockOperationalStatus,
+  StockInventoryStatus,
   StockOverview,
 } from "@/lib/stock-types"
 
@@ -37,7 +40,8 @@ async function readAllRows<T>(
   for (let offset = 0; ; offset += STOCK_READ_PAGE_SIZE) {
     const { data, error } = await loadPage(offset, offset + STOCK_READ_PAGE_SIZE - 1)
     if (error) throw unwrapError(error, failureMessage)
-    const page = data || []
+    if (data === null) throw new Error(failureMessage)
+    const page = data
     rows.push(...page)
     if (page.length < STOCK_READ_PAGE_SIZE) return rows
   }
@@ -73,12 +77,16 @@ async function loadReferenceData() {
   if (categoriesResult.error) throw unwrapError(categoriesResult.error, "Impossible de charger les catégories.")
   if (subsidiariesResult.error) throw unwrapError(subsidiariesResult.error, "Impossible de charger les filiales.")
   if (usersResult.error) throw unwrapError(usersResult.error, "Impossible de charger les collaborateurs.")
+  if (modelsResult.data === null) throw new Error("La réponse des modèles est indisponible.")
+  if (categoriesResult.data === null) throw new Error("La réponse des catégories est indisponible.")
+  if (subsidiariesResult.data === null) throw new Error("La réponse des filiales est indisponible.")
+  if (usersResult.data === null) throw new Error("La réponse des collaborateurs est indisponible.")
 
   return {
-    models: (modelsResult.data || []) as unknown as StockModel[],
-    categories: categoriesResult.data || [],
-    subsidiaries: subsidiariesResult.data || [],
-    users: usersResult.data || [],
+    models: modelsResult.data as unknown as StockModel[],
+    categories: categoriesResult.data,
+    subsidiaries: subsidiariesResult.data,
+    users: usersResult.data,
   }
 }
 
@@ -115,7 +123,8 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
 
     return {
       ...model,
-      equipmentCount: modelEquipment.length + unresolvedAssignments.length,
+      equipmentCount: modelEquipment.length,
+      historicalCount: unresolvedAssignments.length,
       assignedCount:
         modelEquipment.filter((item) =>
           item.operational_status === "assigned" || activeAssignmentEquipmentIds.has(item.id)
@@ -123,16 +132,15 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
         unresolvedAssignments.filter(isLegacyAssignmentActive).length,
       availableCount:
         modelEquipment.filter((item) =>
-        isEquipmentAvailable(item, activeAssignmentEquipmentIds)
+          isEquipmentAvailable(item, activeAssignmentEquipmentIds)
         ).length +
         unresolvedAssignments.filter(isLegacyEquipmentAvailable).length,
-      maintenanceCount:
-        modelEquipment.filter((item) => item.operational_status === "maintenance").length +
-        unresolvedAssignments.filter((item) => item.status === "maintenance").length,
-      retiredCount:
-        modelEquipment.filter((item) =>
-          item.operational_status === "retired" || item.operational_status === "out_of_service"
-        ).length,
+      maintenanceCount: modelEquipment.filter((item) =>
+        item.operational_status === "maintenance"
+      ).length,
+      retiredCount: modelEquipment.filter((item) =>
+        item.operational_status === "retired" || item.operational_status === "out_of_service"
+      ).length,
       unresolvedLegacyCount: unresolvedAssignments.length,
     }
   })
@@ -149,14 +157,14 @@ export async function getStockOverview(): Promise<StockOverview> {
         .range(from, to), "Impossible de charger les équipements."),
       readAllRows((from, to) => supabaseAdmin
         .from("stock_assignments")
-        .select("id, equipment_id, status, ended_at, stock_model_id, condition, subsidiary")
+        .select("id, equipment_id, status, ended_at, stock_model_id, condition, subsidiary, serial_number, imei_1, imei_2")
         .order("id")
         .range(from, to), "Impossible de charger les affectations."),
       readAllRows((from, to) => supabaseAdmin.from("stock_movements").select("id, movement_type, assignment_id").order("id").range(from, to), "Impossible de charger les mouvements."),
       readAllRows((from, to) => supabaseAdmin.from("stock_categories").select("id, name").order("id").range(from, to), "Impossible de charger les catégories."),
       readAllRows((from, to) => supabaseAdmin.from("subsidiaries").select("id, name").order("id").range(from, to), "Impossible de charger les filiales."),
     ])
-  const statuses = new Set<StockOperationalStatus>([
+  const statuses = new Set<StockInventoryStatus>([
     "unconfirmed",
     "available",
     "assigned",
@@ -164,6 +172,7 @@ export async function getStockOverview(): Promise<StockOverview> {
     "out_of_service",
     "retired",
     "lost",
+    "archived",
   ])
 
   const activeAssignmentIds = new Set(
@@ -178,43 +187,30 @@ export async function getStockOverview(): Promise<StockOverview> {
   const unresolvedAssignments = assignments.filter(
     (assignment) => assignment.equipment_id === null
   )
-  const availablePhysicalEquipment = equipment.filter((item) =>
-    isEquipmentAvailable(item as StockEquipment, activeAssignmentIds)
-  )
-  const availablePhysicalIds = new Set(
-    availablePhysicalEquipment.map((item) => item.id)
-  )
   const physicalItems = equipment.map((item) => ({
     id: item.id,
     modelId: item.model_id,
-    status:
-      activeAssignmentIds.has(item.id) || item.operational_status === "assigned"
-        ? "assigned" as StockOperationalStatus
-        : item.operational_status === "available"
-          ? availablePhysicalIds.has(item.id)
-            ? "available" as StockOperationalStatus
-            : "unconfirmed" as StockOperationalStatus
-          : item.operational_status,
+    status: getEffectiveEquipmentStatus(item as StockEquipment, activeAssignmentIds),
     subsidiaryId: item.subsidiary_id,
     subsidiaryName: null as string | null,
+    source: "physical" as const,
   }))
-  const legacyItems = unresolvedAssignments.map((assignment) => ({
+  const historicalItems = unresolvedAssignments.map((assignment) => ({
     id: assignment.id,
     modelId: assignment.stock_model_id,
     status:
-      assignment.status === "assigned"
-        ? isLegacyAssignmentActive(assignment)
-          ? "assigned" as StockOperationalStatus
+      assignment.status === "returned"
+        ? isLegacyEquipmentAvailable(assignment)
+          ? "available" as StockOperationalStatus
           : "unconfirmed" as StockOperationalStatus
-        : assignment.status === "returned"
-          ? isLegacyEquipmentAvailable(assignment)
-            ? "available" as StockOperationalStatus
-            : "unconfirmed" as StockOperationalStatus
+        : isLegacyAssignmentActive(assignment)
+          ? "assigned" as StockOperationalStatus
           : getLegacyEquipmentStatus(assignment.status),
     subsidiaryId: null as string | null,
     subsidiaryName: assignment.subsidiary,
+    source: "historical" as const,
   }))
-  const inventoryItems = [...physicalItems, ...legacyItems]
+  const inventoryItems = [...physicalItems, ...historicalItems]
   const subsidiaryByNormalizedName = new Map(
     subsidiaries.map((subsidiary) => [
       subsidiary.name.trim().toLocaleLowerCase("fr"),
@@ -224,13 +220,16 @@ export async function getStockOverview(): Promise<StockOverview> {
 
   return {
     activeModels: models.filter((model) => model.is_active === true).length,
-    activeAssignments: inventoryItems.filter((item) => item.status === "assigned").length,
-    availableEquipments: inventoryItems.filter((item) => item.status === "available").length,
+    activeAssignments: assignments.filter(isLegacyAssignmentActive).length,
+    availableEquipments: assignments.filter(isLegacyEquipmentAvailable).length,
     attributionOperations: countAttributionOperations(movements, assignments),
-    physicalEquipments: inventoryItems.length,
+    physicalEquipments: equipment.length,
     legacyAssignments: assignments.length,
     linkedAssignments: assignments.filter((assignment) => assignment.equipment_id !== null).length,
     unresolvedAssignments: unresolvedAssignments.length,
+    identifiableUnresolvedAssignments: unresolvedAssignments.filter((assignment) =>
+      Boolean(assignment.serial_number || assignment.imei_1 || assignment.imei_2)
+    ).length,
     pendingReconciliation: equipment.filter((item) =>
       item.reconciliation_status === "unresolved" || item.reconciliation_status === "candidate"
     ).length,
@@ -241,6 +240,8 @@ export async function getStockOverview(): Promise<StockOverview> {
         categoryId: category.id,
         categoryName: category.name,
         equipmentCount: items.length,
+        physicalCount: items.filter((item) => item.source === "physical").length,
+        historicalCount: items.filter((item) => item.source === "historical").length,
         activeCount: items.filter((item) => item.status === "assigned").length,
         availableCount: items.filter((item) => item.status === "available").length,
       }
@@ -248,6 +249,12 @@ export async function getStockOverview(): Promise<StockOverview> {
     statusDistribution: Array.from(statuses, (status) => ({
       status,
       count: inventoryItems.filter((item) => item.status === status).length,
+      physicalCount: inventoryItems.filter((item) =>
+        item.source === "physical" && item.status === status
+      ).length,
+      historicalCount: inventoryItems.filter((item) =>
+        item.source === "historical" && item.status === status
+      ).length,
     })),
     subsidiaryDistribution: subsidiaries.map((subsidiary) => ({
       subsidiaryId: subsidiary.id,
@@ -261,6 +268,16 @@ export async function getStockOverview(): Promise<StockOverview> {
             item.subsidiaryName.trim().toLocaleLowerCase("fr")
           ) === subsidiary.id
         )
+      ).length,
+      physicalCount: inventoryItems.filter((item) =>
+        item.source === "physical" && item.subsidiaryId === subsidiary.id
+      ).length,
+      historicalCount: inventoryItems.filter((item) =>
+        item.source === "historical" &&
+        item.subsidiaryName !== null &&
+        subsidiaryByNormalizedName.get(
+          item.subsidiaryName.trim().toLocaleLowerCase("fr")
+        ) === subsidiary.id
       ).length,
     })),
   }
@@ -329,11 +346,18 @@ export async function getStockAssignments(): Promise<StockAssignmentDetails[]> {
 }
 
 export async function getStockMovements(): Promise<StockMovementDetails[]> {
-  const [movementsResult, equipmentResult, usersResult, modelsResult] = await Promise.all([
+  const [movementsResult, equipmentResult, usersResult, modelsResult, assignmentsResult] = await Promise.all([
     readAllRows((from, to) => supabaseAdmin.from("stock_movements").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to), "Impossible de charger les mouvements."),
     readAllRows((from, to) => supabaseAdmin.from("stock_equipments").select("*").order("id").range(from, to), "Impossible de charger les équipements."),
     readAllRows((from, to) => supabaseAdmin.from("profiles").select("id, full_name, email").order("id").range(from, to), "Impossible de charger les utilisateurs."),
     readAllRows((from, to) => supabaseAdmin.from("stock_models").select("id, name, brand, model, model_number").order("id").range(from, to), "Impossible de charger les modèles."),
+    readAllRows((from, to) => supabaseAdmin
+      .from("stock_assignments")
+      .select("*")
+      .is("equipment_id", null)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to), "Impossible de charger les affectations historiques."),
   ])
 
   const equipment = equipmentResult
@@ -341,16 +365,52 @@ export async function getStockMovements(): Promise<StockMovementDetails[]> {
   const models = modelsResult
   const modelById = new Map(models.map((model) => [model.id, model]))
 
-  return movementsResult.map((movement) => {
+  const movementAssignmentIds = new Set(
+    movementsResult
+      .filter(isAttributionOperation)
+      .map((movement) => movement.assignment_id)
+      .filter((assignmentId): assignmentId is string => assignmentId !== null),
+  )
+  const movementDetails = movementsResult.map((movement) => {
     const item = equipment.find((equipmentItem) => equipmentItem.id === movement.equipment_id) || null
     return {
       ...movement,
+      source: "movement" as const,
       equipment: item,
       actor: users.find((user) => user.id === movement.actor_id) || null,
       collaborator: users.find((user) => user.id === movement.collaborator_id) || null,
       model: item ? modelById.get(item.model_id) || null : null,
     }
   }) as StockMovementDetails[]
+  const historicalDetails = assignmentsResult
+    .filter((assignment) => !movementAssignmentIds.has(assignment.id))
+    .map((assignment) => ({
+      ...assignment,
+      id: assignment.id,
+      equipment_id: null,
+      assignment_id: assignment.id,
+      movement_type: "assignment" as const,
+      occurred_at: assignment.created_at,
+      actor_id: assignment.assigned_by,
+      collaborator_id: assignment.user_id,
+      from_subsidiary_id: null,
+      to_subsidiary_id: null,
+      from_location: null,
+      to_location: assignment.department,
+      old_status: null,
+      new_status: assignment.status,
+      comment: assignment.notes,
+      metadata: {},
+      source: "historical_assignment" as const,
+      equipment: null,
+      actor: users.find((user) => user.id === assignment.assigned_by) || null,
+      collaborator: users.find((user) => user.id === assignment.user_id) || null,
+      model: modelById.get(assignment.stock_model_id) || null,
+    })) as StockMovementDetails[]
+
+  return [...movementDetails, ...historicalDetails].sort((left, right) =>
+    right.occurred_at.localeCompare(left.occurred_at)
+  )
 }
 
 export async function createPhysicalEquipment(input: {

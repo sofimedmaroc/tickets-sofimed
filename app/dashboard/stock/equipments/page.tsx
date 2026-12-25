@@ -4,6 +4,7 @@ import { ArrowLeft, Monitor } from "lucide-react"
 import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 import { Button } from "@/components/ui/button"
 import { getStockEquipments, getStockReferences } from "@/lib/stock"
+import { STOCK_OPERATIONAL_STATUSES } from "@/lib/stock-types"
 import { EquipmentWorkspace } from "./equipment-workspace"
 
 export const dynamic = "force-dynamic"
@@ -19,6 +20,15 @@ export default async function StockEquipmentPage({
     getCurrentUserProfile(),
     searchParams,
   ])
+  const initialStatus = params.status &&
+    STOCK_OPERATIONAL_STATUSES.includes(
+      params.status as (typeof STOCK_OPERATIONAL_STATUSES)[number],
+    )
+    ? params.status
+    : "all"
+  const initialModelId = references.models.some((model) => model.id === params.model)
+    ? params.model
+    : undefined
 
   return (
     <div className="space-y-6">
@@ -40,8 +50,8 @@ export default async function StockEquipmentPage({
           models: references.models.map((model) => ({ id: model.id, name: model.name, brand: model.brand, model: model.model })),
         }}
         isAdmin={profile?.role === "admin"}
-        initialModelId={params.model}
-        initialStatus={params.status}
+        initialModelId={initialModelId}
+        initialStatus={initialStatus}
       />
     </div>
   )

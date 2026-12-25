@@ -10,9 +10,14 @@ export const dynamic = "force-dynamic"
 export default async function StockHistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ equipment?: string }>
+  searchParams: Promise<{ equipment?: string; type?: string }>
 }) {
   const [movements, params] = await Promise.all([getStockMovements(), searchParams])
+  const initialType =
+    params.type === "attribution" ||
+    movements.some((movement) => movement.movement_type === params.type)
+      ? params.type
+      : "all"
 
   return (
     <div className="space-y-6">
@@ -28,7 +33,11 @@ export default async function StockHistoryPage({
         </div>
         <Button asChild variant="outline"><Link href="/dashboard/stock"><ArrowLeft className="size-4" /> Tableau de bord</Link></Button>
       </div>
-      <HistoryWorkspace movements={movements} initialEquipmentId={params.equipment} />
+      <HistoryWorkspace
+        movements={movements}
+        initialEquipmentId={params.equipment}
+        initialType={initialType}
+      />
     </div>
   )
 }

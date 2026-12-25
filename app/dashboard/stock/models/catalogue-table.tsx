@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Eye, PackageSearch, Search } from "lucide-react"
 
@@ -17,10 +17,21 @@ import {
 import type { StockModelSummary } from "@/lib/stock-types"
 import { StockEditDialog } from "../_components/stock-edit-dialog"
 
-export function CatalogueTable({ models, isAdmin }: { models: StockModelSummary[]; isAdmin: boolean }) {
+type ModelStatusFilter = "all" | "active" | "inactive"
+
+export function CatalogueTable({
+  models,
+  isAdmin,
+  initialStatus = "all",
+}: {
+  models: StockModelSummary[]
+  isAdmin: boolean
+  initialStatus?: ModelStatusFilter
+}) {
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("all")
-  const [status, setStatus] = useState("all")
+  const [status, setStatus] = useState<ModelStatusFilter>(initialStatus)
+  useEffect(() => setStatus(initialStatus), [initialStatus])
   const categories = useMemo(
     () => Array.from(new Set(models.map((model) => model.category?.name).filter(Boolean))) as string[],
     [models],
@@ -54,7 +65,18 @@ export function CatalogueTable({ models, isAdmin }: { models: StockModelSummary[
             {categories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={status} onValueChange={setStatus}>
+        <Select
+          value={status}
+          onValueChange={(value) => {
+            const nextStatus = value as ModelStatusFilter
+            setStatus(nextStatus)
+            const params = new URLSearchParams(window.location.search)
+            if (nextStatus === "all") params.delete("status")
+            else params.set("status", nextStatus)
+            const nextUrl = params.size ? `${window.location.pathname}?${params}` : window.location.pathname
+            window.history.replaceState(null, "", nextUrl)
+          }}
+        >
           <SelectTrigger><SelectValue placeholder="Tous les statuts" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les statuts</SelectItem>
@@ -72,6 +94,7 @@ export function CatalogueTable({ models, isAdmin }: { models: StockModelSummary[
                 <th className="px-4 py-3">Modèle</th>
                 <th className="px-4 py-3">Catégorie</th>
                 <th className="px-4 py-3 text-center">Physiques</th>
+                <th className="px-4 py-3 text-center">Historique</th>
                 <th className="px-4 py-3 text-center">Attribués</th>
                 <th className="px-4 py-3 text-center">Disponibles</th>
                 <th className="px-4 py-3">À rapprocher</th>
@@ -88,6 +111,7 @@ export function CatalogueTable({ models, isAdmin }: { models: StockModelSummary[
                   </td>
                   <td className="px-4 py-4">{model.category?.name || "—"}</td>
                   <td className="px-4 py-4 text-center font-semibold">{model.equipmentCount}</td>
+                  <td className="px-4 py-4 text-center text-amber-700">{model.historicalCount}</td>
                   <td className="px-4 py-4 text-center text-emerald-700">{model.assignedCount}</td>
                   <td className="px-4 py-4 text-center text-blue-700">{model.availableCount}</td>
                   <td className="px-4 py-4">
@@ -114,7 +138,7 @@ export function CatalogueTable({ models, isAdmin }: { models: StockModelSummary[
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-14 text-center text-slate-500">
+                  <td colSpan={9} className="px-4 py-14 text-center text-slate-500">
                     <PackageSearch className="mx-auto mb-3 size-8 text-slate-300" />
                     Aucun modèle ne correspond aux filtres.
                   </td>

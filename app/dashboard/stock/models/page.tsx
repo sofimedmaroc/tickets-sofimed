@@ -9,11 +9,20 @@ import { CatalogueTable } from "./catalogue-table"
 
 export const dynamic = "force-dynamic"
 
-export default async function StockModelsPage() {
-  const [models, profile] = await Promise.all([
+export default async function StockModelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>
+}) {
+  const [models, profile, params] = await Promise.all([
     getStockModelSummaries(),
     getCurrentUserProfile(),
+    searchParams,
   ])
+  const initialStatus =
+    params.status === "active" || params.status === "inactive"
+      ? params.status
+      : "all"
 
   return (
     <div className="space-y-6">
@@ -34,7 +43,11 @@ export default async function StockModelsPage() {
           {profile?.role === "admin" && <StockCreateDialog />}
         </div>
       </div>
-      <CatalogueTable models={models} isAdmin={profile?.role === "admin"} />
+      <CatalogueTable
+        models={models}
+        isAdmin={profile?.role === "admin"}
+        initialStatus={initialStatus}
+      />
     </div>
   )
 }

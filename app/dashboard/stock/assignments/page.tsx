@@ -20,6 +20,14 @@ export default async function StockAssignmentsPage({
     getCurrentUserProfile(),
     searchParams,
   ])
+  const initialState =
+    params.state === "active" ||
+    params.state === "available" ||
+    params.state === "ended" ||
+    params.state === "unresolved" ||
+    params.state === "all"
+      ? params.state
+      : "active"
 
   return (
     <div className="space-y-6">
@@ -39,7 +47,7 @@ export default async function StockAssignmentsPage({
         users={references.users.map((user) => ({ id: user.id, full_name: user.full_name, email: user.email }))}
         subsidiaries={references.subsidiaries}
         isAdmin={profile?.role === "admin" && profile.is_active === true}
-        initialState={params.state === "ended" ? "ended" : params.state === "unresolved" ? "unresolved" : undefined}
+        initialState={initialState}
       />
     </div>
   )

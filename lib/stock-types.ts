@@ -33,6 +33,7 @@ export const STOCK_MOVEMENT_TYPES = [
 
 export type StockCondition = (typeof STOCK_CONDITIONS)[number]
 export type StockOperationalStatus = (typeof STOCK_OPERATIONAL_STATUSES)[number]
+export type StockInventoryStatus = StockOperationalStatus | "archived"
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number]
 
 export interface StockCategory {
@@ -142,20 +143,35 @@ export interface StockOverview {
   legacyAssignments: number
   linkedAssignments: number
   unresolvedAssignments: number
+  identifiableUnresolvedAssignments: number
   pendingReconciliation: number
   categoryDistribution: Array<{
     categoryId: string
     categoryName: string
     equipmentCount: number
+    physicalCount: number
+    historicalCount: number
     activeCount: number
     availableCount: number
   }>
-  statusDistribution: Array<{ status: StockOperationalStatus; count: number }>
-  subsidiaryDistribution: Array<{ subsidiaryId: string; name: string; count: number }>
+  statusDistribution: Array<{
+    status: StockInventoryStatus
+    count: number
+    physicalCount: number
+    historicalCount: number
+  }>
+  subsidiaryDistribution: Array<{
+    subsidiaryId: string
+    name: string
+    count: number
+    physicalCount: number
+    historicalCount: number
+  }>
 }
 
 export interface StockModelSummary extends StockModel {
   equipmentCount: number
+  historicalCount: number
   assignedCount: number
   availableCount: number
   maintenanceCount: number
@@ -189,7 +205,10 @@ export interface StockAssignmentDetails extends StockAssignment {
   } | null
 }
 
-export interface StockMovementDetails extends StockMovement {
+export interface StockMovementDetails extends Omit<StockMovement, "equipment_id" | "actor_id"> {
+  equipment_id: string | null
+  actor_id: string | null
+  source: "movement" | "historical_assignment"
   equipment: StockEquipment | null
   actor: { id: string; full_name: string; email: string } | null
   collaborator: { id: string; full_name: string; email: string } | null

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import type { StockEquipmentDetails } from "@/lib/stock-types"
-import { canAssignEquipment } from "@/lib/stock-rules"
+import { canAssignEquipment, getEffectiveEquipmentStatus } from "@/lib/stock-rules"
 
 type Reference = {
   models: Array<{ id: string; name: string; brand: string; model: string }>
@@ -71,8 +71,11 @@ function isActuallyAvailable(item: StockEquipmentDetails) {
 }
 
 function displayStatus(item: StockEquipmentDetails) {
-  if (item.operational_status === "available" && !isActuallyAvailable(item)) return "Non attribuable"
-  return STATUS_LABELS[item.operational_status] || item.operational_status
+  const status = getEffectiveEquipmentStatus(
+    item,
+    new Set(item.activeAssignment ? [item.id] : []),
+  )
+  return STATUS_LABELS[status] || status
 }
 
 function statusClass(status: string, available: boolean) {
@@ -111,6 +114,8 @@ export function EquipmentWorkspace({
   const [assignOpen, setAssignOpen] = useState(false)
   const [selected, setSelected] = useState<StockEquipmentDetails | null>(null)
   const [pending, startTransition] = useTransition()
+  useEffect(() => setModelFilter(initialModelId || "all"), [initialModelId])
+  useEffect(() => setStatusFilter(initialStatus || "all"), [initialStatus])
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -127,7 +132,10 @@ export function EquipmentWorkspace({
       (modelFilter === "all" || item.model_id === modelFilter) &&
       (statusFilter === "all" || (statusFilter === "available"
         ? isActuallyAvailable(item)
-        : item.operational_status === statusFilter)) &&
+        : getEffectiveEquipmentStatus(
+            item,
+            new Set(item.activeAssignment ? [item.id] : []),
+          ) === statusFilter)) &&
       (categoryFilter === "all" || item.model.category?.name === categoryFilter)
     )
   }, [categoryFilter, equipment, modelFilter, query, statusFilter])
@@ -184,7 +192,17 @@ export function EquipmentWorkspace({
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Inventaire, série, IMEI, collaborateur…" className="pl-9" />
         </div>
-        <Select value={modelFilter} onValueChange={setModelFilter}>
+        <Select
+          value={modelFilter}
+          onValueChange={(value) => {
+            setModelFilter(value)
+            const params = new URLSearchParams(window.location.search)
+            if (value === "all") params.delete("model")
+            else params.set("model", value)
+            const nextUrl = params.size ? `${window.location.pathname}?${params}` : window.location.pathname
+            window.history.replaceState(null, "", nextUrl)
+          }}
+        >
           <SelectTrigger><SelectValue placeholder="Modèle" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les modèles</SelectItem>
@@ -200,7 +218,17 @@ export function EquipmentWorkspace({
             {references.categories.map((category) => <SelectItem key={category.id} value={category.name}>{category.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <Select
+          value={statusFilter}
+          onValueChange={(value) => {
+            setStatusFilter(value)
+            const params = new URLSearchParams(window.location.search)
+            if (value === "all") params.delete("status")
+            else params.set("status", value)
+            const nextUrl = params.size ? `${window.location.pathname}?${params}` : window.location.pathname
+            window.history.replaceState(null, "", nextUrl)
+          }}
+        >
           <SelectTrigger><SelectValue placeholder="Statut" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous statuts</SelectItem>
@@ -247,7 +275,18 @@ export function EquipmentWorkspace({
                     <Badge variant="outline">{item.asset_condition ? CONDITION_LABELS[item.asset_condition] : "Non évalué"}</Badge>
                   </td>
                   <td className="px-4 py-4">
-                    <Badge variant="outline" className={statusClass(item.operational_status, isActuallyAvailable(item))}>{displayStatus(item)}</Badge>
+                    <Badge
+                      variant="outline"
+                      className={statusClass(
+                        getEffectiveEquipmentStatus(
+                          item,
+                          new Set(item.activeAssignment ? [item.id] : []),
+                        ),
+                        isActuallyAvailable(item),
+                      )}
+                    >
+                      {displayStatus(item)}
+                    </Badge>
                   </td>
                   <td className="px-4 py-4">
                     {item.activeAssignment?.collaborator ? (
@@ -285,7 +324,7 @@ export function EquipmentWorkspace({
                 <tr>
                   <td colSpan={7} className="px-4 py-16 text-center">
                     <PackagePlus className="mx-auto mb-3 size-9 text-slate-300" />
-                    <p className="font-medium text-slate-700">Aucun équipement physique confirmé</p>
+                    <p className="font-medium text-slate-700">Aucun équipement physique ne correspond</p>
                     <p className="mt-1 text-sm text-slate-500">
                       Les affectations historiques ne sont pas converties automatiquement et restent à rapprocher manuellement.
                     </p>

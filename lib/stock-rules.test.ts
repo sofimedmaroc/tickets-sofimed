@@ -4,10 +4,13 @@ import { test } from "node:test"
 import {
   canAssignEquipment,
   countAttributionOperations,
+  getEffectiveEquipmentStatus,
   getLegacyEquipmentStatus,
+  isAttributionOperation,
   isEquipmentAvailable,
   isLegacyAssignmentActive,
   isLegacyEquipmentAvailable,
+  matchesAssignmentState,
 } from "./stock-rules.ts"
 
 const baseEquipment = {
@@ -38,7 +41,7 @@ test("assignment uses the same availability rule as dashboard stock", () => {
   assert.equal(canAssignEquipment(baseEquipment, new Set([baseEquipment.id])), false)
 })
 
-test("dashboard counts confirmed movements and unresolved historical assignments", () => {
+test("dashboard attribution operations count the rows shown by attribution history", () => {
   assert.equal(countAttributionOperations(
     [
       { id: "movement-1", movement_type: "assignment" },
@@ -46,35 +49,34 @@ test("dashboard counts confirmed movements and unresolved historical assignments
       { id: "movement-3", movement_type: "return" },
       { id: "movement-1", movement_type: "assignment" },
     ],
-    [
-      { id: "assignment-1", equipment_id: null },
-      { id: "assignment-2", equipment_id: null },
-      { id: "assignment-3", equipment_id: "equipment-1" },
-      { id: "assignment-1", equipment_id: null },
-    ],
-  ), 4)
+    [],
+  ), 2)
 
   assert.equal(countAttributionOperations(
-    [{ id: "movement-1", movement_type: "assignment" }],
-    [{ id: "assignment-1", equipment_id: "equipment-1" }],
+    [{ id: "movement-1", movement_type: "assignment", assignment_id: "assignment-1" }],
+    [{ id: "assignment-1", equipment_id: null }],
   ), 1)
+  assert.equal(isAttributionOperation({ movement_type: "reassignment" }), true)
+  assert.equal(isAttributionOperation({ movement_type: "return" }), false)
 })
 
-test("71 unresolved assignments are counted exactly once", () => {
-  const assignments = Array.from({ length: 71 }, (_, index) => ({
-    id: `assignment-${index + 1}`,
-    equipment_id: null,
-  }))
+test("duplicate attribution movements are counted exactly once", () => {
   const movements = [
     { id: "movement-1", movement_type: "assignment" },
     { id: "movement-1", movement_type: "assignment" },
     { id: "movement-2", movement_type: "reassignment" },
   ]
 
-  assert.equal(countAttributionOperations(
-    movements,
-    [...assignments, assignments[0]],
-  ), 73)
+  assert.equal(countAttributionOperations(movements, []), 2)
+})
+
+test("historical attribution operations remain visible without physical equipment", () => {
+  const assignments = Array.from({ length: 71 }, (_, index) => ({
+    id: `assignment-${index + 1}`,
+    equipment_id: null,
+  }))
+
+  assert.equal(countAttributionOperations([], assignments), 71)
 })
 
 test("unresolved assignments do not create linked equipment assignments", () => {
@@ -114,7 +116,9 @@ test("legacy assignment statuses map to dashboard equipment statuses", () => {
   assert.equal(getLegacyEquipmentStatus("maintenance"), "maintenance")
   assert.equal(getLegacyEquipmentStatus("lost"), "lost")
   assert.equal(getLegacyEquipmentStatus("stolen"), "lost")
-  assert.equal(getLegacyEquipmentStatus("archived"), "unconfirmed")
+  assert.equal(getLegacyEquipmentStatus("archived"), "archived")
+  assert.equal(getLegacyEquipmentStatus("out_of_service"), "out_of_service")
+  assert.equal(getLegacyEquipmentStatus("retired"), "retired")
   assert.equal(getLegacyEquipmentStatus("unknown"), "unconfirmed")
 })
 
@@ -146,4 +150,30 @@ test("legacy availability and active counts use assignment lifecycle data", () =
     }),
     false,
   )
+})
+
+test("effective equipment status uses the same assignment and availability rules as lists", () => {
+  assert.equal(getEffectiveEquipmentStatus(baseEquipment, new Set()), "available")
+  assert.equal(getEffectiveEquipmentStatus(baseEquipment, new Set([baseEquipment.id])), "assigned")
+  assert.equal(
+    getEffectiveEquipmentStatus(
+      { ...baseEquipment, asset_condition: null },
+      new Set(),
+    ),
+    "unconfirmed",
+  )
+})
+
+test("assignment filters match dashboard lifecycle counts", () => {
+  const active = { equipment_id: "equipment-1", status: "assigned", ended_at: null }
+  const ended = { equipment_id: "equipment-1", status: "returned", ended_at: "2026-01-01" }
+  const unresolved = { equipment_id: null, status: "assigned", ended_at: null }
+
+  assert.equal(matchesAssignmentState(active, "active"), true)
+  assert.equal(matchesAssignmentState(ended, "active"), false)
+  assert.equal(matchesAssignmentState(unresolved, "active"), true)
+  assert.equal(matchesAssignmentState(unresolved, "unresolved"), true)
+  assert.equal(matchesAssignmentState(active, "ended"), false)
+  assert.equal(matchesAssignmentState(ended, "ended"), true)
+  assert.equal(matchesAssignmentState(ended, "all"), true)
 })

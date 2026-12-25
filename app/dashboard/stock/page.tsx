@@ -38,6 +38,7 @@ const STATUS_LABELS = {
   out_of_service: "Hors service",
   retired: "Réformés",
   lost: "Perdus",
+  archived: "Archivés",
 }
 
 const STATUS_STYLES: Record<keyof typeof STATUS_LABELS, { icon: LucideIcon; color: string }> = {
@@ -48,6 +49,7 @@ const STATUS_STYLES: Record<keyof typeof STATUS_LABELS, { icon: LucideIcon; colo
   out_of_service: { icon: PowerOff, color: "text-orange-600" },
   retired: { icon: Archive, color: "text-slate-500" },
   lost: { icon: SearchX, color: "text-rose-600" },
+  archived: { icon: Archive, color: "text-slate-500" },
 }
 
 const CARD = "rounded-xl border border-slate-200 bg-white"
@@ -108,8 +110,17 @@ export default async function StockDashboardPage() {
   const hasReconciliationGap =
     overview.unresolvedAssignments > 0 ||
     overview.physicalEquipments === 0
-  const statusCount = (status: keyof typeof STATUS_LABELS) =>
-    overview.statusDistribution.find((item) => item.status === status)?.count ?? 0
+  const physicalStatusCount = (status: keyof typeof STATUS_LABELS) =>
+    overview.statusDistribution.find((item) => item.status === status)?.physicalCount ?? 0
+  const historicalStatusCount = (status: keyof typeof STATUS_LABELS) =>
+    overview.statusDistribution.find((item) => item.status === status)?.historicalCount ?? 0
+  const statusDetail = (status: keyof typeof STATUS_LABELS) => {
+    const historicalCount = historicalStatusCount(status)
+    if (historicalCount > 0) {
+      return `Aucun équipement physique confirmé ; ${historicalCount} ligne${historicalCount > 1 ? "s" : ""} historique${historicalCount > 1 ? "s" : ""}.`
+    }
+    return "Aucun matériel enregistré dans ce statut."
+  }
 
   const shortcutDetails = [
     "Marques, catégories et compteurs physiques associés.",
@@ -119,6 +130,10 @@ export default async function StockDashboardPage() {
 
   const blue = "bg-blue-50 text-blue-700 ring-blue-100"
   const neutral = "bg-slate-50 text-slate-600 ring-slate-200"
+  const inventoryCount = overview.categoryDistribution.reduce(
+    (total, category) => total + category.equipmentCount,
+    0,
+  )
 
   return (
     <div className="space-y-6">
@@ -151,8 +166,13 @@ export default async function StockDashboardPage() {
             <p className="font-semibold text-amber-950">Réconciliation du parc en attente</p>
             <p className="mt-1 text-sm leading-6 text-amber-800">
               {overview.unresolvedAssignments} affectations historiques ne sont pas encore reliées
-              à un équipement physique. Les chiffres ci-dessous sont calculés uniquement depuis les
-              données confirmées ; aucune valeur de référence n’est injectée artificiellement.
+              à un équipement physique. {overview.identifiableUnresolvedAssignments} disposent
+              d’un numéro de série ou d’un IMEI exploitable pour un rapprochement manuel.
+              Aucune affectation n’est convertie automatiquement.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-amber-700">
+              Stratégie : vérifier physiquement l’identifiant et le modèle, enregistrer explicitement
+              l’équipement, puis lier une seule affectation historique au candidat vérifié.
             </p>
           </div>
           <Badge variant="outline" className="w-fit border-amber-300 bg-white text-amber-800">
@@ -162,38 +182,50 @@ export default async function StockDashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Modèles actifs" value={overview.activeModels} detail="Références du catalogue, sans quantité physique." icon={Layers} href="/dashboard/stock/models" tone={blue} />
-        <MetricCard label="Matériels attribués" value={overview.activeAssignments} detail={`${overview.unresolvedAssignments} affectations historiques à rapprocher.`} icon={UserCheck} href="/dashboard/stock/assignments" tone={blue} />
-        <MetricCard label="Matériels disponibles" value={overview.availableEquipments} detail="Présence confirmée, fonctionnels et non attribués." icon={PackageCheck} href="/dashboard/stock/equipments?status=available" tone="bg-emerald-50 text-emerald-700 ring-emerald-100" />
-        <MetricCard label="Opérations d’attribution" value={overview.attributionOperations} detail="Mouvements confirmés et affectations historiques à rapprocher." icon={ArrowLeftRight} href="/dashboard/stock/assignments?state=all" tone={blue} />
+        <MetricCard label="Modèles actifs" value={overview.activeModels} detail="Références du catalogue, sans quantité physique." icon={Layers} href="/dashboard/stock/models?status=active" tone={blue} />
+        <MetricCard label="Matériels attribués" value={overview.activeAssignments} detail={`${overview.unresolvedAssignments} affectations historiques à rapprocher, avec collaborateurs.`} icon={UserCheck} href="/dashboard/stock/assignments?state=active" tone={blue} />
+        <MetricCard label="Matériels disponibles" value={overview.availableEquipments} detail="Matériels historiques restitués, à rapprocher avec un équipement physique." icon={PackageCheck} href="/dashboard/stock/assignments?state=available" tone="bg-emerald-50 text-emerald-700 ring-emerald-100" />
+        <MetricCard label="Opérations d’attribution" value={overview.attributionOperations} detail="Mouvements confirmés et affectations historiques conservées." icon={ArrowLeftRight} href="/dashboard/stock/history?type=attribution" tone={blue} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        <MetricCard label="Équipements physiques" value={overview.physicalEquipments} detail="Équipements confirmés et unités historiques consolidées." icon={Laptop} href="/dashboard/stock/equipments" tone={neutral} />
-        <MetricCard label="En maintenance" value={statusCount("maintenance")} detail="Équipements physiques déclarés en maintenance." icon={Wrench} href="/dashboard/stock/equipments?status=maintenance" tone="bg-amber-50 text-amber-700 ring-amber-100" />
-        <MetricCard label="Hors service" value={statusCount("out_of_service")} detail="Équipements physiques hors service." icon={PowerOff} href="/dashboard/stock/equipments?status=out_of_service" tone="bg-orange-50 text-orange-700 ring-orange-100" />
-        <MetricCard label="Réformés" value={statusCount("retired")} detail="Équipements physiques réformés." icon={Archive} href="/dashboard/stock/equipments?status=retired" tone={neutral} />
+        <MetricCard
+          label="Équipements physiques"
+          value={overview.physicalEquipments}
+          detail={overview.physicalEquipments > 0
+            ? "Équipements confirmés enregistrés dans le parc physique."
+            : `${overview.unresolvedAssignments} affectations historiques existent, mais aucun équipement physique n’est encore confirmé.`}
+          icon={Laptop}
+          href="/dashboard/stock/equipments"
+          tone={neutral}
+        />
+        <MetricCard label="En maintenance" value={physicalStatusCount("maintenance")} detail={statusDetail("maintenance")} icon={Wrench} href="/dashboard/stock/equipments?status=maintenance" tone="bg-amber-50 text-amber-700 ring-amber-100" />
+        <MetricCard label="Hors service" value={physicalStatusCount("out_of_service")} detail={statusDetail("out_of_service")} icon={PowerOff} href="/dashboard/stock/equipments?status=out_of_service" tone="bg-orange-50 text-orange-700 ring-orange-100" />
+        <MetricCard label="Réformés" value={physicalStatusCount("retired")} detail={statusDetail("retired")} icon={Archive} href="/dashboard/stock/equipments?status=retired" tone={neutral} />
         <MetricCard label="Affectations à rapprocher" value={overview.unresolvedAssignments} detail="Affectations historiques sans équipement lié ; aucune conversion automatique." icon={Unlink} href="/dashboard/stock/assignments?state=unresolved" tone="bg-rose-50 text-rose-700 ring-rose-100" />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
         <section className={`${CARD} xl:col-span-2`}>
-          <SectionHeader icon={ChartColumnBig} title="Parc par catégorie" detail="Équipements physiques et situation actuelle." />
+          <SectionHeader icon={ChartColumnBig} title="Parc par catégorie" detail="Équipements physiques et affectations historiques non rapprochées, identifiés séparément." />
           <div className="space-y-4 p-5">
             {overview.categoryDistribution.map((category) => {
-              const width = overview.physicalEquipments > 0
-                ? Math.max(2, Math.round(category.equipmentCount / overview.physicalEquipments * 100))
+              const width = inventoryCount > 0
+                ? Math.max(2, Math.round(category.equipmentCount / inventoryCount * 100))
                 : 0
               return (
                 <div key={category.categoryId}>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
                     <span className="truncate font-medium text-slate-800">{category.categoryName}</span>
                     <span className="tabular-nums text-slate-500">
-                      {category.equipmentCount} au total, {category.activeCount} attribués, {category.availableCount} disponibles
+                      {category.physicalCount} physique{category.physicalCount > 1 ? "s" : ""}, {category.historicalCount} historique{category.historicalCount > 1 ? "s" : ""}
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full bg-blue-600" style={{ width: `${width}%` }} />
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {category.activeCount} attribué{category.activeCount > 1 ? "s" : ""} · {category.availableCount} disponible{category.availableCount > 1 ? "s" : ""}
                   </div>
                 </div>
               )
@@ -202,7 +234,7 @@ export default async function StockDashboardPage() {
         </section>
 
         <section className={CARD}>
-          <SectionHeader icon={Gauge} title="Statut du parc" detail="Équipements physiques enregistrés." />
+          <SectionHeader icon={Gauge} title="Statut du parc" detail="Les volumes physiques et historiques sont distingués." />
           <ul className="divide-y divide-slate-100 px-5 py-2">
             {overview.statusDistribution.map((item) => {
               const { icon: Icon, color } = STATUS_STYLES[item.status]
@@ -210,7 +242,10 @@ export default async function StockDashboardPage() {
                 <li key={item.status} className="flex items-center gap-3 py-2.5 text-sm">
                   <Icon className={`size-4 ${color}`} aria-hidden />
                   <span className="flex-1 text-slate-700">{STATUS_LABELS[item.status]}</span>
-                  <span className="font-semibold tabular-nums text-slate-950">{item.count}</span>
+                  <div className="text-right">
+                    <p className="font-semibold tabular-nums text-slate-950">{item.count}</p>
+                    <p className="text-[11px] text-slate-500">{item.physicalCount} phys. · {item.historicalCount} hist.</p>
+                  </div>
                 </li>
               )
             })}
@@ -219,19 +254,22 @@ export default async function StockDashboardPage() {
       </div>
 
       <section className={CARD}>
-        <SectionHeader icon={Building2} title="Répartition par filiale" detail="Équipements physiques dont la filiale est renseignée." />
+        <SectionHeader icon={Building2} title="Répartition par filiale" detail="Source physique confirmée et source historique, sans conversion automatique." />
         <div className="p-5">
-          {overview.subsidiaryDistribution.length ? (
+          {overview.subsidiaryDistribution.some((item) => item.count > 0) ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {overview.subsidiaryDistribution.map((item) => (
+              {overview.subsidiaryDistribution.filter((item) => item.count > 0).map((item) => (
                 <div key={item.subsidiaryId} className="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3">
                   <Building2 className="size-4 shrink-0 text-slate-400" aria-hidden />
                   <span className="flex-1 truncate text-sm text-slate-700">{item.name}</span>
-                  <span className="font-semibold tabular-nums text-slate-950">{item.count}</span>
+                  <div className="text-right">
+                    <p className="font-semibold tabular-nums text-slate-950">{item.count}</p>
+                    <p className="text-[11px] text-slate-500">{item.physicalCount} phys. · {item.historicalCount} hist.</p>
+                  </div>
                 </div>
               ))}
             </div>
-          ) : <p className="text-sm text-slate-500">Aucune filiale disponible dans les données Supabase.</p>}
+          ) : <p className="text-sm text-slate-500">Aucun matériel rattaché à une filiale n’est disponible dans Supabase.</p>}
         </div>
       </section>
 
