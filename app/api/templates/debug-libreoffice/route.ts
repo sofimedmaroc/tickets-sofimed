@@ -1,20 +1,33 @@
 import { NextResponse } from 'next/server'
 import { exec } from 'child_process'
 import { promisify } from 'util'
+import { documentError, requireDocumentAccess } from '@/lib/document-security'
 
 const execAsync = promisify(exec)
 
+type LibreOfficeTest = {
+  success: boolean
+  error?: string
+  code?: number | string
+  stdout?: string
+  stderr?: string
+}
+
 export async function GET() {
+  if (process.env.NODE_ENV === 'production') {
+    return documentError(404, 'Not found')
+  }
+
+  const authorization = await requireDocumentAccess(true)
+  if (!authorization.ok) return authorization.response
+
   try {
-    const debugInfo: any = {
+    const debugInfo: {
+      timestamp: string
+      libreOfficeTests: Record<string, LibreOfficeTest>
+    } = {
       timestamp: new Date().toISOString(),
-      environment: {
-        PATH: process.env.PATH,
-        PWD: process.env.PWD,
-        USER: process.env.USER,
-        HOME: process.env.HOME
-      },
-      libreOfficeTests: {} as Record<string, { success: boolean; error?: string; code?: number; stdout?: string; stderr?: string }>
+      libreOfficeTests: {},
     }
 
     // Test different LibreOffice commands
@@ -40,25 +53,26 @@ export async function GET() {
           stdout: stdout.trim(),
           stderr: stderr.trim()
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const code = error && typeof error === 'object' && 'code' in error
+          ? error.code
+          : undefined
         debugInfo.libreOfficeTests[command] = {
           success: false,
-          error: error.message,
-          code: error.code
+          error: 'Command unavailable',
+          code: typeof code === 'number' || typeof code === 'string'
+            ? code
+            : undefined
         }
       }
     }
 
-    return NextResponse.json(debugInfo)
+    return NextResponse.json(debugInfo, {
+      headers: { 'Cache-Control': 'no-store' },
+    })
 
   } catch (error) {
     console.error('Debug endpoint error:', error)
-    return NextResponse.json(
-      { 
-        error: 'Debug endpoint failed',
-        message: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
+    return documentError(500, 'Debug endpoint failed')
   }
 }

@@ -1,74 +1,71 @@
-import { NextRequest, NextResponse } from "next/server";
-import { readFile, access } from "fs/promises";
-import path from "path";
+import { NextRequest, NextResponse } from "next/server"
+import { readFile, realpath, stat } from "fs/promises"
+import path from "path"
+import {
+  requireDocumentAccess,
+  documentError,
+} from "@/lib/document-security"
+import {
+  isSafeDocumentFilename,
+  MAX_DOCUMENT_DOWNLOAD_BYTES,
+} from "@/lib/document-security-rules"
 
-interface RouteParams {
-  params: {
-    filename: string;
-  };
-}
+export const runtime = "nodejs"
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   props: { params: Promise<{ filename: string }> },
 ) {
+  const authorization = await requireDocumentAccess()
+  if (!authorization.ok) return authorization.response
+
   try {
-    const params = await props.params;
-    const { filename } = params;
-
-    if (!filename) {
-      return NextResponse.json(
-        { error: "Filename is required" },
-        { status: 400 },
-      );
+    const { filename } = await props.params
+    if (!isSafeDocumentFilename(filename)) {
+      return documentError(400, "Invalid document name")
     }
 
-    // Security: prevent directory traversal
+    const outputsDir = path.join(process.cwd(), "temp", "outputs")
+    const outputRoot = await realpath(outputsDir).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null
+      throw error
+    })
+    if (!outputRoot) return documentError(404, "Document not found")
+
+    const candidatePath = path.join(outputRoot, filename)
+    const resolvedPath = await realpath(candidatePath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null
+      throw error
+    })
     if (
-      filename.includes("..") ||
-      filename.includes("/") ||
-      filename.includes("\\")
+      !resolvedPath ||
+      !resolvedPath.startsWith(`${outputRoot}${path.sep}`)
     ) {
-      return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
+      return documentError(404, "Document not found")
     }
 
-    const outputsDir = path.join(process.cwd(), "temp", "outputs");
-    const filePath = path.join(outputsDir, filename);
-
-    // Check if file exists
-    try {
-      await access(filePath);
-    } catch {
-      return NextResponse.json({ error: "File not found" }, { status: 404 });
+    const fileStats = await stat(resolvedPath)
+    if (!fileStats.isFile()) return documentError(404, "Document not found")
+    if (fileStats.size > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      return documentError(413, "Document is too large")
     }
 
-    // Read file
-    const fileBuffer = await readFile(filePath);
+    const fileBuffer = await readFile(resolvedPath)
+    const contentType = filename.toLowerCase().endsWith(".pdf")
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-    // Determine content type based on file extension
-    const ext = path.extname(filename).toLowerCase();
-    let contentType = "application/octet-stream";
-
-    if (ext === ".pdf") {
-      contentType = "application/pdf";
-    } else if (ext === ".docx") {
-      contentType =
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    }
-
-    // Return file as response
     return new NextResponse(fileBuffer, {
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
         "Content-Length": fileBuffer.length.toString(),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
       },
-    });
+    })
   } catch (error) {
-    console.error("Error downloading file:", error);
-    return NextResponse.json(
-      { error: "Failed to download file" },
-      { status: 500 },
-    );
+    console.error("Document download failed:", error)
+    return documentError(500, "Unable to download document")
   }
 }

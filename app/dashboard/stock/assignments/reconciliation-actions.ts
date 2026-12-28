@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache"
 
-import { getCurrentUserProfile } from "@/app/dashboard/_actions"
+import { requireStockAdmin } from "@/lib/stock-security"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export async function reconcileStockAssignmentAction(assignmentId: string, equipmentId: string) {
-  const profile = await getCurrentUserProfile()
-  if (!profile || profile.is_active !== true || profile.role !== "admin") {
+  const profile = await requireStockAdmin().catch(() => null)
+  if (!profile) {
     return { success: false as const, error: "Cette opération est réservée aux administrateurs actifs." }
   }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assignmentId) ||

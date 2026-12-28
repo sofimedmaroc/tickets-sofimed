@@ -115,9 +115,10 @@ export default async function StockDashboardPage() {
   const historicalStatusCount = (status: keyof typeof STATUS_LABELS) =>
     overview.statusDistribution.find((item) => item.status === status)?.historicalCount ?? 0
   const statusDetail = (status: keyof typeof STATUS_LABELS) => {
+    const physicalCount = physicalStatusCount(status)
     const historicalCount = historicalStatusCount(status)
-    if (historicalCount > 0) {
-      return `Aucun équipement physique confirmé ; ${historicalCount} ligne${historicalCount > 1 ? "s" : ""} historique${historicalCount > 1 ? "s" : ""}.`
+    if (physicalCount > 0 || historicalCount > 0) {
+      return `${physicalCount} équipement${physicalCount > 1 ? "s" : ""} physique${physicalCount > 1 ? "s" : ""} · ${historicalCount} historique${historicalCount > 1 ? "s" : ""}.`
     }
     return "Aucun matériel enregistré dans ce statut."
   }
@@ -158,7 +159,7 @@ export default async function StockDashboardPage() {
           </Button>
         </div>
       </header>
-
+  
       {hasReconciliationGap && (
         <div className="flex flex-col gap-3 rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-4 sm:flex-row sm:items-start">
           <TriangleAlert className="size-5 shrink-0 text-amber-600" aria-hidden />
@@ -181,14 +182,29 @@ export default async function StockDashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard label="Modèles actifs" value={overview.activeModels} detail="Références du catalogue, sans quantité physique." icon={Layers} href="/dashboard/stock/models?status=active" tone={blue} />
-        <MetricCard label="Matériels attribués" value={overview.activeAssignments} detail={`${overview.unresolvedAssignments} affectations historiques à rapprocher, avec collaborateurs.`} icon={UserCheck} href="/dashboard/stock/assignments?state=active" tone={blue} />
-        <MetricCard label="Matériels disponibles" value={overview.availableEquipments} detail="Matériels historiques restitués, à rapprocher avec un équipement physique." icon={PackageCheck} href="/dashboard/stock/assignments?state=available" tone="bg-emerald-50 text-emerald-700 ring-emerald-100" />
+        <MetricCard label="Équipements affectés" value={overview.assignedPhysicalEquipments} detail="Équipements physiques ayant une affectation active." icon={UserCheck} href="/dashboard/stock/assignments?state=active" tone={blue} />
+        <MetricCard
+          label="Disponibles à rapprocher"
+          value={overview.availableHistoricalAssignments}
+          detail={`${overview.availablePhysicalEquipments} disponible${overview.availablePhysicalEquipments > 1 ? "s" : ""} physique${overview.availablePhysicalEquipments > 1 ? "s" : ""} dans le parc confirmé.`}
+          icon={PackageCheck}
+          href="/dashboard/stock/assignments?state=available"
+          tone="bg-emerald-50 text-emerald-700 ring-emerald-100"
+        />
+        <MetricCard
+          label="Équipements disponibles"
+          value={overview.availablePhysicalEquipments}
+          detail="Matériels physiques confirmés, évalués et non attribués."
+          icon={PackageCheck}
+          href="/dashboard/stock/equipments?status=available"
+          tone="bg-emerald-50 text-emerald-700 ring-emerald-100"
+        />
         <MetricCard label="Opérations d’attribution" value={overview.attributionOperations} detail="Mouvements confirmés et affectations historiques conservées." icon={ArrowLeftRight} href="/dashboard/stock/history?type=attribution" tone={blue} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <MetricCard
           label="Équipements physiques"
           value={overview.physicalEquipments}
@@ -202,6 +218,7 @@ export default async function StockDashboardPage() {
         <MetricCard label="En maintenance" value={physicalStatusCount("maintenance")} detail={statusDetail("maintenance")} icon={Wrench} href="/dashboard/stock/equipments?status=maintenance" tone="bg-amber-50 text-amber-700 ring-amber-100" />
         <MetricCard label="Hors service" value={physicalStatusCount("out_of_service")} detail={statusDetail("out_of_service")} icon={PowerOff} href="/dashboard/stock/equipments?status=out_of_service" tone="bg-orange-50 text-orange-700 ring-orange-100" />
         <MetricCard label="Réformés" value={physicalStatusCount("retired")} detail={statusDetail("retired")} icon={Archive} href="/dashboard/stock/equipments?status=retired" tone={neutral} />
+        <MetricCard label="Équipements indisponibles" value={overview.unavailablePhysicalEquipments} detail="Non confirmés, en maintenance, hors service, réformés ou perdus." icon={TriangleAlert} href="/dashboard/stock/equipments" tone="bg-amber-50 text-amber-700 ring-amber-100" />
         <MetricCard label="Affectations à rapprocher" value={overview.unresolvedAssignments} detail="Affectations historiques sans équipement lié ; aucune conversion automatique." icon={Unlink} href="/dashboard/stock/assignments?state=unresolved" tone="bg-rose-50 text-rose-700 ring-rose-100" />
       </div>
 

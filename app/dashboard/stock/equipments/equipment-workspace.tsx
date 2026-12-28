@@ -148,6 +148,11 @@ export function EquipmentWorkspace({
       (categoryFilter === "all" || item.model.category?.name === categoryFilter)
     )
   }, [categoryFilter, equipment, modelFilter, query, statusFilter])
+  const assignedCount = equipment.filter((item) =>
+    item.operational_status === "assigned" || item.activeAssignment !== null
+  ).length
+  const availableCount = equipment.filter(isActuallyAvailable).length
+  const unavailableCount = equipment.length - assignedCount - availableCount
 
   function submitCreate(formData: FormData) {
     startTransition(async () => {
@@ -171,7 +176,14 @@ export function EquipmentWorkspace({
         toast.error(result.error)
         return
       }
-      toast.success("Équipement attribué et historisé.")
+      if (result.documentStatus === "ready") {
+        toast.success("Équipement attribué. La fiche PDF est disponible dans l’historique.")
+      } else {
+        toast.warning(
+          result.documentMessage ||
+            "Équipement attribué. La génération du PDF doit être relancée depuis l’historique.",
+        )
+      }
       setAssignOpen(false)
       setSelected(null)
       router.refresh()
@@ -196,6 +208,19 @@ export function EquipmentWorkspace({
 
   return (
     <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Quantité totale", value: equipment.length, style: "text-slate-950" },
+          { label: "Disponible", value: availableCount, style: "text-emerald-700" },
+          { label: "Affecté", value: assignedCount, style: "text-blue-700" },
+          { label: "Indisponible", value: unavailableCount, style: "text-amber-700" },
+        ].map((metric) => (
+          <div key={metric.label} className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="text-sm font-medium text-slate-600">{metric.label}</p>
+            <p className={`mt-2 text-2xl font-semibold tabular-nums ${metric.style}`}>{metric.value}</p>
+          </div>
+        ))}
+      </div>
       <div className={`${STOCK_TABLE_TOOLBAR} lg:grid-cols-[1fr_220px_180px_180px_auto]`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />

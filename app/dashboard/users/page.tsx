@@ -141,6 +141,8 @@ async function UsersTable({ readOnly }: { readOnly: boolean }) {
     phone_number: user.phone_number,
     role: user.role as 'user' | 'agent' | 'admin' | 'manager',
     avatar_url: user.avatar_url,
+    archived_at: user.archived_at ?? null,
+    archive_reason: user.archive_reason ?? null,
     is_active: user.is_active ?? true,
     account_status: user.account_status,
     created_at: user.created_at,

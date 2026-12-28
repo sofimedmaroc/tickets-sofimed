@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { createClient } from "@/utils/supabase/server"
 import { revalidatePath } from "next/cache"
 import { requireStockAdmin, requireStockManagerOrAdmin } from "@/lib/stock-security"
+import { getLocalSubsidiaryLogoPath } from "@/lib/subsidiary-logo"
 
 type ActionState = {
   error?: string
@@ -367,36 +368,7 @@ export async function getStockModelCategoryMap() {
  * Get subsidiary logo by name (for display in UI)
  */
 export async function getSubsidiaryLogo(subsidiaryName: string) {
-  try {
-    // Map subsidiary names to local logo files for UI display
-    const logoMap: Record<string, string> = {
-      'sofimed': '/logo/sofimed-min.png',
-      'sofimed-fz': '/logo/sofimed-fz-min.png',
-      'jensen': '/logo/jensen-pompes-min.png',
-      'petronaco': '/logo/petronaco-min.png',
-      'sonepam': '/logo/sonepam-min.png',
-      'said_you': '/logo/said_you.png'
-    }
-
-    // Normalize the subsidiary name for matching
-    const normalizedName = subsidiaryName.toLowerCase().replace(/[^a-z0-9]/g, '-')
-    console.log(`Looking for logo for subsidiary: "${subsidiaryName}" (normalized: "${normalizedName}")`)
-    
-    // Find the matching logo
-    for (const [key, logoPath] of Object.entries(logoMap)) {
-      if (normalizedName.includes(key) || key.includes(normalizedName)) {
-        console.log(`Found logo for ${subsidiaryName}: ${logoPath}`)
-        return logoPath
-      }
-    }
-    
-    // If no match found, use a default logo
-    console.log(`No specific logo found for ${subsidiaryName}, using default`)
-    return '/logo/sofimed-min.png'
-  } catch (error) {
-    console.error("Error in getSubsidiaryLogo:", error)
-    return '/logo/sofimed-min.png'
-  }
+  return getLocalSubsidiaryLogoPath(subsidiaryName) ?? "/logo/sofimed-min.png"
 }
 
 // Equipment Report Actions
@@ -406,12 +378,6 @@ export async function createEquipmentReport(formData: FormData) {
     const currentUserId = await getCurrentUserId()
     if (!currentUserId) {
       return { error: "Authentication required" }
-    }
-
-    // Debug: Log all form data
-    console.log('Debug - FormData contents:')
-    for (const [key, value] of formData.entries()) {
-      console.log(`  ${key}: ${value}`)
     }
 
     // Extract form data
@@ -446,9 +412,6 @@ export async function createEquipmentReport(formData: FormData) {
       created_by: currentUserId
     }
 
-    // Debug: Log the extracted report data
-    console.log('Debug - Extracted reportData:', reportData)
-
     // Generate report number
     const reportNumber = `ER-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`
 
@@ -464,7 +427,7 @@ export async function createEquipmentReport(formData: FormData) {
 
     if (error) {
       console.error("Error creating equipment report:", error)
-      return { error: error.message }
+      return { error: "Unable to create report" }
     }
 
     revalidatePath('/dashboard/stock/assignments')
@@ -478,6 +441,7 @@ export async function createEquipmentReport(formData: FormData) {
 // Get all equipment reports
 export async function getEquipmentReports() {
   try {
+    await requireStockManagerOrAdmin()
     const { data: reports, error } = await supabaseAdmin
       .from('equipment_reports')
       .select('*')
@@ -485,20 +449,20 @@ export async function getEquipmentReports() {
 
     if (error) {
       console.error("Error fetching equipment reports:", error)
-      return []
+      throw new Error("Unable to load equipment reports")
     }
     
-    console.log('Debug - Equipment reports fetched:', reports)
     return reports || []
   } catch (error) {
     console.error("Error in getEquipmentReports:", error)
-    return []
+    throw new Error("Unable to load equipment reports")
   }
 }
 
 // Get a single equipment report
 export async function getEquipmentReport(reportId: string) {
   try {
+    await requireStockManagerOrAdmin()
     const { data: report, error } = await supabaseAdmin
       .from('equipment_reports')
       .select(`
@@ -511,12 +475,12 @@ export async function getEquipmentReport(reportId: string) {
 
     if (error) {
       console.error("Error fetching equipment report:", error)
-      return null
+      throw new Error("Unable to load equipment report")
     }
     return report
   } catch (error) {
     console.error("Error in getEquipmentReport:", error)
-    return null
+    throw new Error("Unable to load equipment report")
   }
 }
 
@@ -595,6 +559,7 @@ export async function deleteEquipmentReport(reportId: string) {
 // Get reports by user
 export async function getEquipmentReportsByUser(userId: string) {
   try {
+    await requireStockManagerOrAdmin()
     const { data: reports, error } = await supabaseAdmin
       .from('equipment_reports')
       .select(`
@@ -606,18 +571,19 @@ export async function getEquipmentReportsByUser(userId: string) {
 
     if (error) {
       console.error("Error fetching user equipment reports:", error)
-      return []
+      throw new Error("Unable to load equipment reports")
     }
     return reports || []
   } catch (error) {
     console.error("Error in getEquipmentReportsByUser:", error)
-    return []
+    throw new Error("Unable to load equipment reports")
   }
 }
 
 // Get reports by subsidiary
 export async function getEquipmentReportsBySubsidiary(subsidiary: string) {
   try {
+    await requireStockManagerOrAdmin()
     const { data: reports, error } = await supabaseAdmin
       .from('equipment_reports')
       .select(`
@@ -630,25 +596,26 @@ export async function getEquipmentReportsBySubsidiary(subsidiary: string) {
 
     if (error) {
       console.error("Error fetching subsidiary equipment reports:", error)
-      return []
+      throw new Error("Unable to load equipment reports")
     }
     return reports || []
   } catch (error) {
     console.error("Error in getEquipmentReportsBySubsidiary:", error)
-    return []
+    throw new Error("Unable to load equipment reports")
   }
 }
 
 // Get equipment reports statistics
 export async function getEquipmentReportsStatistics() {
   try {
+    await requireStockManagerOrAdmin()
     const { data: reports, error } = await supabaseAdmin
       .from('equipment_reports')
       .select('id, report_status')
 
     if (error) {
       console.error("Error fetching equipment reports statistics:", error)
-      return { total_reports: 0 }
+      throw new Error("Unable to load report statistics")
     }
 
     const totalReports = reports?.length || 0
@@ -658,6 +625,6 @@ export async function getEquipmentReportsStatistics() {
     }
   } catch (error) {
     console.error("Error in getEquipmentReportsStatistics:", error)
-    return { total_reports: 0 }
+    throw new Error("Unable to load report statistics")
   }
 }

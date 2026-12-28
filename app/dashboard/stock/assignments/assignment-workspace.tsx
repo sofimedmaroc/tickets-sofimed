@@ -31,6 +31,7 @@ import type { StockAssignmentDetails } from "@/lib/stock-types"
 import type { StockEquipmentDetails } from "@/lib/stock-types"
 import { matchesAssignmentState } from "@/lib/stock-rules"
 import { reconcileStockAssignmentAction } from "./reconciliation-actions"
+import { AssignmentDocumentActions } from "./_components/assignment-document-actions"
 import {
   STOCK_TABLE_CELL,
   STOCK_TABLE_CONTAINER,
@@ -50,6 +51,7 @@ export function AssignmentWorkspace({
   subsidiaries,
   equipments,
   isAdmin,
+  canManageDocuments,
   initialState,
 }: {
   assignments: StockAssignmentDetails[]
@@ -57,6 +59,7 @@ export function AssignmentWorkspace({
   subsidiaries: SubsidiaryOption[]
   equipments: StockEquipmentDetails[]
   isAdmin: boolean
+  canManageDocuments: boolean
   initialState?: "active" | "available" | "ended" | "unresolved" | "all"
 }) {
   const router = useRouter()
@@ -96,7 +99,18 @@ export function AssignmentWorkspace({
         toast.error(result.error)
         return
       }
-      toast.success(operation === "return" ? "Restitution enregistrée." : "Réaffectation enregistrée.")
+      if (operation === "reassign" && result.documentStatus !== "ready") {
+        toast.warning(
+          result.documentMessage ||
+            "Réaffectation enregistrée. La génération du PDF doit être relancée depuis l’historique.",
+        )
+      } else {
+        toast.success(
+          operation === "return"
+            ? "Restitution enregistrée."
+            : "Réaffectation enregistrée et PDF généré.",
+        )
+      }
       setOperation(null)
       setSelected(null)
       router.refresh()
@@ -187,7 +201,7 @@ export function AssignmentWorkspace({
 
       <div className={STOCK_TABLE_CONTAINER}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-sm">
+          <table className="w-full min-w-[1300px] text-sm">
             <thead className={STOCK_TABLE_HEADER}>
               <tr>
                 <th className="px-4 py-3">Attribution</th>
@@ -196,6 +210,7 @@ export function AssignmentWorkspace({
                 <th className="px-4 py-3">Période</th>
                 <th className="px-4 py-3">Rapprochement</th>
                 <th className="px-4 py-3">Statut</th>
+                <th className="px-4 py-3">Document</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -232,6 +247,16 @@ export function AssignmentWorkspace({
                       {item.status === "assigned" && item.ended_at === null ? "Active" : item.status}
                     </Badge>
                   </td>
+                  <td className="px-4 py-4">
+                    {item.equipment_id ? (
+                      <AssignmentDocumentActions
+                        assignmentId={item.id}
+                        document={item.document}
+                        schemaAvailable={item.documentSchemaAvailable}
+                        canManageDocuments={canManageDocuments}
+                      />
+                    ) : <span className="text-xs text-slate-400">Sans équipement physique</span>}
+                  </td>
                   <td className="px-4 py-4 text-right">
                     {isAdmin && item.equipment_id === null ? (
                       <Button variant="outline" size="sm" onClick={() => { setReconcileTarget(item); setChosenEquipmentId(null); setEquipmentQuery("") }}>
@@ -251,7 +276,7 @@ export function AssignmentWorkspace({
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className={STOCK_TABLE_EMPTY}>Aucune affectation ne correspond aux filtres.</td></tr>
+                <tr><td colSpan={8} className={STOCK_TABLE_EMPTY}>Aucune affectation ne correspond aux filtres.</td></tr>
               )}
             </tbody>
           </table>

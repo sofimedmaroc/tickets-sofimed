@@ -92,6 +92,7 @@ import {
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { UserCreateDialog } from "@/components/user-create-dialog"
+import { UserArchiveDialog } from "@/components/user-archive-dialog"
 import { sendPasswordResetForUser, updateUser, setUserActiveState, decideRegistration } from "@/app/dashboard/users/_actions"
 
 // User type definition
@@ -109,6 +110,8 @@ export interface User {
   created_at: string
   updated_at: string
   avatar_url: string
+  archived_at?: string | null
+  archive_reason?: string | null
 }
 
 // Create a separate component for the drag handle
@@ -346,7 +349,13 @@ const getInitials = (name: string) => {
   return name.split(" ").map(n => n[0]).join("").toUpperCase()
 }
 
-const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (userId: string, updatedData: Partial<User>) => void, readOnly: boolean = false): ColumnDef<User>[] => [
+const createColumns = (
+  subsidiaries: any[],
+  departments: any[],
+  onUserUpdate: (userId: string, updatedData: Partial<User>) => void,
+  onArchiveRequest: (user: User) => void,
+  readOnly: boolean = false,
+): ColumnDef<User>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -433,7 +442,7 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
       <div className="flex items-center gap-2">
         <div className={`h-2 w-2 rounded-full ${row.original.is_active ? 'bg-green-500' : 'bg-gray-500'}`} />
         <span className={`text-xs ${row.original.is_active ? 'text-green-500' : 'text-gray-500'}`}>
-          {row.original.account_status === 'pending' ? "En attente de validation" : row.original.account_status === 'rejected' ? "Refusé" : row.original.is_active ? "Actif" : "Inactif"}
+          {row.original.account_status === 'pending' ? "En attente de validation" : row.original.account_status === 'rejected' ? "Refusé" : row.original.archived_at ? "Archivé" : row.original.is_active ? "Actif" : "Inactif"}
         </span>
       </div>
     ),
@@ -527,6 +536,28 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
               <IconKey className="h-4 w-4 mr-2" />
               Réinitialiser le mot de passe
             </DropdownMenuItem>
+            {user.archived_at ? (
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault()
+                  onArchiveRequest(user)
+                }}
+              >
+                <IconUserOff className="h-4 w-4 mr-2" />
+                Consulter les restitutions
+              </DropdownMenuItem>
+            ) : user.account_status === "approved" ? (
+              <DropdownMenuItem
+                className="text-orange-600 focus:text-orange-600"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  onArchiveRequest(user)
+                }}
+              >
+                <IconUserOff className="h-4 w-4 mr-2" />
+                Archiver et gérer les restitutions
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             {user.is_active ? (
               <DropdownMenuItem
@@ -554,7 +585,12 @@ const createColumns = (subsidiaries: any[], departments: any[], onUserUpdate: (u
                 }}
               >
                 <IconUserOff className="h-4 w-4 mr-2" />
-                Désactiver
+                Désactiver sans archivage
+              </DropdownMenuItem>
+            ) : user.archived_at ? (
+              <DropdownMenuItem disabled>
+                <IconUserOff className="h-4 w-4 mr-2" />
+                Réactivation interdite après archivage
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
@@ -631,6 +667,7 @@ export function UsersDataTable({
   readOnly?: boolean
 }) {
   const [users, setUsers] = React.useState(() => initialData)
+  const [archiveTarget, setArchiveTarget] = React.useState<User | null>(null)
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -681,7 +718,24 @@ export function UsersDataTable({
     )
   }, [])
 
-  const columns = React.useMemo(() => createColumns(subsidiaries, departments, handleUserUpdate, readOnly), [subsidiaries, departments, handleUserUpdate, readOnly])
+  const columns = React.useMemo(
+    () => createColumns(subsidiaries, departments, handleUserUpdate, setArchiveTarget, readOnly),
+    [subsidiaries, departments, handleUserUpdate, readOnly],
+  )
+
+  const handleUserArchived = React.useCallback((userId: string, archivedAt: string, archiveReason: string) => {
+    setUsers((currentUsers) => currentUsers.map((user) =>
+      user.id === userId
+        ? {
+            ...user,
+            is_active: false,
+            archived_at: archivedAt,
+            archive_reason: archiveReason,
+            updated_at: archivedAt,
+          }
+        : user,
+    ))
+  }, [])
 
   const table = useReactTable({
     data: visibleUsers,
@@ -840,6 +894,14 @@ export function UsersDataTable({
           </Table>
         </DndContext>
       </div>
+      <UserArchiveDialog
+        user={archiveTarget}
+        open={archiveTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setArchiveTarget(null)
+        }}
+        onArchived={handleUserArchived}
+      />
 
       {/* Pagination */}
       <div className="flex items-center justify-between">

@@ -87,7 +87,7 @@ import { updateEquipmentReportStatus, deleteEquipmentReport } from "../../_actio
 
 // Define the column handlers interface
 interface ColumnHandlers {
-  onDownload: (fileName: string) => void
+  onDownload: (report: EquipmentReport) => void
   onStatusUpdate: (reportId: string, status: 'approved' | 'rejected') => void
   onDelete: (reportId: string) => void
 }
@@ -264,7 +264,7 @@ const createColumns = (handlers: ColumnHandlers): ColumnDef<EquipmentReport>[] =
                                     variant="ghost" 
                                     size="sm" 
                                     className="h-8 px-2 text-xs w-full flex items-center justify-start"
-                                    onClick={() => handlers.onDownload(report.pdf_file_name || '')}
+                                    onClick={() => handlers.onDownload(report)}
                                 >
                                     <IconDownload className="h-3 w-3 mr-1" />
                                     Télécharger PDF
@@ -355,17 +355,52 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
         }
     }
 
-    const handleDownload = (fileName: string) => {
+    const handleDownload = async (report: EquipmentReport) => {
+        const fileName = report.pdf_file_name || ''
         if (!fileName) {
             toast.error('Aucun fichier PDF disponible pour le téléchargement')
             return
         }
         
+        const popup = window.open('about:blank', '_blank')
+        if (!popup) {
+            toast.error('Autorisez les fenêtres contextuelles pour télécharger le rapport')
+            return
+        }
+
         try {
-            // Use the download API endpoint
-            window.open(`/api/templates/download/${fileName}`, '_blank')
+            const privateReportPath = report.pdf_file_path
+            const isPrivateReportPath =
+                typeof privateReportPath === 'string' &&
+                /^reports\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i.test(privateReportPath)
+
+            if (isPrivateReportPath) {
+                const response = await fetch('/api/documents/signed-url', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filePath: privateReportPath }),
+                })
+                if (!response.ok) {
+                    popup.close()
+                    toast.error('Impossible de créer un lien sécurisé pour ce rapport')
+                    return
+                }
+
+                const result: { signedUrl?: string } = await response.json()
+                if (!result.signedUrl) {
+                    popup.close()
+                    toast.error('Le lien sécurisé du rapport est invalide')
+                    return
+                }
+                popup.location.replace(result.signedUrl)
+            } else {
+                popup.location.replace(
+                    `/api/templates/download/${encodeURIComponent(fileName)}`,
+                )
+            }
             toast.success('Téléchargement démarré')
         } catch (error) {
+            popup.close()
             console.error('Download error:', error)
             toast.error('Échec du téléchargement PDF')
         }

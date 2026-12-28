@@ -1,5 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server'
 import puppeteer from 'puppeteer'
+import { randomUUID } from 'crypto'
+import {
+  documentError,
+  requireDocumentAccess,
+  requireSameOriginRequest,
+} from '@/lib/document-security'
+import {
+  escapeHtml,
+  MAX_DOCUMENT_DOWNLOAD_BYTES,
+} from '@/lib/document-security-rules'
+
+export const runtime = 'nodejs'
+
+const MAX_REQUEST_BYTES = 64 * 1024
+const MAX_FIELD_LENGTH = 4000
+const allowedFields = new Set([
+  'userName',
+  'userDepartment',
+  'userRole',
+  'userEmail',
+  'equipmentName',
+  'equipmentSerial',
+  'assignmentDate',
+  'equipmentModel',
+  'screenProblem',
+  'keyboardProblem',
+  'mouseProblem',
+  'lossProblem',
+  'theftProblem',
+  'motherboardProblem',
+  'otherProblem',
+  'comments',
+  'currentDate',
+])
+
+function isReportData(value: unknown): value is FormData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return Object.entries(value).every(([key, field]) =>
+    allowedFields.has(key) &&
+    typeof field === 'string' &&
+    field.length <= MAX_FIELD_LENGTH,
+  )
+}
+
+function displayField(value: string | undefined, fallback: string): string {
+  return value?.trim()
+    ? escapeHtml(value)
+    : `<span class="empty-field">${fallback}</span>`
+}
 
 interface FormData {
   userName?: string
@@ -22,8 +71,33 @@ interface FormData {
 }
 
 export async function POST(request: NextRequest) {
+  const authorization = await requireDocumentAccess()
+  if (!authorization.ok) return authorization.response
+  const originError = requireSameOriginRequest(request)
+  if (originError) return originError
+
+  const contentLength = Number(request.headers.get('content-length') || 0)
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return documentError(413, 'Report request is too large')
+  }
+
+  let data: FormData
   try {
-    const data: FormData = await request.json()
+    const rawBody = await request.text()
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_REQUEST_BYTES) {
+      return documentError(413, 'Report request is too large')
+    }
+    const parsed: unknown = JSON.parse(rawBody)
+    if (!isReportData(parsed)) {
+      return documentError(400, 'Invalid report data')
+    }
+    data = parsed
+  } catch {
+    return documentError(400, 'Invalid report data')
+  }
+
+  let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null
+  try {
     
     // Create HTML content for the PDF
     const htmlContent = `
@@ -224,7 +298,7 @@ export async function POST(request: NextRequest) {
               <div class="info-text">Code : RH05</div>
               <div class="info-text">Version : A</div>
               <div class="info-text">Date :</div>
-              <div class="info-text">${data.currentDate || 'DATE'}</div>
+              <div class="info-text">${displayField(data.currentDate, 'DATE')}</div>
             </div>
           </div>
 
@@ -238,7 +312,7 @@ export async function POST(request: NextRequest) {
                 <span class="underline">Nom & Prénom</span> :
               </td>
               <td class="table-cell-value">
-                ${data.userName || '<span class="empty-field">Nom & Prénom</span>'}
+                ${displayField(data.userName, 'Nom &amp; Prénom')}
               </td>
             </tr>
             <tr class="table-row">
@@ -246,7 +320,7 @@ export async function POST(request: NextRequest) {
                 Département :
               </td>
               <td class="table-cell-value">
-                ${data.userDepartment || '<span class="empty-field">Département</span>'}
+                ${displayField(data.userDepartment, 'Département')}
               </td>
             </tr>
             <tr class="table-row">
@@ -254,7 +328,7 @@ export async function POST(request: NextRequest) {
                 <span class="underline">Fonction</span> :
               </td>
               <td class="table-cell-value">
-                ${data.userRole || '<span class="empty-field">Fonction</span>'}
+                ${displayField(data.userRole, 'Fonction')}
               </td>
             </tr>
             <tr class="table-row">
@@ -262,7 +336,7 @@ export async function POST(request: NextRequest) {
                 Numéro tél :
               </td>
               <td class="table-cell-value">
-                ${data.userEmail || '<span class="empty-field">Numéro tél</span>'}
+                ${displayField(data.userEmail, 'Numéro tél')}
               </td>
             </tr>
           </table>
@@ -275,7 +349,7 @@ export async function POST(request: NextRequest) {
                 Matériel :
               </td>
               <td class="table-cell-value">
-                ${data.equipmentName || '<span class="empty-field">Matériel</span>'}
+                ${displayField(data.equipmentName, 'Matériel')}
               </td>
             </tr>
             <tr class="table-row">
@@ -283,7 +357,7 @@ export async function POST(request: NextRequest) {
                 N° <span class="underline">série</span> / <span class="underline">IMEI</span> :
               </td>
               <td class="table-cell-value">
-                ${data.equipmentSerial || '<span class="empty-field">N° série / IMEI</span>'}
+                ${displayField(data.equipmentSerial, 'N° série / IMEI')}
               </td>
             </tr>
             <tr class="table-row">
@@ -291,7 +365,7 @@ export async function POST(request: NextRequest) {
                 Date de mise en <span class="underline">fonction</span> :
               </td>
               <td class="table-cell-value">
-                ${data.assignmentDate || '<span class="empty-field">Date de mise en fonction</span>'}
+                ${displayField(data.assignmentDate, 'Date de mise en fonction')}
               </td>
             </tr>
             <tr class="table-row">
@@ -299,7 +373,7 @@ export async function POST(request: NextRequest) {
                 Référence <span class="underline">internet</span> :
               </td>
               <td class="table-cell-value">
-                ${data.equipmentModel || '<span class="empty-field">Référence internet</span>'}
+                ${displayField(data.equipmentModel, 'Référence internet')}
               </td>
             </tr>
           </table>
@@ -314,7 +388,7 @@ export async function POST(request: NextRequest) {
                 Écran :
               </td>
               <td class="table-cell-value">
-                ${data.screenProblem || '<span class="empty-field">Écran</span>'}
+                ${displayField(data.screenProblem, 'Écran')}
               </td>
             </tr>
             <tr class="table-row">
@@ -322,7 +396,7 @@ export async function POST(request: NextRequest) {
                 Clavier :
               </td>
               <td class="table-cell-value">
-                ${data.keyboardProblem || '<span class="empty-field">Clavier</span>'}
+                ${displayField(data.keyboardProblem, 'Clavier')}
               </td>
             </tr>
             <tr class="table-row">
@@ -330,7 +404,7 @@ export async function POST(request: NextRequest) {
                 <span class="underline">Souris</span> :
               </td>
               <td class="table-cell-value">
-                ${data.mouseProblem || '<span class="empty-field">Souris</span>'}
+                ${displayField(data.mouseProblem, 'Souris')}
               </td>
             </tr>
             <tr class="table-row">
@@ -338,7 +412,7 @@ export async function POST(request: NextRequest) {
                 <span class="underline">Perte</span> :
               </td>
               <td class="table-cell-value">
-                ${data.lossProblem || '<span class="empty-field">Perte</span>'}
+                ${displayField(data.lossProblem, 'Perte')}
               </td>
             </tr>
             <tr class="table-row">
@@ -346,7 +420,7 @@ export async function POST(request: NextRequest) {
                 Vole :
               </td>
               <td class="table-cell-value">
-                ${data.theftProblem || '<span class="empty-field">Vole</span>'}
+                ${displayField(data.theftProblem, 'Vole')}
               </td>
             </tr>
             <tr class="table-row">
@@ -354,7 +428,7 @@ export async function POST(request: NextRequest) {
                 Carte mère :
               </td>
               <td class="table-cell-value">
-                ${data.motherboardProblem || '<span class="empty-field">Carte mère</span>'}
+                ${displayField(data.motherboardProblem, 'Carte mère')}
               </td>
             </tr>
             <tr class="table-row">
@@ -362,7 +436,7 @@ export async function POST(request: NextRequest) {
                 Autre :
               </td>
               <td class="table-cell-value">
-                ${data.otherProblem || '<span class="empty-field">Autre</span>'}
+                ${displayField(data.otherProblem, 'Autre')}
               </td>
             </tr>
           </table>
@@ -372,13 +446,13 @@ export async function POST(request: NextRequest) {
             <span class="underline">Commentaires</span>
           </div>
           <div class="comments-box">
-            ${data.comments || '<span class="empty-field">Commentaires</span>'}
+            ${displayField(data.comments, 'Commentaires')}
           </div>
 
           <!-- Footer -->
           <div class="footer">
             <div class="small">
-              Fait à Casablanca, le ${data.currentDate || 'DATE'}
+              Fait à Casablanca, le ${displayField(data.currentDate, 'DATE')}
             </div>
           </div>
 
@@ -406,15 +480,27 @@ export async function POST(request: NextRequest) {
     `
 
     // Launch Puppeteer
-    const browser = await puppeteer.launch({
+    browser = await puppeteer.launch({
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox']
     })
     
     const page = await browser.newPage()
+    await page.setJavaScriptEnabled(false)
+    await page.setRequestInterception(true)
+    page.on('request', (browserRequest) => {
+      if (browserRequest.url().startsWith('data:')) {
+        void browserRequest.continue()
+      } else {
+        void browserRequest.abort()
+      }
+    })
     
     // Set content and wait for it to load
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' })
+    await page.setContent(htmlContent, {
+      waitUntil: 'domcontentloaded',
+      timeout: 10000,
+    })
     
     // Generate PDF with proper A4 settings
     const pdfBuffer = await page.pdf({
@@ -430,12 +516,13 @@ export async function POST(request: NextRequest) {
     })
     
     await browser.close()
-    
-    // Generate filename
-    const user = data.userName?.replace(/\s+/g, '_') || 'Unknown'
-    const equipment = data.equipmentName?.replace(/\s+/g, '_') || 'Unknown'
-    const date = new Date().toISOString().split('T')[0]
-    const filename = `Rapport_${user}_${equipment}_${date}.pdf`
+    browser = null
+
+    if (pdfBuffer.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      return documentError(413, 'Generated report is too large')
+    }
+
+    const filename = `equipment-report-${randomUUID()}.pdf`
     
     // Return PDF as response
     return new NextResponse(pdfBuffer, {
@@ -443,14 +530,21 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': pdfBuffer.length.toString(),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
       },
     })
     
   } catch (error) {
-    console.error('Error generating PDF:', error)
-    return NextResponse.json(
-      { error: 'Failed to generate PDF' },
-      { status: 500 }
-    )
+    console.error('Report PDF generation failed:', error)
+    return documentError(500, 'Unable to generate report')
+  } finally {
+    if (browser) {
+      try {
+        await browser.close()
+      } catch (error) {
+        console.error('Unable to close PDF rendering browser:', error)
+      }
+    }
   }
 }

@@ -1,5 +1,13 @@
 // Database type definitions for the internal ticket system
 
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
 export interface Database {
   public: {
     Tables: {
@@ -57,6 +65,11 @@ export interface Database {
         Row: StockAssignment
         Insert: StockAssignmentInsert
         Update: StockAssignmentUpdate
+      }
+      stock_assignment_documents: {
+        Row: StockAssignmentDocument
+        Insert: StockAssignmentDocumentInsert
+        Update: StockAssignmentDocumentUpdate
       }
       stock_movements: {
         Row: StockMovement
@@ -186,6 +199,7 @@ export interface Profile {
   phone_number?: string
   role: 'user' | 'agent' | 'admin' | 'manager'
   is_active: boolean
+  archived_at?: string | null
   account_status: 'pending' | 'approved' | 'rejected'
   created_at: string
   updated_at: string
@@ -392,6 +406,32 @@ export type StockAssignmentInsert = Omit<StockAssignment, "id" | "assignment_num
 }
 
 export type StockAssignmentUpdate = Partial<StockAssignmentInsert>
+
+export interface StockAssignmentDocument {
+  id: string
+  assignment_id: string
+  document_reference: string
+  status: "pending_signature" | "signed"
+  generation_status: "pending" | "generating" | "ready" | "failed"
+  document_snapshot: Json
+  generated_file_path: string | null
+  signed_file_path: string | null
+  generated_at: string | null
+  generated_by: string | null
+  signed_at: string | null
+  signed_by: string | null
+  generation_started_at: string | null
+  generation_error: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type StockAssignmentDocumentInsert = Partial<StockAssignmentDocument> & Pick<
+  StockAssignmentDocument,
+  "assignment_id" | "document_reference" | "document_snapshot"
+>
+
+export type StockAssignmentDocumentUpdate = Partial<StockAssignmentDocumentInsert>
 
 export interface StockMovement {
   id: string

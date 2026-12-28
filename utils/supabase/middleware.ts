@@ -33,6 +33,42 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
+  const isDashboardRequest = request.nextUrl.pathname.startsWith("/dashboard")
+  const isApiRequest = request.nextUrl.pathname.startsWith("/api/")
+  if (user && (isDashboardRequest || isApiRequest)) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("is_active")
+      .eq("id", user.id)
+      .maybeSingle()
+
+    if (profileError || profile?.is_active !== true) {
+      if (profileError) {
+        console.error("Unable to verify dashboard account status:", profileError)
+      }
+      await supabase.auth.signOut({ scope: "local" })
+      let response: NextResponse
+      if (isApiRequest) {
+        response = NextResponse.json(
+          { error: profileError ? "account_status_unavailable" : "account_inactive" },
+          { status: 401 },
+        )
+      } else {
+        const url = request.nextUrl.clone()
+        url.pathname = "/auth/login"
+        url.searchParams.set(
+          "error",
+          profileError ? "account_status_unavailable" : "account_inactive",
+        )
+        response = NextResponse.redirect(url)
+      }
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        response.cookies.set(cookie.name, cookie.value, cookie)
+      })
+      return response
+    }
+  }
+
   // IMPORTANT: You *must* return the supabaseResponse object as it is. If you're
   // creating a new response object with NextResponse.redirect() or
   // NextResponse.rewrite(), you must:

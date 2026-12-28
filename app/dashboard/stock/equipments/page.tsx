@@ -47,9 +47,11 @@ export default async function StockEquipmentPage({
         references={{
           ...references,
           categories: references.categories,
-          models: references.models.map((model) => ({ id: model.id, name: model.name, brand: model.brand, model: model.model })),
+          models: references.models
+            .filter((model) => model.is_active)
+            .map((model) => ({ id: model.id, name: model.name, brand: model.brand, model: model.model })),
         }}
-        isAdmin={profile?.role === "admin"}
+        isAdmin={profile?.is_active === true && profile.role === "admin"}
         initialModelId={initialModelId}
         initialStatus={initialStatus}
       />

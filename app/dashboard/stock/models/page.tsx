@@ -20,9 +20,11 @@ export default async function StockModelsPage({
     searchParams,
   ])
   const initialStatus =
-    params.status === "active" || params.status === "inactive"
-      ? params.status
-      : "all"
+    params.status === "active"
+      ? "active"
+      : params.status === "archived" || params.status === "inactive"
+        ? "archived"
+        : "all"
 
   return (
     <div className="space-y-6">
@@ -40,12 +42,12 @@ export default async function StockModelsPage({
           <Button asChild variant="outline">
             <Link href="/dashboard/stock"><ArrowLeft className="size-4" /> Tableau de bord</Link>
           </Button>
-          {profile?.role === "admin" && <StockCreateDialog />}
+          {profile?.is_active === true && profile.role === "admin" && <StockCreateDialog />}
         </div>
       </div>
       <CatalogueTable
         models={models}
-        isAdmin={profile?.role === "admin"}
+        isAdmin={profile?.is_active === true && profile.role === "admin"}
         initialStatus={initialStatus}
       />
     </div>

@@ -156,3 +156,118 @@ export function isAttributionOperation(movement: {
     movement.movement_type === "reassignment"
   )
 }
+
+export function normalizeStockIdentifier(value: string | null | undefined) {
+  return value?.trim().toLocaleLowerCase("fr") || null
+}
+
+export function normalizeImei(value: string | null | undefined) {
+  const normalized = value?.replace(/[\s.-]/g, "") || ""
+  return normalized || null
+}
+
+export function findStockIdentifierDuplicate(
+  existing: ReadonlyArray<{
+    id: string
+    equipment_number: string | null
+    serial_number: string | null
+    imei_1: string | null
+    imei_2: string | null
+  }>,
+  candidate: {
+    equipmentNumber?: string
+    serialNumber?: string
+    imei1?: string
+    imei2?: string
+  },
+  excludedEquipmentId?: string,
+) {
+  const imei1 = normalizeImei(candidate.imei1)
+  const imei2 = normalizeImei(candidate.imei2)
+  if (imei1 !== null && imei1 === imei2) return "IMEI"
+
+  const identifiers = [
+    {
+      label: "numéro d’inventaire",
+      value: normalizeStockIdentifier(candidate.equipmentNumber),
+      values: (item: (typeof existing)[number]) =>
+        [normalizeStockIdentifier(item.equipment_number)],
+    },
+    {
+      label: "numéro de série",
+      value: normalizeStockIdentifier(candidate.serialNumber),
+      values: (item: (typeof existing)[number]) =>
+        [normalizeStockIdentifier(item.serial_number)],
+    },
+    {
+      label: "IMEI",
+      value: imei1,
+      values: (item: (typeof existing)[number]) =>
+        [normalizeImei(item.imei_1), normalizeImei(item.imei_2)],
+    },
+    {
+      label: "IMEI",
+      value: imei2,
+      values: (item: (typeof existing)[number]) =>
+        [normalizeImei(item.imei_1), normalizeImei(item.imei_2)],
+    },
+  ]
+
+  return identifiers.find((identifier) =>
+    identifier.value !== null &&
+    existing.some((item) =>
+      item.id !== excludedEquipmentId &&
+      identifier.values(item).includes(identifier.value)
+    )
+  )?.label ?? null
+}
+
+export function countActiveAssignments(
+  assignments: ReadonlyArray<{ status: string; ended_at: string | null }>,
+) {
+  return assignments.filter(isLegacyAssignmentActive).length
+}
+
+export function countAvailablePhysicalEquipments(
+  equipment: ReadonlyArray<AvailabilityInput>,
+  activeAssignmentEquipmentIds: ReadonlySet<string>,
+) {
+  return equipment.filter((item) =>
+    isEquipmentAvailable(item, activeAssignmentEquipmentIds)
+  ).length
+}
+
+export function countPhysicalEquipmentStatuses(
+  equipment: ReadonlyArray<AvailabilityInput>,
+  activeAssignmentEquipmentIds: ReadonlySet<string>,
+) {
+  const assignedCount = equipment.filter((item) =>
+    item.operational_status === "assigned" ||
+    activeAssignmentEquipmentIds.has(item.id)
+  ).length
+  const availableCount = countAvailablePhysicalEquipments(
+    equipment,
+    activeAssignmentEquipmentIds,
+  )
+
+  return {
+    totalCount: equipment.length,
+    assignedCount,
+    availableCount,
+    unavailableCount: equipment.length - assignedCount - availableCount,
+  }
+}
+
+export function countAvailableHistoricalAssignments(
+  assignments: ReadonlyArray<{
+    equipment_id: string | null
+    status: string
+    ended_at: string | null
+    condition: string | null
+  }>,
+) {
+  return assignments.filter((assignment) =>
+    assignment.equipment_id === null &&
+    isLegacyEquipmentAvailable(assignment)
+  ).length
+}

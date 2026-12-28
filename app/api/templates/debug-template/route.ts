@@ -1,10 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import path from 'path'
 import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
+import { documentError, requireDocumentAccess } from '@/lib/document-security'
 
 export async function GET() {
+  if (process.env.NODE_ENV === 'production') {
+    return documentError(404, 'Not found')
+  }
+
+  const authorization = await requireDocumentAccess(true)
+  if (!authorization.ok) return authorization.response
+
   try {
     const templatesDir = path.join(process.cwd(), 'public', 'templates')
     const templatePath = path.join(templatesDir, 'template.docx')
@@ -47,24 +55,15 @@ export async function GET() {
     const extraVariables = Object.keys(sampleData).filter((k: string) => !cleanVariables.includes(k))
     
     return NextResponse.json({
-      templatePath,
       templateSize: templateBuffer.length,
-      fullText: fullText.substring(0, 1000) + '...', // First 1000 chars
       templateVariables: cleanVariables,
-      sampleData: sampleData,
       missingVariables,
       extraVariables,
       isValid: missingVariables.length === 0
-    })
+    }, { headers: { 'Cache-Control': 'no-store' } })
     
   } catch (error) {
     console.error('Error debugging template:', error)
-    return NextResponse.json(
-      { 
-        error: 'Failed to debug template',
-        message: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
+    return documentError(500, 'Unable to inspect template')
   }
 }

@@ -17,7 +17,7 @@ try {
     );
     CREATE TABLE public.stock_assignments (
       id uuid PRIMARY KEY, equipment_id uuid, status text, ended_at timestamptz,
-      condition text
+      condition text, serial_number text, imei_1 text, imei_2 text
     );
     CREATE TABLE public.stock_movements (
       id uuid PRIMARY KEY, movement_type text, assignment_id uuid
@@ -33,7 +33,8 @@ try {
       ('20000000-0000-4000-8000-000000000004', true, 'available', 'broken', NULL),
       ('20000000-0000-4000-8000-000000000005', true, 'available', NULL, NULL),
       ('20000000-0000-4000-8000-000000000006', true, 'maintenance', 'good', NULL);
-    INSERT INTO public.stock_assignments VALUES
+    INSERT INTO public.stock_assignments
+      (id, equipment_id, status, ended_at, condition) VALUES
       ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'assigned', NULL, 'good'),
       ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'assigned', NULL, 'good'),
       ('30000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', 'returned', now(), 'good'),
@@ -45,15 +46,16 @@ try {
       ('40000000-0000-4000-8000-000000000003', 'return', NULL);
   `)
 
-  const [dashboardSql, detailsSql] = sql.split("-- Detail rows for reconciliation.")
+  const [dashboardSql, remainingSql] = sql.split("-- Detail rows for reconciliation.")
+  const [detailsSql] = remainingSql.split("-- Combined inventory dimensions")
   const dashboard = (await database.query(dashboardSql)).rows[0]
   const details = (await database.query(`-- Detail rows for reconciliation.${detailsSql}`)).rows[0]
   assert.deepEqual(dashboard, {
     active_models: 2,
-    assigned_equipment: 2,
-    available_equipment: 2,
+    assigned_equipment: 3,
+    available_historical_equipment: 1,
     attribution_operations: 4,
-    physical_equipment: 8,
+    physical_equipment: 6,
   })
   assert.equal(details.unresolved_legacy_assignments, 2)
   assert.equal(details.distinct_active_equipment, 1)

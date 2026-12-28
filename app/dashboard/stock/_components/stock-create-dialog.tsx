@@ -1,7 +1,9 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,9 +25,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Plus, Package, Loader, Calendar, User, Building, Users, Tag, Smartphone, Monitor, Hash, Wifi, Shield, DollarSign, Box, MessageSquare, Plus as PlusIcon, X } from "lucide-react"
+import { Plus, Package, Loader, Calendar, Tag, Monitor, Hash, Shield, DollarSign, MessageSquare, Plus as PlusIcon, X } from "lucide-react"
 import { createStockModel, getStockCategories } from "../_actions"
 import { isPhoneCategoryName } from "./stock-category-utils"
+import { findStockIdentifierDuplicate } from "@/lib/stock-rules"
+import {
+  MAX_INITIAL_STOCK_QUANTITY,
+  STOCK_CONDITIONS,
+  type StockCondition,
+} from "@/lib/stock-types"
 
 interface StockCategory {
   id: string
@@ -33,21 +41,46 @@ interface StockCategory {
   icon: string
 }
 
+interface InitialEquipmentDraft {
+  equipment_number: string
+  serial_number: string
+  imei_1: string
+  imei_2: string
+  ip_address: string
+  asset_condition: StockCondition | ""
+  presence_confirmed: boolean
+  serial_verified: boolean
+}
+
+function createEmptyEquipmentDraft(): InitialEquipmentDraft {
+  return {
+    equipment_number: "",
+    serial_number: "",
+    imei_1: "",
+    imei_2: "",
+    ip_address: "",
+    asset_condition: "",
+    presence_confirmed: false,
+    serial_verified: false,
+  }
+}
+
 export function StockCreateDialog() {
+  const router = useRouter()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [categories, setCategories] = useState<StockCategory[]>([])
   const [selectedCategory, setSelectedCategory] = useState<string>("")
   const [customFields, setCustomFields] = useState<Array<{id: string, label: string, value: string}>>([])
   const [currentStep, setCurrentStep] = useState(1)
+  const [initialQuantity, setInitialQuantity] = useState("0")
+  const [equipmentDrafts, setEquipmentDrafts] = useState<InitialEquipmentDraft[]>([])
   const [formData, setFormData] = useState({
     name: '',
     category_id: '',
     model: '',
     brand: '',
     characteristics: '',
-    serial_number: '',
-    ip_address: '',
     internal_ref: '',
     purchase_date: '',
     service_date: '',
@@ -56,8 +89,6 @@ export function StockCreateDialog() {
     purchase_price: '',
     sell_price: '',
     description: '',
-    imei_1: '',
-    imei_2: ''
   })
 
   // Load categories on dialog open
@@ -78,6 +109,47 @@ export function StockCreateDialog() {
 
   const handleSubmit = async () => {
     if (isLoading) return
+    const quantity = Number(initialQuantity)
+    if (
+      initialQuantity.trim() === "" ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      quantity > MAX_INITIAL_STOCK_QUANTITY ||
+      equipmentDrafts.length !== quantity
+    ) {
+      toast.error(`La quantité initiale doit être comprise entre 0 et ${MAX_INITIAL_STOCK_QUANTITY}.`)
+      return
+    }
+    const enteredEquipment: Array<{
+      id: string
+      equipment_number: string | null
+      serial_number: string | null
+      imei_1: string | null
+      imei_2: string | null
+    }> = []
+    for (const [index, equipment] of equipmentDrafts.entries()) {
+      if (equipment.serial_verified && !equipment.serial_number.trim()) {
+        toast.error(`Renseignez le numéro de série de l’équipement ${index + 1} avant de le déclarer vérifié.`)
+        return
+      }
+      const duplicate = findStockIdentifierDuplicate(enteredEquipment, {
+        equipmentNumber: equipment.equipment_number,
+        serialNumber: equipment.serial_number,
+        imei1: equipment.imei_1,
+        imei2: equipment.imei_2,
+      })
+      if (duplicate) {
+        toast.error(`Identifiant en doublon (${duplicate}) dans les équipements initiaux.`)
+        return
+      }
+      enteredEquipment.push({
+        id: String(index),
+        equipment_number: equipment.equipment_number,
+        serial_number: equipment.serial_number,
+        imei_1: equipment.imei_1,
+        imei_2: equipment.imei_2,
+      })
+    }
     
     console.log('🔄 Starting stock model creation, setting loading to true')
     setIsLoading(true)
@@ -94,6 +166,8 @@ export function StockCreateDialog() {
       Object.entries(formData).forEach(([key, value]) => {
         if (value) formDataObj.append(key, value)
       })
+      formDataObj.append("initial_quantity", String(quantity))
+      formDataObj.append("initial_equipment_items", JSON.stringify(equipmentDrafts))
       
       // Add custom fields to form data
       customFields.forEach(field => {
@@ -112,11 +186,15 @@ export function StockCreateDialog() {
       }
       
       // Success!
-      toast.success('Modèle de stock créé avec succès! 🎉', { id: loadingToast })
+      toast.success(
+        `Modèle créé avec ${quantity} équipement${quantity > 1 ? "s" : ""}.`,
+        { id: loadingToast },
+      )
       
       // Reset form and close dialog
       resetDialog()
       setIsLoading(false)
+      router.refresh()
       
     } catch (error) {
       console.error('Error creating stock model:', error)
@@ -130,14 +208,14 @@ export function StockCreateDialog() {
     setSelectedCategory("")
     setCustomFields([])
     setCurrentStep(1)
+    setInitialQuantity("0")
+    setEquipmentDrafts([])
     setFormData({
       name: '',
       category_id: '',
       model: '',
       brand: '',
       characteristics: '',
-      serial_number: '',
-      ip_address: '',
       internal_ref: '',
       purchase_date: '',
       service_date: '',
@@ -146,13 +224,36 @@ export function StockCreateDialog() {
       purchase_price: '',
       sell_price: '',
       description: '',
-      imei_1: '',
-      imei_2: ''
     })
   }
 
   const updateFormData = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  const updateInitialQuantity = (value: string) => {
+    setInitialQuantity(value)
+    if (value === "") {
+      setEquipmentDrafts([])
+      return
+    }
+
+    const quantity = Number(value)
+    if (
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      quantity > MAX_INITIAL_STOCK_QUANTITY
+    ) return
+
+    setEquipmentDrafts((current) =>
+      Array.from({ length: quantity }, (_, index) => current[index] || createEmptyEquipmentDraft()),
+    )
+  }
+
+  const updateEquipmentDraft = (index: number, changes: Partial<InitialEquipmentDraft>) => {
+    setEquipmentDrafts((current) =>
+      current.map((item, itemIndex) => itemIndex === index ? { ...item, ...changes } : item),
+    )
   }
 
   const nextStep = () => {
@@ -341,35 +442,9 @@ export function StockCreateDialog() {
                       className="border-gray-400 rounded-sm"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="serial_number" className="flex items-center gap-2">
-                      <Hash className="h-4 w-4" />
-                      N° Série
-                    </Label>
-                    <Input
-                      id="serial_number"
-                      value={formData.serial_number}
-                      onChange={(e) => updateFormData('serial_number', e.target.value)}
-                      placeholder="e.g., 3942991443"
-                      className="border-gray-400 rounded-sm"
-                    />
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="ip_address" className="flex items-center gap-2">
-                      <Wifi className="h-4 w-4" />
-                      Adresse IP
-                    </Label>
-                    <Input
-                      id="ip_address"
-                      value={formData.ip_address}
-                      onChange={(e) => updateFormData('ip_address', e.target.value)}
-                      placeholder="e.g., 192.168.1.50"
-                      className="border-gray-400 rounded-sm"
-                    />
-                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="internal_ref" className="flex items-center gap-2">
                       <Hash className="h-4 w-4" />
@@ -415,37 +490,6 @@ export function StockCreateDialog() {
                   </div>
                 )}
 
-                {/* Phone-specific fields */}
-                {isPhoneCategory && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="imei_1" className="flex items-center gap-2">
-                        <Smartphone className="h-4 w-4" />
-                        IMEI 1
-                      </Label>
-                      <Input
-                        id="imei_1"
-                        value={formData.imei_1}
-                        onChange={(e) => updateFormData('imei_1', e.target.value)}
-                        placeholder="e.g., 355859830826772"
-                        className="border-gray-400 rounded-sm"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="imei_2" className="flex items-center gap-2">
-                        <Smartphone className="h-4 w-4" />
-                        IMEI 2
-                      </Label>
-                      <Input
-                        id="imei_2"
-                        value={formData.imei_2}
-                        onChange={(e) => updateFormData('imei_2', e.target.value)}
-                        placeholder="e.g., 355859830826773"
-                        className="border-gray-400 rounded-sm"
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -572,37 +616,6 @@ export function StockCreateDialog() {
               </div>
               
               <div className="space-y-4">
-                {isPhoneCategory && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="imei_1" className="flex items-center gap-2">
-                        <Smartphone className="h-4 w-4" />
-                        IMEI 1
-                      </Label>
-                      <Input
-                        id="imei_1"
-                        value={formData.imei_1}
-                        onChange={(e) => updateFormData('imei_1', e.target.value)}
-                        placeholder="e.g., 355859830826772"
-                        className="border-gray-400 rounded-sm"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="imei_2" className="flex items-center gap-2">
-                        <Smartphone className="h-4 w-4" />
-                        IMEI 2
-                      </Label>
-                      <Input
-                        id="imei_2"
-                        value={formData.imei_2}
-                        onChange={(e) => updateFormData('imei_2', e.target.value)}
-                        placeholder="e.g., 355859830826773"
-                        className="border-gray-400 rounded-sm"
-                      />
-                    </div>
-                  </div>
-                )}
-
                 <div className="space-y-2">
                   <Label htmlFor="description" className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4" />
@@ -671,6 +684,156 @@ export function StockCreateDialog() {
                   </div>
                 )}
               </div>
+
+              <section className="space-y-4 rounded-lg border border-slate-200 p-4">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Stock initial</h4>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Chaque unité physique est créée séparément. Elle n’est disponible qu’après confirmation de sa présence et de son état.
+                  </p>
+                </div>
+                <div className="max-w-xs space-y-2">
+                  <Label htmlFor="initial_quantity">Quantité initiale</Label>
+                  <Input
+                    id="initial_quantity"
+                    type="number"
+                    min="0"
+                    max={MAX_INITIAL_STOCK_QUANTITY}
+                    step="1"
+                    value={initialQuantity}
+                    onChange={(event) => updateInitialQuantity(event.target.value)}
+                    className="border-gray-400 rounded-sm"
+                  />
+                </div>
+                {equipmentDrafts.map((equipment, index) => {
+                  const available = equipment.presence_confirmed &&
+                    equipment.asset_condition !== "" &&
+                    equipment.asset_condition !== "broken"
+                  const knownBroken = equipment.presence_confirmed &&
+                    equipment.asset_condition === "broken"
+
+                  return (
+                    <div key={index} className="space-y-3 rounded-lg bg-slate-50 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h5 className="font-medium text-slate-900">Équipement {index + 1}</h5>
+                        <Badge
+                          variant="outline"
+                          className={available
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : knownBroken
+                              ? "border-orange-200 bg-orange-50 text-orange-700"
+                              : "border-slate-200 bg-white text-slate-600"}
+                        >
+                          {available ? "Disponible" : knownBroken ? "Hors service" : "À confirmer"}
+                        </Badge>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor={`equipment_number_${index}`}>N° d’inventaire</Label>
+                          <Input
+                            id={`equipment_number_${index}`}
+                            value={equipment.equipment_number}
+                            onChange={(event) => updateEquipmentDraft(index, { equipment_number: event.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`serial_number_${index}`}>N° de série</Label>
+                          <Input
+                            id={`serial_number_${index}`}
+                            value={equipment.serial_number}
+                            onChange={(event) => updateEquipmentDraft(index, { serial_number: event.target.value })}
+                          />
+                        </div>
+                        {isPhoneCategory && (
+                          <>
+                            <div className="space-y-2">
+                              <Label htmlFor={`imei_1_${index}`}>IMEI 1</Label>
+                              <Input
+                                id={`imei_1_${index}`}
+                                value={equipment.imei_1}
+                                onChange={(event) => updateEquipmentDraft(index, { imei_1: event.target.value })}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor={`imei_2_${index}`}>IMEI 2</Label>
+                              <Input
+                                id={`imei_2_${index}`}
+                                value={equipment.imei_2}
+                                onChange={(event) => updateEquipmentDraft(index, { imei_2: event.target.value })}
+                              />
+                            </div>
+                          </>
+                        )}
+                        {Boolean(isComputerCategory) && (
+                          <div className="space-y-2">
+                            <Label htmlFor={`ip_address_${index}`}>Adresse IP</Label>
+                            <Input
+                              id={`ip_address_${index}`}
+                              value={equipment.ip_address}
+                              onChange={(event) => updateEquipmentDraft(index, { ip_address: event.target.value })}
+                              placeholder="Ex. : 192.168.1.50"
+                            />
+                          </div>
+                        )}
+                        <div className="space-y-2">
+                          <Label htmlFor={`asset_condition_${index}`}>État physique</Label>
+                          <Select
+                            value={equipment.asset_condition || "unassessed"}
+                            onValueChange={(value) => updateEquipmentDraft(index, {
+                              asset_condition: value === "unassessed"
+                                ? ""
+                                : STOCK_CONDITIONS.find((condition) => condition === value) || "",
+                            })}
+                          >
+                            <SelectTrigger id={`asset_condition_${index}`} className="border-gray-400 rounded-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="unassessed">Non évalué</SelectItem>
+                              <SelectItem value="new">Neuf</SelectItem>
+                              <SelectItem value="excellent">Excellent</SelectItem>
+                              <SelectItem value="good">Bon</SelectItem>
+                              <SelectItem value="fair">Correct</SelectItem>
+                              <SelectItem value="poor">Mauvais</SelectItem>
+                              <SelectItem value="broken">Cassé</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`presence_confirmed_${index}`}>Présence physique confirmée</Label>
+                          <Select
+                            value={String(equipment.presence_confirmed)}
+                            onValueChange={(value) => updateEquipmentDraft(index, { presence_confirmed: value === "true" })}
+                          >
+                            <SelectTrigger id={`presence_confirmed_${index}`} className="border-gray-400 rounded-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="false">Non — à confirmer</SelectItem>
+                              <SelectItem value="true">Oui</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`serial_verified_${index}`}>Numéro de série vérifié</Label>
+                          <Select
+                            value={String(equipment.serial_verified)}
+                            onValueChange={(value) => updateEquipmentDraft(index, { serial_verified: value === "true" })}
+                          >
+                            <SelectTrigger id={`serial_verified_${index}`} className="border-gray-400 rounded-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="false">Non</SelectItem>
+                              <SelectItem value="true">Oui</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </section>
             </div>
           )}
         </DialogBody>

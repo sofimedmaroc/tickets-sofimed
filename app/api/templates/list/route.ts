@@ -1,46 +1,55 @@
-import { NextResponse } from 'next/server'
-import { readdir, stat } from 'fs/promises'
-import path from 'path'
+import { NextResponse } from "next/server"
+import { readdir, stat } from "fs/promises"
+import path from "path"
+import { requireDocumentAccess, documentError } from "@/lib/document-security"
+
+export const runtime = "nodejs"
+
+async function listTemplates(directory: string) {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true })
+    const templates = []
+
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".docx")) {
+        continue
+      }
+
+      const fileStats = await stat(path.join(directory, entry.name))
+      templates.push({
+        filename: entry.name,
+        size: fileStats.size,
+        createdAt: fileStats.birthtime,
+        modifiedAt: fileStats.mtime,
+      })
+    }
+
+    return templates
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
+    throw error
+  }
+}
 
 export async function GET() {
+  const authorization = await requireDocumentAccess()
+  if (!authorization.ok) return authorization.response
+
   try {
-    const templatesDir = path.join(process.cwd(), 'public', 'templates')
-    
-    try {
-      const files = await readdir(templatesDir)
-      const templates = []
-      
-      for (const file of files) {
-        if (file.toLowerCase().endsWith('.docx')) {
-          const filePath = path.join(templatesDir, file)
-          const fileStats = await stat(filePath)
-          
-          templates.push({
-            filename: file,
-            originalName: file.replace(/^\d+-[a-f0-9-]+-/, ''), // Remove timestamp and UUID
-            path: filePath,
-            size: fileStats.size,
-            createdAt: fileStats.birthtime,
-            modifiedAt: fileStats.mtime
-          })
-        }
-      }
-      
-      return NextResponse.json({ templates })
-      
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        // Directory doesn't exist, return empty list
-        return NextResponse.json({ templates: [] })
-      }
-      throw error
-    }
-    
-  } catch (error) {
-    console.error('Error listing templates:', error)
-    return NextResponse.json(
-      { error: 'Failed to list templates' },
-      { status: 500 }
+    const [bundledTemplates, uploadedTemplates] = await Promise.all([
+      listTemplates(path.join(process.cwd(), "public", "templates")),
+      listTemplates(path.join(process.cwd(), "temp", "templates")),
+    ])
+
+    const templates = [...bundledTemplates, ...uploadedTemplates].sort((a, b) =>
+      a.filename.localeCompare(b.filename),
     )
+    return NextResponse.json(
+      { templates },
+      { headers: { "Cache-Control": "no-store" } },
+    )
+  } catch (error) {
+    console.error("Document template listing failed:", error)
+    return documentError(500, "Unable to list templates")
   }
 }

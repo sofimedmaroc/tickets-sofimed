@@ -4,10 +4,13 @@ import { getCurrentUserProfile } from "@/app/dashboard/_actions"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import {
   countAttributionOperations,
+  countActiveAssignments,
+  countAvailableHistoricalAssignments,
+  countPhysicalEquipmentStatuses,
+  findStockIdentifierDuplicate,
   getEffectiveEquipmentStatus,
   getLegacyEquipmentStatus,
   isAttributionOperation,
-  isEquipmentAvailable,
   isLegacyAssignmentActive,
   isLegacyEquipmentAvailable,
 } from "@/lib/stock-rules"
@@ -21,6 +24,7 @@ import type {
   StockOperationalStatus,
   StockInventoryStatus,
   StockOverview,
+  StockAssignmentDocumentSummary,
 } from "@/lib/stock-types"
 
 const STOCK_READ_PAGE_SIZE = 500
@@ -56,6 +60,25 @@ async function requireAdminActor() {
   }
 
   return profile
+}
+
+async function assertStockIdentifiersUnique(input: {
+  equipmentId?: string
+  equipmentNumber?: string
+  serialNumber?: string
+  imei1?: string
+  imei2?: string
+}) {
+  const candidates = await readAllRows((from, to) => supabaseAdmin
+    .from("stock_equipments")
+    .select("id, equipment_number, serial_number, imei_1, imei_2")
+    .order("id")
+    .range(from, to), "Impossible de vérifier les identifiants du parc.")
+
+  const duplicate = findStockIdentifierDuplicate(candidates, input, input.equipmentId)
+  if (duplicate) {
+    throw new Error(`Un équipement possède déjà ce ${duplicate}. Aucun doublon n’a été enregistré.`)
+  }
 }
 
 async function loadReferenceData() {
@@ -120,21 +143,18 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
         .filter((item) => item.equipment_id !== null && isLegacyAssignmentActive(item))
         .map((item) => item.equipment_id as string)
     )
+    const physicalCounts = countPhysicalEquipmentStatuses(
+      modelEquipment as StockEquipment[],
+      activeAssignmentEquipmentIds,
+    )
 
     return {
       ...model,
-      equipmentCount: modelEquipment.length,
+      equipmentCount: physicalCounts.totalCount,
       historicalCount: unresolvedAssignments.length,
-      assignedCount:
-        modelEquipment.filter((item) =>
-          item.operational_status === "assigned" || activeAssignmentEquipmentIds.has(item.id)
-        ).length +
-        unresolvedAssignments.filter(isLegacyAssignmentActive).length,
-      availableCount:
-        modelEquipment.filter((item) =>
-          isEquipmentAvailable(item, activeAssignmentEquipmentIds)
-        ).length +
-        unresolvedAssignments.filter(isLegacyEquipmentAvailable).length,
+      assignedCount: physicalCounts.assignedCount,
+      availableCount: physicalCounts.availableCount,
+      unavailableCount: physicalCounts.unavailableCount,
       maintenanceCount: modelEquipment.filter((item) =>
         item.operational_status === "maintenance"
       ).length,
@@ -195,6 +215,10 @@ export async function getStockOverview(): Promise<StockOverview> {
     subsidiaryName: null as string | null,
     source: "physical" as const,
   }))
+  const physicalCounts = countPhysicalEquipmentStatuses(
+    equipment as StockEquipment[],
+    activeAssignmentIds,
+  )
   const historicalItems = unresolvedAssignments.map((assignment) => ({
     id: assignment.id,
     modelId: assignment.stock_model_id,
@@ -220,8 +244,13 @@ export async function getStockOverview(): Promise<StockOverview> {
 
   return {
     activeModels: models.filter((model) => model.is_active === true).length,
-    activeAssignments: assignments.filter(isLegacyAssignmentActive).length,
-    availableEquipments: assignments.filter(isLegacyEquipmentAvailable).length,
+    activeAssignments: countActiveAssignments(assignments),
+    availablePhysicalEquipments: physicalCounts.availableCount,
+    assignedPhysicalEquipments: physicalCounts.assignedCount,
+    unavailablePhysicalEquipments: physicalCounts.unavailableCount,
+    availableHistoricalAssignments: countAvailableHistoricalAssignments(
+      assignments,
+    ),
     attributionOperations: countAttributionOperations(movements, assignments),
     physicalEquipments: equipment.length,
     legacyAssignments: assignments.length,
@@ -327,22 +356,61 @@ export async function getStockEquipments(): Promise<StockEquipmentDetails[]> {
 }
 
 export async function getStockAssignments(): Promise<StockAssignmentDetails[]> {
-  const [models, assignmentsResult, equipmentResult, usersResult] = await Promise.all([
+  const [models, assignmentsResult, equipmentResult, usersResult, documentResult] = await Promise.all([
     loadReferenceData().then((data) => data.models),
     readAllRows((from, to) => supabaseAdmin.from("stock_assignments").select("*").order("assigned_date", { ascending: false }).order("id").range(from, to), "Impossible de charger les affectations."),
     readAllRows((from, to) => supabaseAdmin.from("stock_equipments").select("*").order("id").range(from, to), "Impossible de charger les équipements."),
     readAllRows((from, to) => supabaseAdmin.from("profiles").select("id, full_name, email, department, subsidiary").order("id").range(from, to), "Impossible de charger les collaborateurs."),
+    readAssignmentDocumentSummaries(),
   ])
 
   const equipment = equipmentResult
   const users = usersResult
+  const documentsByAssignment = new Map(
+    documentResult.documents.map((document) => [document.assignment_id, document]),
+  )
 
   return assignmentsResult.map((assignment) => ({
     ...assignment,
     equipment: equipment.find((item) => item.id === assignment.equipment_id) || null,
     model: models.find((item) => item.id === assignment.stock_model_id) || null,
+    document: documentsByAssignment.get(assignment.id) || null,
+    documentSchemaAvailable: documentResult.schemaAvailable,
     collaborator: users.find((item) => item.id === assignment.user_id) || null,
   })) as StockAssignmentDetails[]
+}
+
+async function readAssignmentDocumentSummaries(): Promise<{
+  documents: StockAssignmentDocumentSummary[]
+  schemaAvailable: boolean
+}> {
+  const documents: StockAssignmentDocumentSummary[] = []
+  for (let offset = 0; ; offset += STOCK_READ_PAGE_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from("stock_assignment_documents")
+      .select("id, assignment_id, document_reference, status, generation_status, generated_at, signed_at")
+      .order("assignment_id")
+      .range(offset, offset + STOCK_READ_PAGE_SIZE - 1)
+
+    if (error) {
+      if (
+        error.code === "PGRST205" ||
+        (error.code === "42P01" && /stock_assignment_documents/i.test(error.message))
+      ) {
+        console.warn("Stock assignment document migration is not deployed.")
+        return { documents: [], schemaAvailable: false }
+      }
+      throw unwrapError(error, "Impossible de charger les documents d’affectation.")
+    }
+
+    if (!data) {
+      throw new Error("Impossible de charger les documents d’affectation.")
+    }
+    documents.push(...data)
+    if (data.length < STOCK_READ_PAGE_SIZE) {
+      return { documents, schemaAvailable: true }
+    }
+  }
 }
 
 export async function getStockMovements(): Promise<StockMovementDetails[]> {
@@ -430,6 +498,7 @@ export async function createPhysicalEquipment(input: {
   comment?: string
 }) {
   const actor = await requireAdminActor()
+  await assertStockIdentifiersUnique(input)
   const { data, error } = await supabaseAdmin.rpc("create_stock_equipment", {
     p_model_id: input.modelId,
     p_equipment_number: input.equipmentNumber || null,
@@ -460,6 +529,19 @@ export async function assignPhysicalEquipment(input: {
   comment?: string
 }) {
   const actor = await requireAdminActor()
+  const { data: activeAssignment, error: activeAssignmentError } = await supabaseAdmin
+    .from("stock_assignments")
+    .select("id")
+    .eq("equipment_id", input.equipmentId)
+    .is("ended_at", null)
+    .limit(1)
+    .maybeSingle()
+  if (activeAssignmentError) {
+    throw unwrapError(activeAssignmentError, "Impossible de vérifier l’affectation de l’équipement.")
+  }
+  if (activeAssignment) {
+    throw new Error("Cet équipement possède déjà une affectation active.")
+  }
   const { data, error } = await supabaseAdmin.rpc("assign_stock_equipment", {
     p_equipment_id: input.equipmentId,
     p_collaborator_id: input.collaboratorId,
@@ -489,6 +571,7 @@ export async function updatePhysicalEquipment(input: {
   comment?: string
 }) {
   const actor = await requireAdminActor()
+  await assertStockIdentifiersUnique(input)
   const { data, error } = await supabaseAdmin.rpc("update_stock_equipment", {
     p_equipment_id: input.equipmentId,
     p_equipment_number: input.equipmentNumber || null,

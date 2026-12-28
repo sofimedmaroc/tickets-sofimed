@@ -42,6 +42,12 @@ function setup(overrides = {}) {
   const exports = {}
   const dependencies = {
     '@/lib/supabase-admin': { supabaseAdmin },
+    '@/lib/stock-security': {
+      requireStockAdmin: async () => {
+        if (!state.authenticated) throw new Error('Authentication required')
+        return { id: 'user-1', role: 'admin', is_active: true, archived_at: null }
+      },
+    },
     'next/cache': { revalidatePath: path => state.revalidated.push(path) },
     '../../tickets/_actions': { getCurrentUserId: async () => state.authenticated ? 'user-1' : null },
   }

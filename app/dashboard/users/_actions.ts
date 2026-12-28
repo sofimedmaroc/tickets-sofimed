@@ -14,6 +14,10 @@ type ActionState = {
   data?: any
 } | null
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 /**
  * Helper function to optimize and upload user profile image
  */
@@ -345,6 +349,20 @@ export async function updateUser(userId: string, formData: FormData): Promise<Ac
     if (!fullName || !department || !subsidiary || !role) {
       return { error: "Full name, department, subsidiary, and role are required" }
     }
+    if (isActive) {
+      const { data: target, error: targetError } = await supabaseAdmin
+        .from("profiles")
+        .select("archived_at")
+        .eq("id", userId)
+        .maybeSingle()
+      if (targetError || !target) {
+        console.error("Error checking archived user before profile update:", targetError)
+        return { error: "Impossible de vérifier le statut d’archivage de l’utilisateur." }
+      }
+      if (target.archived_at) {
+        return { error: "Un utilisateur archivé ne peut pas être réactivé depuis la modification du profil." }
+      }
+    }
 
     // Prepare the update data for profiles table
     const updateData = {
@@ -388,6 +406,21 @@ export async function setUserActiveState(userId: string, isActive: boolean): Pro
   try {
     const actor = await getCurrentUserProfile()
     if (actor?.role !== "admin" || !actor.is_active) return { error: "Seul un administrateur peut modifier le statut d’un utilisateur." }
+    if (isActive) {
+      const { data: target, error: targetError } = await supabaseAdmin
+        .from("profiles")
+        .select("archived_at")
+        .eq("id", userId)
+        .maybeSingle()
+      if (targetError || !target) {
+        console.error("Error checking archived user before activation:", targetError)
+        return { error: "Impossible de vérifier le statut d’archivage de l’utilisateur." }
+      }
+      if (target.archived_at) {
+        return { error: "Un utilisateur archivé ne peut pas être réactivé depuis cette action." }
+      }
+    }
+
     const { data: updatedProfile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .update({
@@ -410,6 +443,177 @@ export async function setUserActiveState(userId: string, isActive: boolean): Pro
   } catch (error) {
     console.error("Error in setUserActiveState:", error)
     return { error: "Failed to update user status" }
+  }
+}
+
+export async function getUserArchiveContext(userId: string) {
+  const actor = await getCurrentUserProfile()
+  if (actor?.role !== "admin" || actor.is_active !== true) {
+    throw new Error("Seul un administrateur actif peut consulter les restitutions.")
+  }
+  if (!userId) throw new Error("L’utilisateur demandé est invalide.")
+
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .select("id, full_name, is_active, archived_at, archive_reason")
+    .eq("id", userId)
+    .maybeSingle()
+  if (profileError || !profile) {
+    console.error("Error loading profile archive context:", profileError)
+    throw new Error("Impossible de charger le dossier d’archivage de l’utilisateur.")
+  }
+
+  const { data: assignments, error: assignmentsError } = await supabaseAdmin
+    .from("stock_assignments")
+    .select("id, stock_model_id, equipment_id, serial_number, imei_1, imei_2, ip_address, condition, assigned_date, archive_return_status")
+    .eq("user_id", userId)
+    .eq("status", "assigned")
+    .is("ended_at", null)
+    .order("assigned_date", { ascending: true })
+  if (assignmentsError) {
+    console.error("Error loading active assignments for archival:", assignmentsError)
+    throw new Error("Impossible de charger les équipements affectés à l’utilisateur.")
+  }
+
+  const modelIds = [...new Set((assignments || []).map((assignment) => assignment.stock_model_id))]
+  const equipmentIds = [...new Set(
+    (assignments || [])
+      .map((assignment) => assignment.equipment_id)
+      .filter((id): id is string => Boolean(id)),
+  )]
+
+  const [modelsResult, equipmentResult] = await Promise.all([
+    modelIds.length
+      ? supabaseAdmin.from("stock_models").select("id, name, brand, model").in("id", modelIds)
+      : Promise.resolve({ data: [], error: null }),
+    equipmentIds.length
+      ? supabaseAdmin
+        .from("stock_equipments")
+        .select("id, equipment_number, serial_number, imei_1, imei_2, ip_address, asset_condition, operational_status, presence_confirmed")
+        .in("id", equipmentIds)
+      : Promise.resolve({ data: [], error: null }),
+  ])
+  if (modelsResult.error || equipmentResult.error) {
+    console.error("Error loading stock details for archival:", modelsResult.error || equipmentResult.error)
+    throw new Error("Impossible de charger les détails des équipements affectés.")
+  }
+
+  const modelsById = new Map((modelsResult.data || []).map((model) => [model.id, model]))
+  const equipmentById = new Map((equipmentResult.data || []).map((equipment) => [equipment.id, equipment]))
+
+  return {
+    profile,
+    assignments: (assignments || []).map((assignment) => ({
+      ...assignment,
+      model: modelsById.get(assignment.stock_model_id) || null,
+      equipment: assignment.equipment_id
+        ? equipmentById.get(assignment.equipment_id) || null
+        : null,
+    })),
+  }
+}
+
+export async function archiveUserWithStockReturns(input: {
+  userId: string
+  reason: string
+  returns: Array<{
+    assignmentId: string
+    physicallyReturned: true
+    condition: string
+    nextStatus: "available" | "maintenance" | "out_of_service" | "retired"
+    location?: string
+    comment?: string
+  }>
+}) {
+  try {
+    const actor = await getCurrentUserProfile()
+    if (actor?.role !== "admin" || actor.is_active !== true) {
+      return { error: "Seul un administrateur actif peut archiver un utilisateur." }
+    }
+    if (!input.userId || !Array.isArray(input.returns)) {
+      return { error: "Les informations d’archivage sont invalides." }
+    }
+    if (new Set(input.returns.map((item) => item.assignmentId)).size !== input.returns.length) {
+      return { error: "Une affectation apparaît plusieurs fois dans les restitutions." }
+    }
+    for (const item of input.returns) {
+      if (
+        !item.assignmentId ||
+        item.physicallyReturned !== true ||
+        !["new", "excellent", "good", "fair", "poor", "broken"].includes(item.condition) ||
+        !["available", "maintenance", "out_of_service", "retired"].includes(item.nextStatus) ||
+        (item.condition === "broken" && item.nextStatus === "available")
+      ) {
+        return { error: "Une restitution contient un état ou un statut invalide." }
+      }
+    }
+
+    const reason = input.reason.trim()
+    const { data, error } = await supabaseAdmin.rpc("archive_stock_user", {
+      p_user_id: input.userId,
+      p_archive_reason: reason || null,
+      p_return_items: input.returns.map((item) => ({
+        assignment_id: item.assignmentId,
+        physically_returned: item.physicallyReturned,
+        condition: item.condition,
+        next_status: item.nextStatus,
+        location: item.location?.trim() || null,
+        comment: item.comment?.trim() || null,
+      })),
+      p_actor_id: actor.id,
+    })
+    if (error) {
+      console.error("Error archiving user with stock returns:", error)
+      return { error: error.message }
+    }
+    if (
+      !isRecord(data) ||
+      typeof data.user_id !== "string" ||
+      typeof data.archived_at !== "string" ||
+      typeof data.archived_now !== "boolean" ||
+      typeof data.returned_count !== "number" ||
+      typeof data.pending_count !== "number"
+    ) {
+      throw new Error("La procédure d’archivage n’a pas retourné son résultat.")
+    }
+
+    const result = {
+      user_id: data.user_id,
+      archived_at: data.archived_at,
+      archived_now: data.archived_now,
+      returned_count: data.returned_count,
+      pending_count: data.pending_count,
+    }
+    let warning: string | undefined
+
+    if (result.archived_now) {
+      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(input.userId, {
+        ban_duration: "876000h",
+      })
+      if (authError) {
+        console.error("Profile archived, but Supabase Auth account could not be banned:", authError)
+        warning = "Le profil est archivé et le matériel traité, mais le blocage Supabase Auth a échoué. Les sessions existantes doivent être révoquées manuellement."
+      }
+    }
+
+    for (const path of [
+      "/dashboard/users",
+      "/dashboard/stock",
+      "/dashboard/stock/equipments",
+      "/dashboard/stock/assignments",
+      "/dashboard/stock/history",
+    ]) {
+      revalidatePath(path)
+    }
+
+    return { success: true, data: result, warning }
+  } catch (error) {
+    console.error("Error in archiveUserWithStockReturns:", error)
+    return {
+      error: error instanceof Error
+        ? error.message
+        : "Une erreur inattendue a empêché l’archivage de l’utilisateur.",
+    }
   }
 }
 

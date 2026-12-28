@@ -1,9 +1,11 @@
-import { exec } from 'child_process'
+import { exec, execFile } from 'child_process'
 import { promisify } from 'util'
 import fs from 'fs/promises'
 import path from 'path'
+import { randomUUID } from 'crypto'
 
 const execAsync = promisify(exec)
+const execFileAsync = promisify(execFile)
 
 /**
  * Convert a DOCX file to PDF using LibreOffice
@@ -25,36 +27,50 @@ export async function convertToPdf(inputPath: string, outputPath: string): Promi
 
     // Try different LibreOffice commands and paths
     const libreOfficeCommands = [
-      'libreoffice',
-      'soffice',
-      '/usr/bin/libreoffice',
-      '/usr/bin/soffice',
-      '/opt/libreoffice/program/soffice',
-      '/snap/bin/libreoffice',
-      'flatpak run org.libreoffice.LibreOffice'
+      { command: 'libreoffice', args: [] },
+      { command: 'soffice', args: [] },
+      { command: '/usr/bin/libreoffice', args: [] },
+      { command: '/usr/bin/soffice', args: [] },
+      { command: '/opt/libreoffice/program/soffice', args: [] },
+      { command: '/snap/bin/libreoffice', args: [] },
+      { command: 'flatpak', args: ['run', 'org.libreoffice.LibreOffice'] }
     ]
 
     let conversionSuccessful = false
-    let lastError: any = null
+    let lastError: unknown = null
 
     for (const command of libreOfficeCommands) {
       try {
-        const fullCommand = `${command} --headless --convert-to pdf --outdir "${outputDir}" "${inputPath}"`
-        console.log(`Trying LibreOffice command: ${fullCommand}`)
-        
-        const { stdout, stderr } = await execAsync(fullCommand)
+        const args = [
+          ...command.args,
+          '--headless',
+          '--convert-to',
+          'pdf',
+          '--outdir',
+          outputDir,
+          inputPath,
+        ]
+        console.log(`Trying LibreOffice executable: ${command.command}`)
+
+        const { stdout, stderr } = await execFileAsync(command.command, args, {
+          timeout: 60000,
+          maxBuffer: 1024 * 1024,
+        })
         
         if (stderr && !stderr.includes('Warning')) {
           console.warn('LibreOffice stderr:', stderr)
         }
         
-        console.log(`PDF conversion successful with command: ${command}`)
+        console.log(`PDF conversion successful with executable: ${command.command}`)
         console.log('LibreOffice stdout:', stdout)
         conversionSuccessful = true
         break
         
-      } catch (error: any) {
-        console.log(`Failed with command ${command}:`, error.message)
+      } catch (error: unknown) {
+        console.log(
+          `Failed with executable ${command.command}:`,
+          error instanceof Error ? error.message : 'Unknown error',
+        )
         lastError = error
         continue
       }
@@ -62,18 +78,20 @@ export async function convertToPdf(inputPath: string, outputPath: string): Promi
 
     if (!conversionSuccessful) {
       console.error('All LibreOffice commands failed. Last error:', lastError)
-      throw new Error(`LibreOffice is not installed or not found in PATH. Tried commands: ${libreOfficeCommands.join(', ')}`)
+      throw new Error('LibreOffice is not installed or not found in PATH')
     }
     
-  } catch (error: any) {
-    console.error('Error converting to PDF:', error)
+  } catch (error: unknown) {
+    const errorMessage =
+      error instanceof Error ? error.message : 'Unknown conversion error'
+    console.error('Error converting to PDF:', errorMessage)
     
     // Check if LibreOffice is installed
-    if (error.message.includes('LibreOffice is not installed')) {
+    if (errorMessage.includes('LibreOffice is not installed')) {
       throw error
     }
     
-    throw new Error(`PDF conversion failed: ${error.message}`)
+    throw new Error(`PDF conversion failed: ${errorMessage}`)
   }
 }
 
@@ -88,34 +106,33 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
     const tempDir = path.join(process.cwd(), 'temp')
     await fs.mkdir(tempDir, { recursive: true })
     
-    const timestamp = Date.now()
-    const tempDocxPath = path.join(tempDir, `temp-${timestamp}.docx`)
-    
-    // Write DOCX buffer to temporary file
-    await fs.writeFile(tempDocxPath, docxBuffer)
-    
-    // Convert to PDF - LibreOffice will create the PDF with the same base name
-    const baseName = path.basename(tempDocxPath, '.docx')
-    const expectedPdfPath = path.join(tempDir, `${baseName}.pdf`)
-    
-    // Use convertToPdf with the expected output path
-    await convertToPdf(tempDocxPath, expectedPdfPath)
-    
-    // Read the generated PDF
-    const pdfBuffer = await fs.readFile(expectedPdfPath)
-    
-    // Clean up temporary files
+    const tempDocxPath = path.join(tempDir, `temp-${randomUUID()}.docx`)
+    const expectedPdfPath = path.join(
+      tempDir,
+      `${path.basename(tempDocxPath, '.docx')}.pdf`,
+    )
+
     try {
-      await fs.unlink(tempDocxPath)
-      await fs.unlink(expectedPdfPath)
-    } catch (cleanupError) {
-      console.warn('Failed to cleanup temporary files:', cleanupError)
+      await fs.writeFile(tempDocxPath, docxBuffer, { flag: 'wx', mode: 0o600 })
+      await convertToPdf(tempDocxPath, expectedPdfPath)
+      return await fs.readFile(expectedPdfPath)
+    } finally {
+      for (const temporaryPath of [tempDocxPath, expectedPdfPath]) {
+        try {
+          await fs.unlink(temporaryPath)
+        } catch (cleanupError) {
+          if ((cleanupError as NodeJS.ErrnoException).code !== 'ENOENT') {
+            console.warn('Failed to clean up a temporary PDF conversion file')
+          }
+        }
+      }
     }
     
-    return pdfBuffer
-    
-  } catch (error) {
-    console.error('Error converting DOCX buffer to PDF:', error)
+  } catch (error: unknown) {
+    console.error(
+      'Error converting DOCX buffer to PDF:',
+      error instanceof Error ? error.message : 'Unknown conversion error',
+    )
     throw error
   }
 }
@@ -141,8 +158,8 @@ export async function checkLibreOfficeAvailability(): Promise<boolean> {
       await execAsync(command)
       console.log(`LibreOffice found with command: ${command}`)
       return true
-    } catch (error) {
-      console.log(`Command ${command} failed:`, error)
+    } catch {
+      console.log(`Command ${command} failed`)
       continue
     }
   }
@@ -170,7 +187,7 @@ export async function getLibreOfficeVersion(): Promise<string | null> {
     try {
       const { stdout } = await execAsync(command)
       return stdout.trim()
-    } catch (error) {
+    } catch {
       continue
     }
   }
@@ -200,7 +217,7 @@ export async function installLibreOffice(): Promise<void> {
         await execAsync(command)
         console.log('LibreOffice installed successfully')
         return
-      } catch (error) {
+      } catch {
         console.log(`Failed to install with command: ${command}`)
         continue
       }

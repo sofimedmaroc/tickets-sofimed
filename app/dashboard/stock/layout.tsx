@@ -1,21 +1,20 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUserProfile } from '@/app/dashboard/_actions'
+import { requireStockManagerOrAdmin } from '@/lib/stock-security'
 
 export default async function StockLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  // Check user role and redirect if not admin
-  const userProfile = await getCurrentUserProfile()
-  
-  if (!userProfile) {
-    // If no profile found, redirect to login
+  const profile = await getCurrentUserProfile()
+  if (!profile) {
     redirect('/auth/login')
   }
-  
-  if (userProfile.role !== 'admin' && userProfile.role !== 'manager') {
-    // Redirect non-admin/non-manager users to tickets page
+
+  try {
+    await requireStockManagerOrAdmin()
+  } catch {
     redirect('/dashboard/tickets')
   }
 

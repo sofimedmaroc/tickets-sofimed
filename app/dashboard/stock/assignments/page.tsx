@@ -47,6 +47,10 @@ export default async function StockAssignmentsPage({
         users={references.users.map((user) => ({ id: user.id, full_name: user.full_name, email: user.email }))}
         subsidiaries={references.subsidiaries}
         isAdmin={profile?.role === "admin" && profile.is_active === true}
+        canManageDocuments={
+          profile?.is_active === true &&
+          (profile.role === "admin" || profile.role === "manager")
+        }
         initialState={initialState}
       />
     </div>

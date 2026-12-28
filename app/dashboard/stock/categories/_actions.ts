@@ -24,12 +24,13 @@ export async function getStockCategories() {
 
     if (error) {
       console.error("Error fetching stock categories:", error)
-      return []
+      throw new Error("Impossible de charger les catégories.")
     }
-    return categories || []
+    if (categories === null) throw new Error("La réponse des catégories est indisponible.")
+    return categories
   } catch (error) {
     console.error("Error in getStockCategories:", error)
-    return []
+    throw error
   }
 }
 
@@ -44,7 +45,7 @@ export async function getStockCategoriesWithStats() {
 
     if (catErr) {
       console.error('Error fetching categories:', catErr)
-      return []
+      throw new Error("Impossible de charger les catégories.")
     }
 
     // Fetch models grouped by category
@@ -54,7 +55,7 @@ export async function getStockCategoriesWithStats() {
 
     if (modelErr) {
       console.error('Error fetching models:', modelErr)
-      return categories || []
+      throw new Error("Impossible de calculer les statistiques des catégories.")
     }
 
     // Fetch assignments joined to models to count active per category
@@ -64,6 +65,7 @@ export async function getStockCategoriesWithStats() {
 
     if (asgErr) {
       console.error('Error fetching assignments:', asgErr)
+      throw new Error("Impossible de calculer les affectations par catégorie.")
     }
 
     const modelToCategory = new Map<string, string>()
@@ -93,7 +95,7 @@ export async function getStockCategoriesWithStats() {
     }))
   } catch (error) {
     console.error('Error in getStockCategoriesWithStats:', error)
-    return []
+    throw error
   }
 }
 
@@ -308,7 +310,7 @@ export async function getCategoryStatistics() {
 
     if (error) {
       console.error("Error fetching category statistics:", error.message)
-      return { totals: {} }
+      throw new Error("Impossible de calculer les statistiques des catégories.")
     }
 
     const totalValue = (models || []).reduce(
@@ -319,6 +321,6 @@ export async function getCategoryStatistics() {
     return { totals: { total_models: models?.length || 0, total_value: totalValue } }
   } catch (error) {
     console.error("Error in getCategoryStatistics:", error)
-    return { totals: {} }
+    throw error
   }
 }

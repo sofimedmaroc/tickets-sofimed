@@ -139,7 +139,7 @@ async function CategoriesTable({ readOnly }: { readOnly: boolean }) {
 
 export default async function CategoriesPage() {
   const userProfile = await getCurrentUserProfile()
-  const isManager = userProfile?.role === 'manager'
+  const isManager = userProfile?.is_active !== true || userProfile.role !== 'admin'
 
   return (
     <div className="space-y-6">

@@ -1,3 +1,5 @@
+import type { StockAssignmentDocument } from "@/types/database"
+
 export const STOCK_CONDITIONS = [
   "new",
   "excellent",
@@ -31,10 +33,23 @@ export const STOCK_MOVEMENT_TYPES = [
   "legacy_snapshot",
 ] as const
 
+export const MAX_INITIAL_STOCK_QUANTITY = 100
+
 export type StockCondition = (typeof STOCK_CONDITIONS)[number]
 export type StockOperationalStatus = (typeof STOCK_OPERATIONAL_STATUSES)[number]
 export type StockInventoryStatus = StockOperationalStatus | "archived"
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number]
+
+export interface InitialStockEquipmentInput {
+  equipment_number: string | null
+  serial_number: string | null
+  imei_1: string | null
+  imei_2: string | null
+  ip_address: string | null
+  asset_condition: StockCondition | null
+  presence_confirmed: boolean
+  serial_verified: boolean
+}
 
 export interface StockCategory {
   id: string
@@ -137,7 +152,10 @@ export interface StockMovement {
 export interface StockOverview {
   activeModels: number
   activeAssignments: number
-  availableEquipments: number
+  availablePhysicalEquipments: number
+  assignedPhysicalEquipments: number
+  unavailablePhysicalEquipments: number
+  availableHistoricalAssignments: number
   attributionOperations: number
   physicalEquipments: number
   legacyAssignments: number
@@ -174,6 +192,7 @@ export interface StockModelSummary extends StockModel {
   historicalCount: number
   assignedCount: number
   availableCount: number
+  unavailableCount: number
   maintenanceCount: number
   retiredCount: number
   unresolvedLegacyCount: number
@@ -196,6 +215,8 @@ export interface StockEquipmentDetails extends StockEquipment {
 export interface StockAssignmentDetails extends StockAssignment {
   equipment: StockEquipment | null
   model: StockModel | null
+  document: StockAssignmentDocumentSummary | null
+  documentSchemaAvailable: boolean
   collaborator: {
     id: string
     full_name: string
@@ -204,6 +225,17 @@ export interface StockAssignmentDetails extends StockAssignment {
     subsidiary: string
   } | null
 }
+
+export type StockAssignmentDocumentSummary = Pick<
+  StockAssignmentDocument,
+  | "id"
+  | "assignment_id"
+  | "document_reference"
+  | "status"
+  | "generation_status"
+  | "generated_at"
+  | "signed_at"
+>
 
 export interface StockMovementDetails extends Omit<StockMovement, "equipment_id" | "actor_id"> {
   equipment_id: string | null

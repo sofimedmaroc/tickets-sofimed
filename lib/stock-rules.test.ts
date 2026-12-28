@@ -3,7 +3,12 @@ import { test } from "node:test"
 
 import {
   canAssignEquipment,
+  countActiveAssignments,
+  countAvailableHistoricalAssignments,
+  countAvailablePhysicalEquipments,
   countAttributionOperations,
+  countPhysicalEquipmentStatuses,
+  findStockIdentifierDuplicate,
   getEffectiveEquipmentStatus,
   getLegacyEquipmentStatus,
   isAttributionOperation,
@@ -29,6 +34,25 @@ test("available stock requires confirmed, active equipment without an assignment
   assert.equal(isEquipmentAvailable({ ...baseEquipment, asset_condition: "broken" }, new Set()), false)
   assert.equal(isEquipmentAvailable({ ...baseEquipment, asset_condition: null }, new Set()), false)
   assert.equal(isEquipmentAvailable({ ...baseEquipment, deactivated_at: "2026-01-01" }, new Set()), false)
+})
+
+test("physical stock status counts are exclusive and reconcile to total equipment", () => {
+  const equipment = [
+    baseEquipment,
+    { ...baseEquipment, id: "equipment-2", operational_status: "assigned" as const },
+    { ...baseEquipment, id: "equipment-3", operational_status: "maintenance" as const },
+    { ...baseEquipment, id: "equipment-4", presence_confirmed: false },
+  ]
+
+  assert.deepEqual(
+    countPhysicalEquipmentStatuses(equipment, new Set(["equipment-2"])),
+    {
+      totalCount: 4,
+      assignedCount: 1,
+      availableCount: 1,
+      unavailableCount: 2,
+    },
+  )
 })
 
 test("assignment uses the same availability rule as dashboard stock", () => {
@@ -176,4 +200,60 @@ test("assignment filters match dashboard lifecycle counts", () => {
   assert.equal(matchesAssignmentState(active, "ended"), false)
   assert.equal(matchesAssignmentState(ended, "ended"), true)
   assert.equal(matchesAssignmentState(ended, "all"), true)
+})
+
+test("equipment identifiers detect duplicates after normalization", () => {
+  const equipment = [{
+    id: "equipment-1",
+    equipment_number: "LAP-001",
+    serial_number: "ABC123",
+    imei_1: "3521 2345 6789 012",
+    imei_2: null,
+  }]
+
+  assert.equal(
+    findStockIdentifierDuplicate(equipment, { equipmentNumber: " lap-001 " }),
+    "numéro d’inventaire",
+  )
+  assert.equal(
+    findStockIdentifierDuplicate(equipment, { serialNumber: "abc123" }),
+    "numéro de série",
+  )
+  assert.equal(
+    findStockIdentifierDuplicate(equipment, { imei2: "352123456789012" }),
+    "IMEI",
+  )
+  assert.equal(
+    findStockIdentifierDuplicate(
+      equipment,
+      { serialNumber: "abc123" },
+      "equipment-1",
+    ),
+    null,
+  )
+  assert.equal(
+    findStockIdentifierDuplicate([], {
+      imei1: "352123456789012",
+      imei2: "3521-2345-6789-012",
+    }),
+    "IMEI",
+  )
+})
+
+test("overview counters use distinct physical and historical availability rules", () => {
+  const assignments = [
+    { equipment_id: "equipment-1", status: "assigned", ended_at: null, condition: "good" },
+    { equipment_id: null, status: "returned", ended_at: null, condition: "good" },
+    { equipment_id: "equipment-2", status: "returned", ended_at: "2026-01-01", condition: "good" },
+  ]
+  const activeIds = new Set(["equipment-1"])
+  const equipment = [
+    baseEquipment,
+    { ...baseEquipment, id: "equipment-2" },
+    { ...baseEquipment, id: "equipment-3", presence_confirmed: false as const },
+  ]
+
+  assert.equal(countActiveAssignments(assignments), 1)
+  assert.equal(countAvailablePhysicalEquipments(equipment, activeIds), 1)
+  assert.equal(countAvailableHistoricalAssignments(assignments), 1)
 })

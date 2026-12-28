@@ -3,12 +3,111 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { revalidatePath } from "next/cache"
 import { requireStockAdmin } from "@/lib/stock-security"
+import {
+  MAX_INITIAL_STOCK_QUANTITY,
+  STOCK_CONDITIONS,
+  type InitialStockEquipmentInput,
+} from "@/lib/stock-types"
 
 type ActionState = {
   error?: string
   success?: boolean
   data?: unknown
 } | null
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function optionalPrice(formData: FormData, key: string): number | null {
+  const raw = formData.get(key)?.toString().trim()
+  if (!raw) return null
+
+  const value = Number(raw)
+  if (!Number.isFinite(value)) {
+    throw new Error("Les prix doivent être des nombres valides.")
+  }
+  return value
+}
+
+function readInitialEquipment(formData: FormData) {
+  const rawQuantity = formData.get("initial_quantity")?.toString()
+  if (rawQuantity !== null && rawQuantity !== undefined && rawQuantity.trim() === "") {
+    throw new Error(`La quantité initiale doit être comprise entre 0 et ${MAX_INITIAL_STOCK_QUANTITY}.`)
+  }
+  const quantity = rawQuantity === null || rawQuantity === undefined
+    ? 0
+    : Number(rawQuantity)
+  if (
+    !Number.isSafeInteger(quantity) ||
+    quantity < 0 ||
+    quantity > MAX_INITIAL_STOCK_QUANTITY
+  ) {
+    throw new Error(`La quantité initiale doit être comprise entre 0 et ${MAX_INITIAL_STOCK_QUANTITY}.`)
+  }
+
+  let parsedItems: unknown
+  try {
+    parsedItems = JSON.parse(formData.get("initial_equipment_items")?.toString() || "[]")
+  } catch {
+    throw new Error("Les informations des équipements initiaux sont invalides.")
+  }
+  if (!Array.isArray(parsedItems) || parsedItems.length !== quantity) {
+    throw new Error("Le nombre de fiches équipement doit correspondre à la quantité initiale.")
+  }
+
+  const textFields = [
+    "equipment_number",
+    "serial_number",
+    "imei_1",
+    "imei_2",
+    "ip_address",
+  ] as const
+  const items: InitialStockEquipmentInput[] = parsedItems.map((item) => {
+    if (!isRecord(item)) {
+      throw new Error("Chaque équipement initial doit être une fiche valide.")
+    }
+
+    for (const field of textFields) {
+      if (item[field] !== undefined && typeof item[field] !== "string") {
+        throw new Error("Les identifiants des équipements doivent être du texte.")
+      }
+    }
+    if (
+      (item.presence_confirmed !== undefined && typeof item.presence_confirmed !== "boolean") ||
+      (item.serial_verified !== undefined && typeof item.serial_verified !== "boolean")
+    ) {
+      throw new Error("Les confirmations des équipements sont invalides.")
+    }
+
+    const rawCondition = item.asset_condition
+    const assetCondition = STOCK_CONDITIONS.find((condition) => condition === rawCondition) ?? null
+    if (rawCondition !== undefined && rawCondition !== "" && assetCondition === null) {
+      throw new Error("L’état physique d’un équipement est invalide.")
+    }
+
+    const optionalText = (field: typeof textFields[number]) =>
+      typeof item[field] === "string" ? item[field].trim() || null : null
+    const serialNumber = optionalText("serial_number")
+    const serialVerified = item.serial_verified === true
+    if (serialVerified && serialNumber === null) {
+      throw new Error("Un numéro de série est requis pour confirmer sa vérification.")
+    }
+
+    return {
+      equipment_number: optionalText("equipment_number"),
+      serial_number: serialNumber,
+      imei_1: optionalText("imei_1"),
+      imei_2: optionalText("imei_2"),
+      ip_address: optionalText("ip_address"),
+      asset_condition: assetCondition,
+      presence_confirmed: item.presence_confirmed === true,
+      serial_verified: serialVerified,
+    }
+  })
+
+  return { quantity, items }
+}
 
 /**
  * Helper function to get current authenticated user ID
@@ -123,70 +222,68 @@ export async function getStockModel(modelId: string) {
  */
 export async function createStockModel(state: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    await requireStockAdmin()
-    const name = formData.get("name") as string
-    const description = formData.get("description") as string
-    const categoryId = formData.get("category_id") as string
-    const brand = formData.get("brand") as string
-    const model = formData.get("model") as string
-    const characteristic = formData.get("characteristics") as string
-    const serialNumber = formData.get("serial_number") as string
-    const ipAddress = formData.get("ip_address") as string
-    const internalRef = formData.get("internal_ref") as string
-    const purchaseDate = formData.get("purchase_date") as string
-    const serviceDate = formData.get("service_date") as string
-    const warranty = formData.get("warranty") as string
-    const condition = formData.get("condition") as string
-    const purchasePrice = formData.get("purchase_price") as string
-    const sellPrice = formData.get("sell_price") as string
-
+    const actor = await requireStockAdmin()
+    const name = formData.get("name")?.toString().trim()
+    const description = formData.get("description")?.toString().trim()
+    const categoryId = formData.get("category_id")?.toString()
+    const brand = formData.get("brand")?.toString().trim()
+    const model = formData.get("model")?.toString().trim()
+    const characteristic = formData.get("characteristics")?.toString()
+    const internalRef = formData.get("internal_ref")?.toString()
+    const purchaseDate = formData.get("purchase_date")?.toString()
+    const serviceDate = formData.get("service_date")?.toString()
+    const warranty = formData.get("warranty")?.toString()
+    const condition = formData.get("condition")?.toString()
     if (!name || !categoryId || !brand || !model) {
       return { error: "Name, category, brand, and model are required" }
     }
+    const { quantity, items } = readInitialEquipment(formData)
 
     // Build specifications JSONB object
     const specifications: Record<string, string | undefined> = {}
-    if (serialNumber?.trim()) specifications.serial_number = serialNumber.trim()
-    if (ipAddress?.trim()) specifications.ip_address = ipAddress.trim()
     if (internalRef?.trim()) specifications.internal_ref = internalRef.trim()
     if (purchaseDate) specifications.purchase_date = purchaseDate
     if (serviceDate) specifications.service_date = serviceDate
     if (warranty) specifications.warranty = warranty
     if (condition) specifications.condition = condition
-    if (formData.get("imei_1")?.toString().trim()) specifications.imei_1 = formData.get("imei_1")?.toString().trim()
-    if (formData.get("imei_2")?.toString().trim()) specifications.imei_2 = formData.get("imei_2")?.toString().trim()
-
-    const modelData = {
-      name: name.trim(),
-      description: description?.trim() || null,
-      category_id: categoryId,
-      brand: brand.trim(),
-      model: model.trim(),
-      characteristics: characteristic?.trim() || null,
-      specifications: Object.keys(specifications).length > 0 ? specifications : null,
-      purchase_price: purchasePrice ? parseFloat(purchasePrice) : null,
-      sell_price: sellPrice ? parseFloat(sellPrice) : null
-    }
-
-    const { data: newModel, error } = await supabaseAdmin
-      .from('stock_models')
-      .insert(modelData)
-      .select()
-      .single()
+    const { data: newModelId, error } = await supabaseAdmin.rpc("create_stock_model_with_equipments", {
+      p_name: name,
+      p_description: description || null,
+      p_category_id: categoryId,
+      p_brand: brand,
+      p_model: model,
+      p_characteristics: characteristic?.trim() || null,
+      p_specifications: Object.keys(specifications).length > 0 ? specifications : null,
+      p_purchase_price: optionalPrice(formData, "purchase_price"),
+      p_sell_price: optionalPrice(formData, "sell_price"),
+      p_initial_quantity: quantity,
+      p_equipment_items: items,
+      p_actor_id: actor.id,
+    })
 
     if (error) {
-      console.error("Error creating stock model:", error)
+      console.error("Error creating stock model and initial equipment:", error)
       return { error: error.message }
+    }
+    if (!newModelId) {
+      throw new Error("La création n’a retourné aucun identifiant de modèle.")
     }
 
     revalidatePath("/dashboard/stock")
+    revalidatePath("/dashboard/stock/models")
+    revalidatePath("/dashboard/stock/equipments")
     revalidatePath("/dashboard/stock/categories")
     revalidatePath("/dashboard/stock/assignments")
-    return { success: true, data: newModel }
+    revalidatePath("/dashboard/stock/history")
+    return { success: true, data: newModelId }
     
   } catch (error) {
     console.error("Error in createStockModel:", error)
-    return { error: "Failed to create stock model" }
+    return {
+      error: error instanceof Error
+        ? error.message
+        : "Une erreur inattendue a empêché la création du modèle et de ses équipements.",
+    }
   }
 }
 

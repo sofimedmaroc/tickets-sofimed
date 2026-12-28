@@ -1,190 +1,236 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { readFile, mkdir, writeFile, unlink } from 'fs/promises'
-import path from 'path'
-import { v4 as uuidv4 } from 'uuid'
-import PizZip from 'pizzip'
-import Docxtemplater from 'docxtemplater'
-import { processDocxTemplateFromBuffer } from '@/lib/services/docxProcessor'
-import { convertDocxBufferToPdf } from '@/lib/services/pdfConverter'
-import { supabaseAdmin } from '@/lib/supabase-admin'
+import { NextRequest, NextResponse } from "next/server"
+import { mkdir, readFile, unlink, writeFile } from "fs/promises"
+import path from "path"
+import { randomUUID } from "crypto"
+import PizZip from "pizzip"
+import {
+  documentError,
+  requireDocumentAccess,
+  requireSameOriginRequest,
+} from "@/lib/document-security"
+import {
+  isSafeTemplateData,
+  isSafeTemplateName,
+  MAX_DOCUMENT_BODY_BYTES,
+  MAX_DOCUMENT_DOWNLOAD_BYTES,
+  PRIVATE_DOCUMENT_BUCKET,
+} from "@/lib/document-security-rules"
+import { processDocxTemplateFromBuffer } from "@/lib/services/docxProcessor"
+import { convertDocxBufferToPdf } from "@/lib/services/pdfConverter"
+import { supabaseAdmin } from "@/lib/supabase-admin"
 
-interface ProcessRequest {
+export const runtime = "nodejs"
+
+type OutputFormat = "docx" | "pdf" | "both"
+type ProcessRequest = {
   templateName: string
-  data: Record<string, any>
-  outputFormat?: 'docx' | 'pdf' | 'both'
+  data: Record<string, string | number | boolean | null>
+  outputFormat?: OutputFormat
   uploadToSupabase?: boolean
-  username?: string
-  equipmentName?: string
+}
+
+class PrivateStorageUnavailableError extends Error {}
+class DocumentTooLargeError extends Error {}
+
+function isProcessRequest(value: unknown): value is ProcessRequest {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const body = value as Record<string, unknown>
+
+  return (
+    isSafeTemplateName(body.templateName) &&
+    isSafeTemplateData(body.data) &&
+    (body.outputFormat === undefined ||
+      body.outputFormat === "docx" ||
+      body.outputFormat === "pdf" ||
+      body.outputFormat === "both") &&
+    (body.uploadToSupabase === undefined ||
+      typeof body.uploadToSupabase === "boolean")
+  )
+}
+
+async function readTemplate(templateName: string): Promise<Buffer | null> {
+  const candidates = [
+    path.join(process.cwd(), "temp", "templates", templateName),
+    path.join(process.cwd(), "public", "templates", templateName),
+  ]
+
+  for (const candidate of candidates) {
+    try {
+      return await readFile(candidate)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    }
+  }
+  return null
 }
 
 export async function POST(request: NextRequest) {
+  const authorization = await requireDocumentAccess()
+  if (!authorization.ok) return authorization.response
+  const originError = requireSameOriginRequest(request)
+  if (originError) return originError
+
+  const contentLength = Number(request.headers.get("content-length") || 0)
+  if (contentLength > MAX_DOCUMENT_BODY_BYTES) {
+    return documentError(413, "Document request is too large")
+  }
+
+  let rawBody: string
+  let body: unknown
   try {
-    const body: ProcessRequest = await request.json()
-    const { templateName, data, outputFormat = 'both', uploadToSupabase = false, username, equipmentName } = body
+    rawBody = await request.text()
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_DOCUMENT_BODY_BYTES) {
+      return documentError(413, "Document request is too large")
+    }
+    body = JSON.parse(rawBody)
+  } catch {
+    return documentError(400, "Invalid document request")
+  }
 
-    // Debug: Log the received data
-    console.log('Received template processing request:')
-    console.log('Template name:', templateName)
-    console.log('Data received:', data)
-    console.log('Output format:', outputFormat)
+  if (!isProcessRequest(body)) {
+    return documentError(400, "Invalid document request")
+  }
 
-    if (!templateName || !data) {
-      return NextResponse.json(
-        { error: 'Template name and data are required' },
-        { status: 400 }
-      )
+  const outputFormat = body.outputFormat || "both"
+  const shouldUpload = body.uploadToSupabase === true
+  if (shouldUpload && outputFormat === "docx") {
+    return documentError(400, "Private upload requires PDF output")
+  }
+
+  const createdFiles: string[] = []
+  let completed = false
+
+  try {
+    const templateBuffer = await readTemplate(body.templateName)
+    if (!templateBuffer) return documentError(404, "Template not found")
+    if (templateBuffer.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      throw new DocumentTooLargeError()
     }
 
-    // Read template file
-    const templatesDir = path.join(process.cwd(), 'public', 'templates')
-    const templatePath = path.join(templatesDir, templateName)
-    
-    let templateBuffer: Buffer
-    try {
-      templateBuffer = await readFile(templatePath)
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    const templateZip = new PizZip(templateBuffer)
+    if (!templateZip.file("word/document.xml")) {
+      return documentError(400, "Invalid DOCX template")
+    }
+
+    const outputDirectory = path.join(process.cwd(), "temp", "outputs")
+    await mkdir(outputDirectory, { recursive: true, mode: 0o700 })
+    const documentId = randomUUID()
+    const files: Record<string, { filename: string; size: number }> = {}
+
+    const processedDocxBuffer = await processDocxTemplateFromBuffer(
+      templateBuffer,
+      body.data,
+    )
+    if (processedDocxBuffer.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      throw new DocumentTooLargeError()
+    }
+
+    if (outputFormat === "docx" || outputFormat === "both") {
+      const filename = `document-${documentId}.docx`
+      const filePath = path.join(outputDirectory, filename)
+      await writeFile(filePath, processedDocxBuffer, {
+        flag: "wx",
+        mode: 0o600,
+      })
+      createdFiles.push(filePath)
+      files.docx = { filename, size: processedDocxBuffer.length }
+    }
+
+    let pdfBuffer: Buffer | null = null
+    let pdfWarning: string | null = null
+    if (outputFormat === "pdf" || outputFormat === "both") {
+      try {
+        pdfBuffer = await convertDocxBufferToPdf(processedDocxBuffer)
+        if (pdfBuffer.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+          throw new DocumentTooLargeError()
+        }
+      } catch (error) {
+        if (error instanceof DocumentTooLargeError) throw error
+        console.error("PDF conversion failed")
+        if (outputFormat === "pdf") {
+          return documentError(500, "Unable to generate PDF")
+        }
+        pdfWarning = "PDF conversion failed; DOCX is available"
+      }
+    }
+
+    if (pdfBuffer) {
+      const filename = `document-${documentId}.pdf`
+      const filePath = path.join(outputDirectory, filename)
+      await writeFile(filePath, pdfBuffer, { flag: "wx", mode: 0o600 })
+      createdFiles.push(filePath)
+      files.pdf = { filename, size: pdfBuffer.length }
+
+      if (shouldUpload) {
+        const { data: bucket, error: bucketError } =
+          await supabaseAdmin.storage.getBucket(PRIVATE_DOCUMENT_BUCKET)
+        if (bucketError || !bucket || bucket.public) {
+          console.error("Private document bucket unavailable or public:", bucketError)
+          throw new PrivateStorageUnavailableError()
+        }
+
+        const filePathInStorage = `reports/${documentId}.pdf`
+        const { error: uploadError } = await supabaseAdmin.storage
+          .from(PRIVATE_DOCUMENT_BUCKET)
+          .upload(filePathInStorage, pdfBuffer, {
+            contentType: "application/pdf",
+            upsert: false,
+          })
+        if (uploadError) {
+          console.error("Private report upload failed:", uploadError)
+          throw new PrivateStorageUnavailableError()
+        }
+
+        files.pdf = {
+          ...files.pdf,
+          filename,
+        }
+        completed = true
         return NextResponse.json(
-          { error: 'Template not found' },
-          { status: 404 }
+          {
+            message: "Document processed successfully",
+            files,
+            supabaseUpload: {
+              success: true,
+              filePath: filePathInStorage,
+              fileName: path.posix.basename(filePathInStorage),
+            },
+          },
+          { headers: { "Cache-Control": "private, no-store" } },
         )
       }
-      throw error
     }
 
-    // Create outputs directory
-    const outputsDir = path.join(process.cwd(), 'temp', 'outputs')
-    await mkdir(outputsDir, { recursive: true })
-
-    // Generate unique filename for output
-    const timestamp = Date.now()
-    const uniqueId = uuidv4()
-
-    // Debug: Extract and log template variables
-    const zip = new PizZip(templateBuffer)
-    const doc = new Docxtemplater(zip)
-    
-    // Extract variables from template
-    const fullText = doc.getFullText()
-    const templateVariables = fullText.match(/\$\{([^}]+)\}/g) || []
-    const cleanVariables = templateVariables.map((v: string) => v.replace(/\$\{|\}/g, ''))
-    
-    console.log('Template variables found:', cleanVariables)
-    console.log('Data keys provided:', Object.keys(data))
-    console.log('Template text preview:', fullText.substring(0, 500))
-    console.log('Logo URL:', data.subsidiary_logo)
-    
-    // Check for missing variables
-    const missingVariables = cleanVariables.filter((v: string) => !(v in data))
-    if (missingVariables.length > 0) {
-      console.warn('Missing variables in data:', missingVariables)
+    completed = true
+    return NextResponse.json(
+      {
+        message: "Document processed successfully",
+        files,
+        ...(pdfWarning ? { warning: pdfWarning } : {}),
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    )
+  } catch (error) {
+    if (error instanceof PrivateStorageUnavailableError) {
+      return documentError(503, "Private document storage is unavailable")
     }
-    
-    const result: any = {
-      message: 'Template processed successfully',
-      files: {},
-      debug: {
-        templateVariables: cleanVariables,
-        dataKeys: Object.keys(data),
-        missingVariables,
-        extraVariables: Object.keys(data).filter((k: string) => !cleanVariables.includes(k))
-      }
-    }
-    
-    // Process the DOCX template
-    const processedDocxBuffer = await processDocxTemplateFromBuffer(templateBuffer, data)
-
-    if (outputFormat === 'docx' || outputFormat === 'both') {
-      const docxOutputPath = path.join(outputsDir, `output-${timestamp}-${uniqueId}.docx`)
-      await writeFile(docxOutputPath, processedDocxBuffer)
-      
-      result.files.docx = {
-        filename: path.basename(docxOutputPath),
-        path: docxOutputPath,
-        size: processedDocxBuffer.length
-      }
+    if (error instanceof DocumentTooLargeError) {
+      return documentError(413, "Generated document is too large")
     }
 
-    if (outputFormat === 'pdf' || outputFormat === 'both') {
-      try {
-        // Convert to PDF
-        const pdfBuffer = await convertDocxBufferToPdf(processedDocxBuffer)
-        
-        // Generate filename for both local and Supabase storage
-        const date = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
-        
-        // Sanitize filename to remove invalid characters (/, \, :, *, ?, ", <, >, |)
-        const sanitizeFilename = (name: string) => {
-          return name.replace(/[/\\:*?"<>|]/g, '-').replace(/\s+/g, '_')
-        }
-        
-        const sanitizedUsername = username ? sanitizeFilename(username) : ''
-        const sanitizedEquipmentName = equipmentName ? sanitizeFilename(equipmentName) : ''
-        
-        const fileName = uploadToSupabase && username && equipmentName 
-          ? `${sanitizedUsername}-${sanitizedEquipmentName}-${date}-${uniqueId}.pdf`
-          : `output-${timestamp}-${uniqueId}.pdf`
-        
-        const pdfOutputPath = path.join(outputsDir, fileName)
-        await writeFile(pdfOutputPath, pdfBuffer)
-        
-        result.files.pdf = {
-          filename: fileName,
-          path: pdfOutputPath,
-          size: pdfBuffer.length
-        }
-
-        // Upload to Supabase if requested
-        if (uploadToSupabase && username && equipmentName) {
-          try {
-            const filePath = `reports/${fileName}`
-            
-            // Upload to Supabase Storage
-            const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
-              .from('assets')
-              .upload(filePath, pdfBuffer, {
-                contentType: 'application/pdf',
-                upsert: true
-              })
-
-            if (uploadError) {
-              console.error('Supabase upload error:', uploadError)
-              result.supabaseError = uploadError.message
-            } else {
-              // Get public URL
-              const { data: urlData } = supabaseAdmin.storage
-                .from('assets')
-                .getPublicUrl(filePath)
-
-              result.supabaseUpload = {
-                success: true,
-                filePath: filePath,
-                fileName: fileName,
-                publicUrl: urlData.publicUrl
-              }
-            }
-          } catch (supabaseError) {
-            console.error('Supabase upload failed:', supabaseError)
-            result.supabaseError = supabaseError instanceof Error ? supabaseError.message : 'Unknown error'
+    console.error("Document processing failed")
+    return documentError(500, "Unable to process document")
+  } finally {
+    if (!completed) {
+      for (const filePath of createdFiles) {
+        try {
+          await unlink(filePath)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+            console.error("Unable to remove incomplete document output:", error)
           }
         }
-      } catch (pdfError) {
-        console.error('PDF conversion failed:', pdfError)
-        result.warning = 'PDF conversion failed, but DOCX was generated successfully'
-        result.pdfError = pdfError instanceof Error ? pdfError.message : 'Unknown error'
       }
     }
-
-    return NextResponse.json(result)
-
-  } catch (error) {
-    console.error('Error processing template:', error)
-    return NextResponse.json(
-      { 
-        error: 'Failed to process template',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
   }
 }
