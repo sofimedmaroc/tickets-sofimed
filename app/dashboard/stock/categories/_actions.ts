@@ -62,6 +62,7 @@ export async function getStockCategoriesWithStats() {
     const { data: assignments, error: asgErr } = await supabaseAdmin
       .from('stock_assignments')
       .select('id, status, stock_model_id')
+      .is('deleted_at', null)
 
     if (asgErr) {
       console.error('Error fetching assignments:', asgErr)

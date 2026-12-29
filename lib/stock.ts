@@ -128,6 +128,7 @@ export async function getStockModelSummaries(): Promise<StockModelSummary[]> {
     readAllRows((from, to) => supabaseAdmin
       .from("stock_assignments")
       .select("stock_model_id, equipment_id, status, ended_at, condition")
+      .is("deleted_at", null)
       .order("id")
       .range(from, to), "Impossible de charger les affectations."),
   ])
@@ -178,6 +179,7 @@ export async function getStockOverview(): Promise<StockOverview> {
       readAllRows((from, to) => supabaseAdmin
         .from("stock_assignments")
         .select("id, equipment_id, status, ended_at, stock_model_id, condition, subsidiary, serial_number, imei_1, imei_2")
+        .is("deleted_at", null)
         .order("id")
         .range(from, to), "Impossible de charger les affectations."),
       readAllRows((from, to) => supabaseAdmin.from("stock_movements").select("id, movement_type, assignment_id").order("id").range(from, to), "Impossible de charger les mouvements."),
@@ -319,6 +321,7 @@ export async function getStockEquipments(): Promise<StockEquipmentDetails[]> {
     readAllRows((from, to) => supabaseAdmin
       .from("stock_assignments")
       .select("*")
+      .is("deleted_at", null)
       .not("equipment_id", "is", null)
       .order("assigned_date", { ascending: false })
       .order("id")
@@ -358,7 +361,7 @@ export async function getStockEquipments(): Promise<StockEquipmentDetails[]> {
 export async function getStockAssignments(): Promise<StockAssignmentDetails[]> {
   const [models, assignmentsResult, equipmentResult, usersResult, documentResult] = await Promise.all([
     loadReferenceData().then((data) => data.models),
-    readAllRows((from, to) => supabaseAdmin.from("stock_assignments").select("*").order("assigned_date", { ascending: false }).order("id").range(from, to), "Impossible de charger les affectations."),
+    readAllRows((from, to) => supabaseAdmin.from("stock_assignments").select("*").is("deleted_at", null).order("assigned_date", { ascending: false }).order("id").range(from, to), "Impossible de charger les affectations."),
     readAllRows((from, to) => supabaseAdmin.from("stock_equipments").select("*").order("id").range(from, to), "Impossible de charger les équipements."),
     readAllRows((from, to) => supabaseAdmin.from("profiles").select("id, full_name, email, department, subsidiary").order("id").range(from, to), "Impossible de charger les collaborateurs."),
     readAssignmentDocumentSummaries(),
@@ -422,6 +425,7 @@ export async function getStockMovements(): Promise<StockMovementDetails[]> {
     readAllRows((from, to) => supabaseAdmin
       .from("stock_assignments")
       .select("*")
+      .is("deleted_at", null)
       .is("equipment_id", null)
       .order("created_at", { ascending: false })
       .order("id")
@@ -473,7 +477,9 @@ export async function getStockMovements(): Promise<StockMovementDetails[]> {
       equipment: null,
       actor: users.find((user) => user.id === assignment.assigned_by) || null,
       collaborator: users.find((user) => user.id === assignment.user_id) || null,
-      model: modelById.get(assignment.stock_model_id) || null,
+      model: assignment.stock_model_id
+        ? modelById.get(assignment.stock_model_id) || null
+        : null,
     })) as StockMovementDetails[]
 
   return [...movementDetails, ...historicalDetails].sort((left, right) =>
@@ -533,6 +539,7 @@ export async function assignPhysicalEquipment(input: {
     .from("stock_assignments")
     .select("id")
     .eq("equipment_id", input.equipmentId)
+    .is("deleted_at", null)
     .is("ended_at", null)
     .limit(1)
     .maybeSingle()

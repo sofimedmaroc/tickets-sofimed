@@ -181,7 +181,8 @@ export default async function DashboardPage() {
     const [stockCountResult, userCountResult] = await Promise.all([
       supabaseAdmin
         .from("stock_assignments")
-        .select("id", { count: "exact", head: true }),
+        .select("id", { count: "exact", head: true })
+        .is("deleted_at", null),
       supabaseAdmin
         .from("profiles")
         .select("id", { count: "exact", head: true }),

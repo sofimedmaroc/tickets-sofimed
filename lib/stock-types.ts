@@ -105,7 +105,7 @@ export interface StockEquipment {
 export interface StockAssignment {
   id: string
   assignment_number: string
-  stock_model_id: string
+  stock_model_id: string | null
   user_id: string
   serial_number: string | null
   imei_1: string | null
@@ -126,6 +126,8 @@ export interface StockAssignment {
   return_condition: string | null
   return_comment: string | null
   legacy_migration_status: string | null
+  deleted_at: string | null
+  deleted_by: string | null
   created_at: string
   updated_at: string
 }
@@ -196,6 +198,43 @@ export interface StockModelSummary extends StockModel {
   maintenanceCount: number
   retiredCount: number
   unresolvedLegacyCount: number
+}
+
+export interface StockModelAssignmentPreview {
+  id: string
+  fullName: string | null
+  equipmentNumber: string | null
+  serialNumber: string | null
+  imei1: string | null
+  imei2: string | null
+  assignedDate: string
+  status: string
+  isActive: boolean
+  requiresReconciliation: boolean
+  equipmentId: string | null
+}
+
+export interface StockModelEquipmentDependency {
+  id: string
+  equipmentNumber: string | null
+  serialNumber: string | null
+  imei1: string | null
+  imei2: string | null
+  operationalStatus: string
+  location: string | null
+  references: Array<"current_model" | "legacy_model">
+}
+
+export interface StockModelDeletionPreview {
+  model: {
+    id: string
+    name: string
+    categoryName: string | null
+  }
+  assignments: StockModelAssignmentPreview[]
+  physicalEquipments: StockModelEquipmentDependency[]
+  physicalEquipmentCount: number
+  legacyEquipmentReferenceCount: number
 }
 
 export interface StockEquipmentDetails extends StockEquipment {

@@ -10,6 +10,7 @@ unresolved_assignments AS (
   SELECT a.*
   FROM public.stock_assignments a
   WHERE a.equipment_id IS NULL
+    AND a.deleted_at IS NULL
 ),
 dashboard_counts AS (
   SELECT
@@ -19,11 +20,13 @@ dashboard_counts AS (
     (SELECT count(*)
      FROM public.stock_assignments a
      WHERE a.status = 'assigned'
-       AND a.ended_at IS NULL) AS assigned_equipment,
+       AND a.ended_at IS NULL
+       AND a.deleted_at IS NULL) AS assigned_equipment,
     (SELECT count(*)
      FROM public.stock_assignments a
      WHERE a.status = 'returned'
        AND a.ended_at IS NULL
+       AND a.deleted_at IS NULL
        AND a.condition IS NOT NULL
        AND a.condition IS DISTINCT FROM 'broken') AS available_historical_equipment,
     (
@@ -44,19 +47,22 @@ FROM dashboard_counts;
 -- Detail rows for reconciliation. These counts are diagnostic only and are
 -- not additional dashboard KPIs.
 SELECT
-  count(*) FILTER (WHERE equipment_id IS NULL) AS unresolved_legacy_assignments,
+  count(*) FILTER (WHERE equipment_id IS NULL AND deleted_at IS NULL) AS unresolved_legacy_assignments,
   count(*) FILTER (
     WHERE equipment_id IS NULL
+      AND deleted_at IS NULL
       AND (serial_number IS NOT NULL OR imei_1 IS NOT NULL OR imei_2 IS NOT NULL)
   ) AS identifiable_unresolved_assignments,
-  count(*) FILTER (WHERE equipment_id IS NOT NULL) AS linked_assignment_rows,
+  count(*) FILTER (WHERE equipment_id IS NOT NULL AND deleted_at IS NULL) AS linked_assignment_rows,
   count(*) FILTER (
     WHERE equipment_id IS NOT NULL
+      AND deleted_at IS NULL
       AND status = 'assigned'
       AND ended_at IS NULL
   ) AS active_linked_assignment_rows,
   count(DISTINCT equipment_id) FILTER (
     WHERE equipment_id IS NOT NULL
+      AND deleted_at IS NULL
       AND status = 'assigned'
       AND ended_at IS NULL
   ) AS distinct_active_equipment
@@ -75,6 +81,7 @@ FROM (
   SELECT 'historical'::text AS source, a.stock_model_id AS model_id
   FROM public.stock_assignments a
   WHERE a.equipment_id IS NULL
+    AND a.deleted_at IS NULL
 ) inventory
 LEFT JOIN public.stock_models m ON m.id = inventory.model_id
 LEFT JOIN public.stock_categories c ON c.id = m.category_id
@@ -102,6 +109,7 @@ FROM (
   SELECT 'historical'::text AS source, NULL::uuid AS subsidiary_id, a.subsidiary AS historical_name
   FROM public.stock_assignments a
   WHERE a.equipment_id IS NULL
+    AND a.deleted_at IS NULL
 ) inventory
 JOIN public.subsidiaries s
   ON s.id = inventory.subsidiary_id

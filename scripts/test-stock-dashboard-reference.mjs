@@ -17,7 +17,8 @@ try {
     );
     CREATE TABLE public.stock_assignments (
       id uuid PRIMARY KEY, equipment_id uuid, status text, ended_at timestamptz,
-      condition text, serial_number text, imei_1 text, imei_2 text
+      condition text, serial_number text, imei_1 text, imei_2 text,
+      deleted_at timestamptz
     );
     CREATE TABLE public.stock_movements (
       id uuid PRIMARY KEY, movement_type text, assignment_id uuid
@@ -40,6 +41,9 @@ try {
       ('30000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', 'returned', now(), 'good'),
       ('30000000-0000-4000-8000-000000000004', NULL, 'assigned', NULL, 'new'),
       ('30000000-0000-4000-8000-000000000005', NULL, 'returned', NULL, 'excellent');
+    INSERT INTO public.stock_assignments
+      (id, equipment_id, status, ended_at, condition, deleted_at) VALUES
+      ('30000000-0000-4000-8000-000000000006', NULL, 'assigned', NULL, 'good', now());
     INSERT INTO public.stock_movements VALUES
       ('40000000-0000-4000-8000-000000000001', 'assignment', NULL),
       ('40000000-0000-4000-8000-000000000002', 'reassignment', NULL),
@@ -60,6 +64,18 @@ try {
   assert.equal(details.unresolved_legacy_assignments, 2)
   assert.equal(details.distinct_active_equipment, 1)
   assert.equal(details.active_linked_assignment_rows, 2)
+  const operationalCount = await database.query(`
+    SELECT count(*)::integer AS count
+    FROM public.stock_assignments
+    WHERE deleted_at IS NULL
+  `)
+  const tombstoneCount = await database.query(`
+    SELECT count(*)::integer AS count
+    FROM public.stock_assignments
+    WHERE deleted_at IS NOT NULL
+  `)
+  assert.equal(operationalCount.rows[0].count, 5)
+  assert.equal(tombstoneCount.rows[0].count, 1)
   console.log("Stock dashboard SQL reference passed (duplicate active assignment rows counted once).")
 } finally {
   await database.close()

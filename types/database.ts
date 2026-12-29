@@ -368,7 +368,7 @@ export type StockReconciliationStatus = "unresolved" | "candidate" | "confirmed"
 export interface StockAssignment {
   id: string
   assignment_number: string
-  stock_model_id: string
+  stock_model_id: string | null
   user_id: string
   serial_number: string | null
   imei_1: string | null
@@ -396,13 +396,20 @@ export interface StockAssignment {
   return_condition: string | null
   return_comment: string | null
   legacy_migration_status: string | null
+  deleted_at: string | null
+  deleted_by: string | null
 }
 
-export type StockAssignmentInsert = Omit<StockAssignment, "id" | "assignment_number" | "created_at" | "updated_at"> & {
+export type StockAssignmentInsert = Omit<
+  StockAssignment,
+  "id" | "assignment_number" | "created_at" | "updated_at" | "deleted_at" | "deleted_by"
+> & {
   id?: string
   assignment_number?: string
   created_at?: string
   updated_at?: string
+  deleted_at?: string | null
+  deleted_by?: string | null
 }
 
 export type StockAssignmentUpdate = Partial<StockAssignmentInsert>

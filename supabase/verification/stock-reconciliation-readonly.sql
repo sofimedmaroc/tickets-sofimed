@@ -4,9 +4,10 @@
 
 SELECT
   (SELECT count(*) FROM public.stock_models) AS model_count,
-  (SELECT count(*) FROM public.stock_assignments) AS assignment_count,
-  (SELECT count(*) FROM public.stock_assignments WHERE equipment_id IS NULL) AS unlinked_legacy_count,
-  (SELECT count(*) FROM public.stock_assignments WHERE equipment_id IS NOT NULL) AS linked_assignment_count,
+  (SELECT count(*) FROM public.stock_assignments WHERE deleted_at IS NULL) AS operational_assignment_count,
+  (SELECT count(*) FROM public.stock_assignments WHERE deleted_at IS NOT NULL) AS audit_tombstone_count,
+  (SELECT count(*) FROM public.stock_assignments WHERE equipment_id IS NULL AND deleted_at IS NULL) AS unlinked_legacy_count,
+  (SELECT count(*) FROM public.stock_assignments WHERE equipment_id IS NOT NULL AND deleted_at IS NULL) AS linked_assignment_count,
   (SELECT count(*) FROM public.stock_equipments) AS physical_equipment_count;
 
 -- Candidate review queue. These fields are evidence for a human reviewer;
@@ -27,6 +28,7 @@ SELECT
   a.legacy_migration_status
 FROM public.stock_assignments a
 WHERE a.equipment_id IS NULL
+  AND a.deleted_at IS NULL
 ORDER BY a.assigned_date, a.id;
 
 -- Existing physical equipment and identifiers, to compare manually.

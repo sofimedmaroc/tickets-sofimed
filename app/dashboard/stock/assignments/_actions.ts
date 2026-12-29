@@ -47,6 +47,7 @@ export async function getStockAssignments() {
           full_name, email, avatar_url, role
         )
       `)
+      .is('deleted_at', null)
       .order('assigned_date', { ascending: false })
 
     if (error) {
@@ -177,6 +178,7 @@ export async function getArchivedAssignments() {
         )
       `)
       .eq('status', 'archived')
+      .is('deleted_at', null)
       .order('archived_date', { ascending: false })
 
     if (error) {

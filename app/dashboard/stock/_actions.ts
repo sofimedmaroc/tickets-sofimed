@@ -3,6 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { revalidatePath } from "next/cache"
 import { requireStockAdmin } from "@/lib/stock-security"
+import type { StockModelDeletionPreview } from "@/lib/stock-types"
 import {
   MAX_INITIAL_STOCK_QUANTITY,
   STOCK_CONDITIONS,
@@ -138,6 +139,7 @@ export async function getStockModels() {
     const { data: assignments, error: assignError } = await supabaseAdmin
       .from('stock_assignments')
       .select('stock_model_id, status, subsidiary, serial_number, imei_1, imei_2')
+      .is('deleted_at', null)
 
     if (assignError) {
       console.error("Error fetching assignments:", assignError)
@@ -153,6 +155,7 @@ export async function getStockModels() {
     }>()
     for (const assignment of assignments || []) {
       const modelId = assignment.stock_model_id
+      if (!modelId) continue
       if (!assignmentCounts.has(modelId)) {
         assignmentCounts.set(modelId, {
           total: 0,
@@ -378,6 +381,7 @@ export async function getAssignmentsForStockModel(modelId: string) {
         )
       `)
       .eq('stock_model_id', modelId)
+      .is('deleted_at', null)
       .order('assigned_date', { ascending: false })
 
     if (error) {
@@ -403,54 +407,241 @@ export async function getAssignmentsForStockModel(modelId: string) {
   }
 }
 
-/**
- * Delete a stock model
- */
-export async function deleteStockModel(modelId: string): Promise<ActionState> {
-  void modelId
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
+export async function getStockModelDeletionPreview(modelId: string): Promise<{
+  data?: StockModelDeletionPreview
+  error?: string
+}> {
   try {
     await requireStockAdmin()
+    if (!isUuid(modelId)) return { error: "Référence de modèle invalide." }
+
+    const { data: model, error: modelError } = await supabaseAdmin
+      .from("stock_models")
+      .select("id, name, category:stock_categories(name)")
+      .eq("id", modelId)
+      .single()
+    if (modelError || !model) {
+      console.error("Error fetching stock model deletion preview:", modelError)
+      return { error: modelError?.message || "Modèle introuvable." }
+    }
+
+    const assignments: StockModelDeletionPreview["assignments"] = []
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabaseAdmin
+        .from("stock_assignments")
+        .select(`
+          id, status, serial_number, imei_1, imei_2, assigned_date,
+          ended_at, equipment_id, archive_return_status,
+          profiles:user_id (full_name)
+        `)
+        .eq("stock_model_id", modelId)
+        .is("deleted_at", null)
+        .order("assigned_date", { ascending: false })
+        .order("id")
+        .range(offset, offset + 499)
+
+      if (error || !data) {
+        console.error("Error fetching model assignment deletion preview:", error)
+        return {
+          error: error?.code === "42703" || error?.code === "PGRST204"
+            ? "La migration de suppression sécurisée du Stock doit d’abord être appliquée."
+            : error?.message || "Impossible de charger toutes les attributions du modèle.",
+        }
+      }
+
+      assignments.push(...data.map((assignment) => {
+        const profile = Array.isArray(assignment.profiles)
+          ? assignment.profiles[0]
+          : assignment.profiles
+        const isActive = assignment.status === "assigned" && assignment.ended_at === null
+        return {
+          id: assignment.id,
+          fullName: profile?.full_name ?? null,
+          equipmentNumber: null,
+          serialNumber: assignment.serial_number?.trim() || null,
+          imei1: assignment.imei_1?.trim() || null,
+          imei2: assignment.imei_2?.trim() || null,
+          assignedDate: assignment.assigned_date,
+          status: assignment.status,
+          isActive,
+          requiresReconciliation:
+            !isActive && (
+              assignment.archive_return_status === "pending" ||
+              (assignment.equipment_id !== null && assignment.ended_at === null)
+            ),
+          equipmentId: assignment.equipment_id,
+        }
+      }))
+      if (data.length < 500) break
+    }
+
+    const assignmentEquipmentIds = [...new Set(
+      assignments.map((assignment) => assignment.equipmentId).filter((id): id is string => Boolean(id)),
+    )]
+    const equipmentById = new Map<string, {
+      equipment_number: string | null
+      serial_number: string | null
+      imei_1: string | null
+      imei_2: string | null
+    }>()
+    for (let offset = 0; offset < assignmentEquipmentIds.length; offset += 500) {
+      const { data, error } = await supabaseAdmin
+        .from("stock_equipments")
+        .select("id, equipment_number, serial_number, imei_1, imei_2")
+        .in("id", assignmentEquipmentIds.slice(offset, offset + 500))
+      if (error || !data) {
+        console.error("Error loading assignment equipment identifiers:", error)
+        return { error: error?.message || "Impossible de charger les identifiants physiques." }
+      }
+      for (const equipment of data) equipmentById.set(equipment.id, equipment)
+    }
+
+    for (const assignment of assignments) {
+      const equipment = assignment.equipmentId ? equipmentById.get(assignment.equipmentId) : undefined
+      assignment.equipmentNumber = equipment?.equipment_number?.trim() || null
+      assignment.serialNumber ||= equipment?.serial_number?.trim() || null
+      assignment.imei1 ||= equipment?.imei_1?.trim() || null
+      assignment.imei2 ||= equipment?.imei_2?.trim() || null
+    }
+
+    const physicalEquipmentById = new Map<string, StockModelDeletionPreview["physicalEquipments"][number]>()
+    let physicalEquipmentCount = 0
+    let legacyEquipmentReferenceCount = 0
+    for (const [field, reference] of [
+      ["model_id", "current_model"],
+      ["legacy_model_id", "legacy_model"],
+    ] as const) {
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabaseAdmin
+          .from("stock_equipments")
+          .select("id, equipment_number, serial_number, imei_1, imei_2, operational_status, location")
+          .eq(field, modelId)
+          .order("id")
+          .range(offset, offset + 499)
+        if (error || !data) {
+          console.error("Error checking model equipment dependencies:", error)
+          return {
+            error: error?.message || "Impossible de vérifier les équipements dépendants.",
+          }
+        }
+
+        if (reference === "current_model") physicalEquipmentCount += data.length
+        else legacyEquipmentReferenceCount += data.length
+
+        for (const equipment of data) {
+          const current = physicalEquipmentById.get(equipment.id)
+          if (current) {
+            current.references.push(reference)
+          } else {
+            physicalEquipmentById.set(equipment.id, {
+              id: equipment.id,
+              equipmentNumber: equipment.equipment_number,
+              serialNumber: equipment.serial_number,
+              imei1: equipment.imei_1,
+              imei2: equipment.imei_2,
+              operationalStatus: equipment.operational_status,
+              location: equipment.location,
+              references: [reference],
+            })
+          }
+        }
+        if (data.length < 500) break
+      }
+    }
+
+    const category = Array.isArray(model.category) ? model.category[0] : model.category
+    return {
+      data: {
+        model: {
+          id: model.id,
+          name: model.name,
+          categoryName: category?.name ?? null,
+        },
+        assignments,
+        physicalEquipments: [...physicalEquipmentById.values()],
+        physicalEquipmentCount,
+        legacyEquipmentReferenceCount,
+      },
+    }
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Accès refusé" }
+    console.error("Error in getStockModelDeletionPreview:", error)
+    return { error: error instanceof Error ? error.message : "Impossible de charger les dépendances du modèle." }
   }
+}
 
-  return { error: "La suppression d'un modèle est désactivée. Désactivez-le pour préserver les relations historiques." }
-  /*
+export async function deleteStockAssignmentWithAudit(input: {
+  assignmentId: string
+  physicalReturnConfirmed: boolean
+  returnCondition?: string
+  newStatus?: string
+  location?: string
+}): Promise<ActionState> {
   try {
-    // Check if model has any assignments
-    const { data: assignments, error: checkError } = await supabaseAdmin
-      .from('stock_assignments')
-      .select('id')
-      .eq('stock_model_id', modelId)
-      .limit(1)
+    const actor = await requireStockAdmin()
+    if (!isUuid(input.assignmentId)) return { error: "Référence d’attribution invalide." }
 
-    if (checkError) {
-      console.error("Error checking assignments:", checkError)
-      return { error: checkError.message }
-    }
-
-    if (assignments && assignments.length > 0) {
-      return { error: "Cannot delete model with existing assignments" }
-    }
-
-    const { error } = await supabaseAdmin
-      .from('stock_models')
-      .delete()
-      .eq('id', modelId)
-
+    const { error } = await supabaseAdmin.rpc("delete_stock_assignment_with_audit", {
+      p_assignment_id: input.assignmentId,
+      p_physical_return_confirmed: input.physicalReturnConfirmed,
+      p_return_condition: input.returnCondition || null,
+      p_new_status: input.newStatus || null,
+      p_location: input.location || null,
+      p_actor_id: actor.id,
+    })
     if (error) {
-      console.error("Error deleting stock model:", error)
+      console.error("Error deleting stock assignment with retained audit:", error)
+      if (/no linked physical equipment and is awaiting reconciliation/i.test(error.message)) {
+        return {
+          error: "Cette affectation historique n’est liée à aucun équipement physique. Rapprochez-la avec un équipement vérifié avant d’enregistrer une restitution ou de la supprimer. Aucun changement de stock n’a été effectué.",
+        }
+      }
       return { error: error.message }
     }
 
     revalidatePath("/dashboard/stock")
+    revalidatePath("/dashboard/stock/models")
+    revalidatePath("/dashboard/stock/equipments")
+    revalidatePath("/dashboard/stock/assignments")
+    revalidatePath("/dashboard/stock/assignments/archived")
+    revalidatePath("/dashboard/stock/history")
     return { success: true }
-    
+  } catch (error) {
+    console.error("Error in deleteStockAssignmentWithAudit:", error)
+    return { error: error instanceof Error ? error.message : "Impossible de supprimer cette attribution." }
+  }
+}
+
+/**
+ * Delete a stock model
+ */
+export async function deleteStockModel(modelId: string): Promise<ActionState> {
+  try {
+    const actor = await requireStockAdmin()
+    if (!isUuid(modelId)) return { error: "Référence de modèle invalide." }
+
+    const { error } = await supabaseAdmin.rpc("delete_stock_model_if_unused", {
+      p_model_id: modelId,
+      p_actor_id: actor.id,
+    })
+    if (error) {
+      console.error("Error deleting stock model with dependency checks:", error)
+      return { error: error.message }
+    }
+
+    revalidatePath("/dashboard/stock")
+    revalidatePath("/dashboard/stock/models")
+    revalidatePath("/dashboard/stock/equipments")
+    revalidatePath("/dashboard/stock/assignments")
+    revalidatePath("/dashboard/stock/history")
+    return { success: true }
   } catch (error) {
     console.error("Error in deleteStockModel:", error)
-    return { error: "Failed to delete stock model" }
+    return { error: error instanceof Error ? error.message : "Impossible de supprimer le modèle." }
   }
-  */
 }
 
 /**
@@ -805,6 +996,7 @@ export async function getStockStatistics() {
     const { data: assignments, error: asgErr } = await supabaseAdmin
       .from('stock_assignments')
       .select('id, status, stock_model_id')
+      .is('deleted_at', null)
 
     if (asgErr) {
       console.error('Error fetching assignments:', asgErr)

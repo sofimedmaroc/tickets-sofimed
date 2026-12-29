@@ -469,6 +469,7 @@ export async function getUserArchiveContext(userId: string) {
     .eq("user_id", userId)
     .eq("status", "assigned")
     .is("ended_at", null)
+    .is("deleted_at", null)
     .order("assigned_date", { ascending: true })
   if (assignmentsError) {
     console.error("Error loading active assignments for archival:", assignmentsError)

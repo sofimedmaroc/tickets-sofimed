@@ -54,6 +54,7 @@ export async function GET(
         )
       `)
       .eq('id', assignmentId)
+      .is('deleted_at', null)
       .single()
 
     if (error) {
