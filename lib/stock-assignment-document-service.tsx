@@ -3,17 +3,18 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { renderToBuffer } from "@react-pdf/renderer"
 import sharp from "sharp"
 
 import {
+  MAX_DOCUMENT_DOWNLOAD_BYTES,
   PRIVATE_DOCUMENT_BUCKET,
   isPrivateDocumentBucketAvailable,
   isSafePrivateReportPath,
 } from "@/lib/document-security-rules"
 import type { StockAssignmentDocument } from "@/types/database"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { StockAssignmentPdf } from "@/lib/stock-assignment-pdf-template"
+import { processDocxTemplateFromBuffer, replaceDocxPlaceholderImage } from "@/lib/services/docxProcessor"
+import { convertDocxBufferToPdf } from "@/lib/services/pdfConverter"
 import { recordStockAssignmentPdfDiagnostic } from "@/lib/stock-assignment-document-diagnostic-log"
 import {
   getAssignmentDocumentRegenerationPolicy,
@@ -180,11 +181,11 @@ async function loadBeneficiaryLogoDataUri(
   return loadCompanyLogoDataUri()
 }
 
-async function renderAndUploadAssignmentPdf(
+async function renderAndUploadAssignmentDocument(
   snapshot: StockAssignmentDocumentSnapshot,
   attemptId: string,
   setStage: (stage: string) => void,
-): Promise<string> {
+): Promise<{ primaryPath: string; docxPath: string }> {
   setStage("bucket_check")
   logDocumentDiagnostic(attemptId, "bucket_check_started")
   const { data: bucket, error: bucketError } =
@@ -206,45 +207,80 @@ async function renderAndUploadAssignmentPdf(
     throw new Error("Private document storage is unavailable")
   }
 
-  setStage("pdf_render")
-  logDocumentDiagnostic(attemptId, "pdf_render_started")
-  const renderStartedAt = Date.now()
-  const pdf = await renderToBuffer(StockAssignmentPdf({ snapshot }))
-  logDocumentDiagnostic(attemptId, "pdf_rendered", {
-    durationMs: Date.now() - renderStartedAt,
-    byteLength: pdf.length,
-  })
-
-  const filePath = `reports/${randomUUID()}.pdf`
+  setStage("docx_render")
+  const template = await readFile(join(process.cwd(), "public", "templates", "equipment-provision-official-dynamic.docx"))
+  const date = new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeZone: "Africa/Casablanca",
+  }).format(new Date(snapshot.assignedAt))
+  const docxData = {
+    nom_complet: snapshot.collaborator.fullName,
+    departement: snapshot.collaborator.department || "",
+    fonction: snapshot.collaborator.jobTitle || "",
+    societe: snapshot.collaborator.subsidiary || "",
+    date,
+    date_mise_service: date,
+    product: [snapshot.equipment.brand, snapshot.equipment.model].filter(Boolean).join(" "),
+    brand: snapshot.equipment.brand,
+    marque: snapshot.equipment.brand,
+    model: snapshot.equipment.model,
+    serial_number: snapshot.equipment.serialNumber || "",
+    serie: snapshot.equipment.serialNumber || "",
+    imei_display: [snapshot.equipment.imei1, snapshot.equipment.imei2].filter(Boolean).join(" / "),
+    accessories: [],
+  }
+  let docx = await processDocxTemplateFromBuffer(template, docxData)
+  const logoBase64 = snapshot.branding.logoDataUri.match(/^data:image\/png;base64,(.+)$/)?.[1]
+  if (!logoBase64) throw new Error("Beneficiary subsidiary logo is unavailable")
+  docx = await replaceDocxPlaceholderImage(docx, "${subsidiary_logo}", Buffer.from(logoBase64, "base64"))
+  if (docx.length === 0 || docx.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+    throw new Error("Generated assignment DOCX exceeds the supported size")
+  }
+  const docxPath = `reports/${randomUUID()}.docx`
   setStage("validate_storage_path")
-  if (!isSafePrivateReportPath(filePath)) {
+  if (!isSafePrivateReportPath(docxPath)) {
     throw new Error("Generated assignment document path is invalid")
   }
 
   setStage("storage_upload")
-  logDocumentDiagnostic(attemptId, "storage_upload_started")
-  const { error: uploadError } = await supabaseAdmin.storage
+  const { error: docxUploadError } = await supabaseAdmin.storage
     .from(PRIVATE_DOCUMENT_BUCKET)
-    .upload(filePath, pdf, {
-      contentType: "application/pdf",
+    .upload(docxPath, docx, {
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       upsert: false,
     })
-  if (uploadError) {
+  if (docxUploadError) {
     recordStockAssignmentPdfDiagnostic({
       diagnosticId: attemptId,
-      event: "storage_upload_failed",
+      event: "docx_storage_upload_failed",
       stage: "storage_upload",
-      error: uploadError,
+      error: docxUploadError,
     })
-    console.error("[stock-assignment-pdf]", JSON.stringify({
-      attemptId,
-      event: "storage_upload_failed",
-      errorCode: diagnosticErrorCode(uploadError),
-    }))
-    throw uploadError
+    throw docxUploadError
   }
 
-  return filePath
+  let primaryPath = docxPath
+  try {
+    setStage("pdf_render")
+    const pdf = await convertDocxBufferToPdf(docx)
+    if (pdf.length === 0 || pdf.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      throw new Error("Generated assignment PDF exceeds the supported size")
+    }
+    const pdfPath = `reports/${randomUUID()}.pdf`
+    if (!isSafePrivateReportPath(pdfPath)) throw new Error("Generated assignment PDF path is invalid")
+    const { error: pdfUploadError } = await supabaseAdmin.storage
+      .from(PRIVATE_DOCUMENT_BUCKET)
+      .upload(pdfPath, pdf, { contentType: "application/pdf", upsert: false })
+    if (pdfUploadError) throw pdfUploadError
+    primaryPath = pdfPath
+    logDocumentDiagnostic(attemptId, "official_pdf_generated", { byteLength: pdf.length })
+  } catch (pdfError) {
+    logDocumentDiagnostic(attemptId, "official_pdf_unavailable_docx_preserved", {
+      errorCode: diagnosticErrorCode(pdfError),
+    })
+  }
+
+  return { primaryPath, docxPath }
 }
 
 async function loadSnapshot(
@@ -291,7 +327,7 @@ async function loadSnapshot(
   const [profileResult, modelResult, equipmentResult] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, full_name, department")
+      .select("id, full_name, department, job_title")
       .eq("id", assignment.user_id)
       .maybeSingle(),
     supabaseAdmin
@@ -375,6 +411,7 @@ async function loadSnapshot(
       fullName: profile.full_name,
       employeeId: null,
       department: assignment.department || profile.department || null,
+      jobTitle: profile.job_title || null,
       subsidiary: beneficiarySubsidiary,
     },
     equipment: {
@@ -657,6 +694,7 @@ export async function generateStockAssignmentDocument(
   }
 
   let uploadedPath: string | null = null
+  let uploadedDocxPath: string | null = null
   let stage = "bucket_check"
   try {
     let snapshot = claimed.document_snapshot as StockAssignmentDocumentSnapshot
@@ -694,11 +732,14 @@ export async function generateStockAssignmentDocument(
       }
       logDocumentDiagnostic(attemptId, "branding_snapshot_updated")
     }
-    uploadedPath = await renderAndUploadAssignmentPdf(
+    const uploadedDocument = await renderAndUploadAssignmentDocument(
       snapshot,
       attemptId,
       (nextStage) => { stage = nextStage },
     )
+    uploadedPath = uploadedDocument.primaryPath
+    uploadedDocxPath = uploadedDocument.docxPath
+    snapshot = { ...snapshot, generatedDocxPath: uploadedDocxPath }
 
     stage = "metadata_ready_update"
     const generatedAt = new Date().toISOString()
@@ -706,6 +747,7 @@ export async function generateStockAssignmentDocument(
     const { data: ready, error: readyError } = await supabaseAdmin
       .from("stock_assignment_documents")
       .update({
+        document_snapshot: snapshot,
         generation_status: "ready",
         generated_file_path: uploadedPath,
         generated_at: generatedAt,
@@ -751,10 +793,10 @@ export async function generateStockAssignmentDocument(
       errorCode: diagnosticErrorCode(error),
       errorName: error instanceof Error ? error.name : "UnknownError",
     }))
-    if (uploadedPath) {
+    if (uploadedPath || uploadedDocxPath) {
       const { error: cleanupError } = await supabaseAdmin.storage
         .from(PRIVATE_DOCUMENT_BUCKET)
-        .remove([uploadedPath])
+        .remove([...new Set([uploadedPath, uploadedDocxPath].filter((path): path is string => Boolean(path)))])
       if (cleanupError) {
         recordStockAssignmentPdfDiagnostic({
           diagnosticId: attemptId,
@@ -815,6 +857,7 @@ export async function regenerateStockAssignmentDocument(
   let originalFilePath: string | null = null
   let claimedAt: string | null = null
   let uploadedPath: string | null = null
+  let uploadedDocxPath: string | null = null
 
   try {
     const { data: existing, error: existingError } = await supabaseAdmin
@@ -935,18 +978,24 @@ export async function regenerateStockAssignmentDocument(
     }
     logDocumentDiagnostic(attemptId, "historical_snapshot_branding_resolved")
 
-    uploadedPath = await renderAndUploadAssignmentPdf(
+    const uploadedDocument = await renderAndUploadAssignmentDocument(
       refreshedSnapshot,
       attemptId,
       (nextStage) => { stage = nextStage },
     )
+    uploadedPath = uploadedDocument.primaryPath
+    uploadedDocxPath = uploadedDocument.docxPath
+    const regeneratedSnapshot: StockAssignmentDocumentSnapshot = {
+      ...refreshedSnapshot,
+      generatedDocxPath: uploadedDocxPath,
+    }
 
     stage = "regeneration_metadata_commit"
     const regeneratedAt = new Date().toISOString()
     const { data: updated, error: updateError } = await supabaseAdmin
           .from("stock_assignment_documents")
           .update({
-            document_snapshot: refreshedSnapshot,
+            document_snapshot: regeneratedSnapshot,
             generated_file_path: uploadedPath,
             generated_at: regeneratedAt,
             generation_started_at: null,
@@ -965,13 +1014,15 @@ export async function regenerateStockAssignmentDocument(
     if (!updated) throw new Error("Assignment document changed during regeneration")
 
     const previousFilePath = originalFilePath
+    const previousDocxPath = snapshot.generatedDocxPath
     uploadedPath = null
+    uploadedDocxPath = null
     claimedAt = null
     logDocumentDiagnostic(attemptId, "regeneration_ready")
 
     const { error: cleanupError } = await supabaseAdmin.storage
       .from(PRIVATE_DOCUMENT_BUCKET)
-      .remove([previousFilePath])
+      .remove([...new Set([previousFilePath, previousDocxPath].filter((path): path is string => Boolean(path)))])
     if (cleanupError) {
       recordStockAssignmentPdfDiagnostic({
         diagnosticId: attemptId,
@@ -1002,10 +1053,10 @@ export async function regenerateStockAssignmentDocument(
       errorName: error instanceof Error ? error.name : "UnknownError",
     }))
 
-    if (uploadedPath) {
+    if (uploadedPath || uploadedDocxPath) {
       const { error: cleanupError } = await supabaseAdmin.storage
         .from(PRIVATE_DOCUMENT_BUCKET)
-        .remove([uploadedPath])
+        .remove([...new Set([uploadedPath, uploadedDocxPath].filter((path): path is string => Boolean(path)))])
       if (cleanupError) {
         recordStockAssignmentPdfDiagnostic({
           diagnosticId: attemptId,

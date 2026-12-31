@@ -362,12 +362,6 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
             return
         }
         
-        const popup = window.open('about:blank', '_blank')
-        if (!popup) {
-            toast.error('Autorisez les fenêtres contextuelles pour télécharger le rapport')
-            return
-        }
-
         try {
             const privateReportPath = report.pdf_file_path
             const isPrivateReportPath =
@@ -375,32 +369,34 @@ export function ReportsDataTable({ data: initialData }: { data: EquipmentReport[
                 /^reports\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i.test(privateReportPath)
 
             if (isPrivateReportPath) {
-                const response = await fetch('/api/documents/signed-url', {
+                const response = await fetch('/api/documents/download', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ filePath: privateReportPath }),
                 })
                 if (!response.ok) {
-                    popup.close()
                     toast.error('Impossible de créer un lien sécurisé pour ce rapport')
                     return
                 }
 
-                const result: { signedUrl?: string } = await response.json()
-                if (!result.signedUrl) {
-                    popup.close()
-                    toast.error('Le lien sécurisé du rapport est invalide')
-                    return
-                }
-                popup.location.replace(result.signedUrl)
+                const downloadUrl = URL.createObjectURL(await response.blob())
+                const link = document.createElement('a')
+                link.href = downloadUrl
+                link.download = fileName
+                document.body.appendChild(link)
+                link.click()
+                link.remove()
+                window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000)
             } else {
-                popup.location.replace(
-                    `/api/templates/download/${encodeURIComponent(fileName)}`,
-                )
+                const link = document.createElement('a')
+                link.href = `/api/templates/download/${encodeURIComponent(fileName)}`
+                link.download = fileName
+                document.body.appendChild(link)
+                link.click()
+                link.remove()
             }
             toast.success('Téléchargement démarré')
         } catch (error) {
-            popup.close()
             console.error('Download error:', error)
             toast.error('Échec du téléchargement PDF')
         }

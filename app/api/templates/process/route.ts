@@ -3,6 +3,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises"
 import path from "path"
 import { randomUUID } from "crypto"
 import PizZip from "pizzip"
+import sharp from "sharp"
 import {
   documentError,
   requireDocumentAccess,
@@ -15,9 +16,10 @@ import {
   MAX_DOCUMENT_DOWNLOAD_BYTES,
   PRIVATE_DOCUMENT_BUCKET,
 } from "@/lib/document-security-rules"
-import { processDocxTemplateFromBuffer } from "@/lib/services/docxProcessor"
+import { processDocxTemplateFromBuffer, replaceDocxPlaceholderImage } from "@/lib/services/docxProcessor"
 import { convertDocxBufferToPdf } from "@/lib/services/pdfConverter"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { getSupabaseSubsidiaryAssetPath } from "@/lib/subsidiary-logo"
 
 export const runtime = "nodejs"
 
@@ -64,6 +66,29 @@ async function readTemplate(templateName: string): Promise<Buffer | null> {
   return null
 }
 
+async function loadSubsidiaryLogo(name: string): Promise<Buffer | null> {
+  const { data: subsidiary, error } = await supabaseAdmin
+    .from("subsidiaries")
+    .select("image")
+    .eq("name", name)
+    .maybeSingle()
+  if (error) throw error
+  const objectPath = getSupabaseSubsidiaryAssetPath(
+    subsidiary?.image,
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+  )
+  if (!objectPath) return null
+
+  const { data, error: downloadError } = await supabaseAdmin.storage
+    .from("assets")
+    .download(objectPath)
+  if (downloadError) throw downloadError
+  if (!data) return null
+  const source = Buffer.from(await data.arrayBuffer())
+  if (source.length === 0 || source.length > 5 * 1024 * 1024) return null
+  return sharp(source, { limitInputPixels: 1_000_000 }).rotate().png().toBuffer()
+}
+
 export async function POST(request: NextRequest) {
   const authorization = await requireDocumentAccess()
   if (!authorization.ok) return authorization.response
@@ -96,7 +121,6 @@ export async function POST(request: NextRequest) {
   if (shouldUpload && outputFormat === "docx") {
     return documentError(400, "Private upload requires PDF output")
   }
-
   const createdFiles: string[] = []
   let completed = false
 
@@ -117,10 +141,21 @@ export async function POST(request: NextRequest) {
     const documentId = randomUUID()
     const files: Record<string, { filename: string; size: number }> = {}
 
-    const processedDocxBuffer = await processDocxTemplateFromBuffer(
+    let processedDocxBuffer = await processDocxTemplateFromBuffer(
       templateBuffer,
       body.data,
     )
+    const subsidiaryName = body.data.subsidiary_name
+    if (typeof subsidiaryName === "string" && subsidiaryName.trim()) {
+      const logo = await loadSubsidiaryLogo(subsidiaryName.trim())
+      if (logo) {
+        processedDocxBuffer = await replaceDocxPlaceholderImage(
+          processedDocxBuffer,
+          "${subsidiary_logo}",
+          logo,
+        )
+      }
+    }
     if (processedDocxBuffer.length > MAX_DOCUMENT_DOWNLOAD_BYTES) {
       throw new DocumentTooLargeError()
     }

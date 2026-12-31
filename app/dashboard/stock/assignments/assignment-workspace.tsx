@@ -32,6 +32,7 @@ import type { StockEquipmentDetails } from "@/lib/stock-types"
 import { matchesAssignmentState } from "@/lib/stock-rules"
 import { reconcileStockAssignmentAction } from "./reconciliation-actions"
 import { AssignmentDocumentActions } from "./_components/assignment-document-actions"
+import EquipmentReportForm from "./_components/equipment-report-form"
 import {
   STOCK_TABLE_CELL,
   STOCK_TABLE_CONTAINER,
@@ -198,6 +199,12 @@ export function AssignmentWorkspace({
           </SelectContent>
         </Select>
       </div>
+
+      {canManageDocuments && (
+        <div className="flex justify-end">
+          <EquipmentReportForm />
+        </div>
+      )}
 
       <div className={STOCK_TABLE_CONTAINER}>
         <div className="overflow-x-auto">

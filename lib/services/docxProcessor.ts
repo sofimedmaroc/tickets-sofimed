@@ -2,6 +2,21 @@ import PizZip from 'pizzip'
 import Docxtemplater from 'docxtemplater'
 import fs from 'fs/promises'
 import path from 'path'
+import sharp from 'sharp'
+
+function templateErrorMessages(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null || !('properties' in error)) return null
+  const properties = error.properties
+  if (typeof properties !== 'object' || properties === null || !('errors' in properties)) return null
+  if (!Array.isArray(properties.errors)) return null
+
+  return properties.errors.map((item: unknown) => {
+    if (typeof item === 'object' && item !== null && 'message' in item) {
+      return String(item.message)
+    }
+    return 'Unknown template error'
+  }).join(', ')
+}
 
 /**
  * Get image as base64 from local file or URL
@@ -58,7 +73,7 @@ async function getImageAsBase64(imagePath: string): Promise<{ base64: string; co
  */
 function createImageModule() {
   return {
-    render: function(placeholderValue: any) {
+    render: function(placeholderValue: unknown) {
       if (placeholderValue && typeof placeholderValue === 'string' && placeholderValue.startsWith('data:image')) {
         // Extract base64 data from data URL
         const matches = placeholderValue.match(/^data:([^;]+);base64,(.+)$/)
@@ -79,7 +94,7 @@ function createImageModule() {
       }
       return null
     },
-    get: function(placeholderValue: any) {
+    get: function(placeholderValue: unknown) {
       return this.render(placeholderValue)
     }
   }
@@ -93,7 +108,7 @@ function createImageModule() {
  */
 export async function processDocxTemplate(
   templatePath: string, 
-  data: Record<string, any>, 
+  data: Record<string, unknown>,
   outputPath: string
 ): Promise<void> {
   try {
@@ -128,15 +143,10 @@ export async function processDocxTemplate(
     
     console.log(`DOCX template processed successfully: ${outputPath}`)
     
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error processing DOCX template:', error)
-    
-    // Handle specific docxtemplater errors
-    if (error.properties && error.properties.errors instanceof Array) {
-      const errorMessages = error.properties.errors.map((err: any) => err.message).join(', ')
-      throw new Error(`Template processing error: ${errorMessages}`)
-    }
-    
+    const errorMessages = templateErrorMessages(error)
+    if (errorMessages) throw new Error(`Template processing error: ${errorMessages}`)
     throw error
   }
 }
@@ -149,7 +159,7 @@ export async function processDocxTemplate(
  */
 export async function validateTemplateVariables(
   templatePath: string, 
-  data: Record<string, any>
+  data: Record<string, unknown>
 ): Promise<{
   templateVariables: string[]
   missingVariables: string[]
@@ -192,7 +202,7 @@ export async function validateTemplateVariables(
  */
 export async function processDocxTemplateFromBuffer(
   templateBuffer: Buffer, 
-  data: Record<string, any>
+  data: Record<string, unknown>
 ): Promise<Buffer> {
   try {
     // Create a new instance of PizZip with the buffer
@@ -209,9 +219,9 @@ export async function processDocxTemplateFromBuffer(
       nullGetter: () => ''
     })
     
-    // Since templates already have logos embedded, we don't need to process logos
+    // Image placeholders are replaced by the calling document workflow after rendering.
     const processedData = { ...data }
-    console.log('Using template with embedded logo - no logo processing needed')
+    console.log('Rendering DOCX template')
     
     // Render the document with the provided data
     doc.render(processedData)
@@ -224,15 +234,62 @@ export async function processDocxTemplateFromBuffer(
     
     return buffer
     
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error processing DOCX template from buffer:', error)
-    
-    // Handle specific docxtemplater errors
-    if (error.properties && error.properties.errors instanceof Array) {
-      const errorMessages = error.properties.errors.map((err: any) => err.message).join(', ')
-      throw new Error(`Template processing error: ${errorMessages}`)
-    }
-    
+    const errorMessages = templateErrorMessages(error)
+    if (errorMessages) throw new Error(`Template processing error: ${errorMessages}`)
     throw error
   }
+}
+
+/** Replace the image attached to a DOCX picture placeholder's alt text. */
+export async function replaceDocxPlaceholderImage(
+  documentBuffer: Buffer,
+  placeholder: string,
+  imageBuffer: Buffer,
+): Promise<Buffer> {
+  const zip = new PizZip(documentBuffer)
+  const documentXml = zip.file('word/document.xml')?.asText()
+  const relationshipsXml = zip.file('word/_rels/document.xml.rels')?.asText()
+  if (!documentXml || !relationshipsXml) throw new Error('DOCX image parts are missing')
+
+  const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const marker = new RegExp(`(<wp:docPr\\b[^>]*\\bdescr="${escapedPlaceholder}"[^>]*>)`)
+  const markerMatch = marker.exec(documentXml)
+  if (!markerMatch) throw new Error(`DOCX image placeholder ${placeholder} was not found`)
+
+  const followingXml = documentXml.slice(markerMatch.index, markerMatch.index + 5000)
+  const relationshipMatch = /<a:blip\b[^>]*\br:embed="([^"]+)"/.exec(followingXml)
+  if (!relationshipMatch) throw new Error('DOCX image relationship was not found')
+
+  const relationshipId = relationshipMatch[1]
+  const inlineStart = followingXml.lastIndexOf('<wp:inline', relationshipMatch.index)
+  const inlineExtent = inlineStart >= 0
+    ? /<wp:extent\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/.exec(followingXml.slice(inlineStart, relationshipMatch.index))
+    : null
+  if (!inlineExtent) throw new Error('DOCX image dimensions were not found')
+  const aspectRatio = Number(inlineExtent[2]) / Number(inlineExtent[1])
+  const canvasWidth = Math.max(1, Math.floor(Math.min(1200, Math.sqrt(1_000_000 / aspectRatio))))
+  const canvasHeight = Math.max(1, Math.round(canvasWidth * aspectRatio))
+  const containedImage = await sharp(imageBuffer, { limitInputPixels: 2_000_000 })
+    .rotate()
+    .resize(canvasWidth, canvasHeight, {
+      fit: 'contain',
+      background: { r: 255, g: 255, b: 255, alpha: 0 },
+    })
+    .png()
+    .toBuffer()
+  const relationshipPattern = new RegExp(
+    `<Relationship\\b(?=[^>]*\\bId="${relationshipId}")(?=[^>]*\\bTarget="([^"]+)")[^>]*/?>`,
+  )
+  const relationship = relationshipPattern.exec(relationshipsXml)
+  if (!relationship) throw new Error('DOCX image relationship target was not found')
+
+  const target = relationship[1].replace(/^\/+/, '')
+  const mediaPath = target.startsWith('word/') ? target : `word/${target}`
+  if (!zip.file(mediaPath)) throw new Error('DOCX image asset was not found')
+  zip.file(mediaPath, containedImage)
+  zip.file('word/document.xml', documentXml.replaceAll(placeholder, ''))
+
+  return zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' })
 }

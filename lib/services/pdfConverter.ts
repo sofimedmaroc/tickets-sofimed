@@ -3,16 +3,45 @@ import { promisify } from 'util'
 import fs from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
+import { pathToFileURL } from 'url'
 
 const execAsync = promisify(exec)
 const execFileAsync = promisify(execFile)
+
+type LibreOfficeCommand = { command: string; args: string[] }
+
+function getLibreOfficeCommands(): LibreOfficeCommand[] {
+  const windowsInstallRoots = [
+    process.env.ProgramFiles,
+    process.env["ProgramFiles(x86)"],
+  ].filter((root): root is string => Boolean(root))
+  const windowsCommands = windowsInstallRoots.flatMap((root) => [
+    { command: path.join(root, "LibreOffice", "program", "soffice.exe"), args: [] },
+    { command: path.join(root, "LibreOffice", "program", "soffice.com"), args: [] },
+  ])
+
+  return [
+    ...windowsCommands,
+    { command: 'libreoffice', args: [] },
+    { command: 'soffice', args: [] },
+    { command: '/usr/bin/libreoffice', args: [] },
+    { command: '/usr/bin/soffice', args: [] },
+    { command: '/opt/libreoffice/program/soffice', args: [] },
+    { command: '/snap/bin/libreoffice', args: [] },
+    { command: 'flatpak', args: ['run', 'org.libreoffice.LibreOffice'] },
+  ]
+}
 
 /**
  * Convert a DOCX file to PDF using LibreOffice
  * @param inputPath - Path to the input DOCX file
  * @param outputPath - Path where the PDF will be saved
  */
-export async function convertToPdf(inputPath: string, outputPath: string): Promise<void> {
+export async function convertToPdf(
+  inputPath: string,
+  outputPath: string,
+  userProfilePath?: string,
+): Promise<void> {
   try {
     // Check if input file exists
     try {
@@ -25,16 +54,7 @@ export async function convertToPdf(inputPath: string, outputPath: string): Promi
     const outputDir = path.dirname(outputPath)
     await fs.mkdir(outputDir, { recursive: true })
 
-    // Try different LibreOffice commands and paths
-    const libreOfficeCommands = [
-      { command: 'libreoffice', args: [] },
-      { command: 'soffice', args: [] },
-      { command: '/usr/bin/libreoffice', args: [] },
-      { command: '/usr/bin/soffice', args: [] },
-      { command: '/opt/libreoffice/program/soffice', args: [] },
-      { command: '/snap/bin/libreoffice', args: [] },
-      { command: 'flatpak', args: ['run', 'org.libreoffice.LibreOffice'] }
-    ]
+    const libreOfficeCommands = getLibreOfficeCommands()
 
     let conversionSuccessful = false
     let lastError: unknown = null
@@ -43,6 +63,9 @@ export async function convertToPdf(inputPath: string, outputPath: string): Promi
       try {
         const args = [
           ...command.args,
+          ...(userProfilePath
+            ? [`-env:UserInstallation=${pathToFileURL(userProfilePath).href}`]
+            : []),
           '--headless',
           '--convert-to',
           'pdf',
@@ -60,6 +83,8 @@ export async function convertToPdf(inputPath: string, outputPath: string): Promi
         if (stderr && !stderr.includes('Warning')) {
           console.warn('LibreOffice stderr:', stderr)
         }
+
+        await fs.access(outputPath)
         
         console.log(`PDF conversion successful with executable: ${command.command}`)
         console.log('LibreOffice stdout:', stdout)
@@ -107,6 +132,7 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
     await fs.mkdir(tempDir, { recursive: true })
     
     const tempDocxPath = path.join(tempDir, `temp-${randomUUID()}.docx`)
+    const profilePath = await fs.mkdtemp(path.join(tempDir, 'libreoffice-profile-'))
     const expectedPdfPath = path.join(
       tempDir,
       `${path.basename(tempDocxPath, '.docx')}.pdf`,
@@ -114,7 +140,7 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
 
     try {
       await fs.writeFile(tempDocxPath, docxBuffer, { flag: 'wx', mode: 0o600 })
-      await convertToPdf(tempDocxPath, expectedPdfPath)
+      await convertToPdf(tempDocxPath, expectedPdfPath, profilePath)
       return await fs.readFile(expectedPdfPath)
     } finally {
       for (const temporaryPath of [tempDocxPath, expectedPdfPath]) {
@@ -126,6 +152,7 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
           }
         }
       }
+      await fs.rm(profilePath, { recursive: true, force: true })
     }
     
   } catch (error: unknown) {
@@ -142,21 +169,11 @@ export async function convertDocxBufferToPdf(docxBuffer: Buffer): Promise<Buffer
  * @returns True if LibreOffice is available
  */
 export async function checkLibreOfficeAvailability(): Promise<boolean> {
-  const libreOfficeCommands = [
-    'libreoffice --version',
-    'soffice --version',
-    '/usr/bin/libreoffice --version',
-    '/usr/bin/soffice --version',
-    '/opt/libreoffice/program/soffice --version',
-    '/snap/bin/libreoffice --version',
-    'flatpak run org.libreoffice.LibreOffice --version'
-  ]
-
-  for (const command of libreOfficeCommands) {
+  for (const command of getLibreOfficeCommands()) {
     try {
-      console.log(`Checking LibreOffice availability with: ${command}`)
-      await execAsync(command)
-      console.log(`LibreOffice found with command: ${command}`)
+      console.log(`Checking LibreOffice availability with: ${command.command}`)
+      await execFileAsync(command.command, [...command.args, '--version'])
+      console.log(`LibreOffice found with command: ${command.command}`)
       return true
     } catch {
       console.log(`Command ${command} failed`)
@@ -173,19 +190,9 @@ export async function checkLibreOfficeAvailability(): Promise<boolean> {
  * @returns LibreOffice version or null if not available
  */
 export async function getLibreOfficeVersion(): Promise<string | null> {
-  const libreOfficeCommands = [
-    'libreoffice --version',
-    'soffice --version',
-    '/usr/bin/libreoffice --version',
-    '/usr/bin/soffice --version',
-    '/opt/libreoffice/program/soffice --version',
-    '/snap/bin/libreoffice --version',
-    'flatpak run org.libreoffice.LibreOffice --version'
-  ]
-
-  for (const command of libreOfficeCommands) {
+  for (const command of getLibreOfficeCommands()) {
     try {
-      const { stdout } = await execAsync(command)
+      const { stdout } = await execFileAsync(command.command, [...command.args, '--version'])
       return stdout.trim()
     } catch {
       continue

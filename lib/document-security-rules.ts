@@ -60,7 +60,7 @@ export function isSafeDocumentFilename(filename: unknown): filename is string {
 export function isSafePrivateReportPath(filePath: unknown): filePath is string {
   return (
     typeof filePath === "string" &&
-    /^reports\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i.test(
+    /^reports\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:pdf|docx)$/i.test(
       filePath,
     )
   )

@@ -89,14 +89,14 @@ export async function assignEquipmentAction(formData: FormData): Promise<StockAc
       if (document.status === "failed" || document.status === "unavailable") {
         documentMessage = document.message
       } else if (document.status === "generating") {
-        documentMessage = "La génération du PDF est déjà en cours."
+        documentMessage = "La génération du document est déjà en cours."
       }
     } catch (error) {
       console.error("[stock-assignment-pdf] automatic_assignment_generation_failed", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       })
       documentMessage =
-        "L’affectation est enregistrée, mais le PDF n’a pas pu être généré. Réessayez depuis l’historique."
+        "L’affectation est enregistrée, mais le document officiel n’a pas pu être généré. Réessayez depuis l’historique."
     }
 
     revalidatePath("/dashboard/stock")
@@ -283,7 +283,7 @@ export async function regenerateAssignmentDocumentAction(
     })
     const message = stage === "authorization"
       ? "Accès refusé : seuls les administrateurs et gestionnaires actifs peuvent régénérer ce document."
-      : "La régénération du PDF a échoué. Le document précédent n’a pas été remplacé."
+      : "La régénération du document officiel a échoué. Le document précédent n’a pas été remplacé."
     return {
       success: false,
       documentStatus: "failed",
@@ -365,14 +365,14 @@ export async function reassignEquipmentAction(formData: FormData): Promise<Stock
       if (document.status === "failed" || document.status === "unavailable") {
         documentMessage = document.message
       } else if (document.status === "generating") {
-        documentMessage = "La génération du PDF est déjà en cours."
+        documentMessage = "La génération du document est déjà en cours."
       }
     } catch (error) {
       console.error("[stock-assignment-pdf] automatic_reassignment_generation_failed", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       })
       documentMessage =
-        "La réaffectation est enregistrée, mais le PDF n’a pas pu être généré. Réessayez depuis l’historique."
+        "La réaffectation est enregistrée, mais le document officiel n’a pas pu être généré. Réessayez depuis l’historique."
     }
     revalidatePath("/dashboard/stock")
     revalidatePath("/dashboard/stock/equipments")

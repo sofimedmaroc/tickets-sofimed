@@ -93,7 +93,7 @@ export function AssignmentDocumentActions({
         hasError: Boolean(result.error),
       })
       if (!result.success) {
-        const message = result.error || result.documentMessage || "La génération du PDF a échoué."
+        const message = result.error || result.documentMessage || "La génération du document a échoué."
         setGenerationError(message)
         toast.error(message)
         return
@@ -101,8 +101,8 @@ export function AssignmentDocumentActions({
       setGenerationError(null)
       toast.success(
         result.documentStatus === "ready"
-          ? "PDF généré et conservé dans le stockage privé."
-          : "La génération du PDF est déjà en cours.",
+          ? "Document officiel généré et conservé dans le stockage privé."
+          : "La génération du document est déjà en cours.",
       )
     } catch (error) {
       console.error("[stock-assignment-pdf-ui]", {
@@ -122,7 +122,7 @@ export function AssignmentDocumentActions({
   async function regeneratePdf() {
     if (generating || !canRegenerate || isSigned) return
     const confirmed = window.confirm(
-      "Régénérer ce PDF avec le logo actuel de la filiale historique ? Le PDF existant ne sera remplacé qu’après une génération réussie.",
+      "Régénérer le document officiel avec le logo actuel de la filiale historique ? Le document existant ne sera remplacé qu’après une génération réussie.",
     )
     if (!confirmed) return
 
@@ -131,7 +131,7 @@ export function AssignmentDocumentActions({
     try {
       const result = await regenerateAssignmentDocumentAction(assignmentId)
       if (!result.success) {
-        const message = result.error || result.documentMessage || "La régénération du PDF a échoué."
+        const message = result.error || result.documentMessage || "La régénération du document a échoué."
         setGenerationError(message)
         toast.error(message)
         return
@@ -139,10 +139,10 @@ export function AssignmentDocumentActions({
       toast.success(
         result.documentStatus === "generating"
           ? "Une régénération est déjà en cours."
-          : "PDF régénéré. Les actions de consultation, téléchargement et impression ont été actualisées.",
+          : "Document officiel régénéré. Les fichiers disponibles ont été actualisés.",
       )
     } catch {
-      const message = "La régénération a échoué. Le PDF précédent reste disponible."
+      const message = "La régénération a échoué. Le document précédent reste disponible."
       setGenerationError(message)
       toast.error(message)
     } finally {
@@ -224,6 +224,16 @@ export function AssignmentDocumentActions({
                   </a>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <a
+                    href={`${baseUrl}?variant=generated&format=docx&download=1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="size-4" />
+                    DOCX officiel
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <a href={`${baseUrl}?variant=generated`} target="_blank" rel="noopener noreferrer">
                     <Printer className="size-4" />
                     Imprimer
@@ -261,7 +271,7 @@ export function AssignmentDocumentActions({
                           {generating
                             ? <Loader2 className="size-4 animate-spin" />
                             : <RefreshCw className="size-4" />}
-                          {generating ? "Régénération…" : "Régénérer le PDF"}
+                          {generating ? "Régénération…" : "Régénérer le document"}
                         </DropdownMenuItem>
                       </>
                     )}

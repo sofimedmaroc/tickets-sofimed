@@ -294,6 +294,136 @@ export async function searchUsersForAssignment(query: string, limit: number = 10
   }
 }
 
+export async function searchEquipmentReportUsers(query: string) {
+  const search = query.trim()
+  if (search.length < 2) return []
+
+  const startedAt = Date.now()
+  console.info('[equipment-report-search]', { event: 'started', queryLength: search.length })
+
+  try {
+    await requireStockManagerOrAdmin()
+    console.info('[equipment-report-search]', { event: 'authorized' })
+
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, department, job_title, phone_number, subsidiary')
+      .eq('is_active', true)
+      .is('archived_at', null)
+      .ilike('full_name', `%${search}%`)
+      .order('full_name')
+      .limit(10)
+      .abortSignal(AbortSignal.timeout(8_000))
+
+    if (error) {
+      console.warn('[equipment-report-search]', {
+        event: 'query_failed',
+        code: error.code,
+        durationMs: Date.now() - startedAt,
+      })
+      throw new Error('Unable to search collaborators')
+    }
+
+    console.info('[equipment-report-search]', {
+      event: 'completed',
+      resultCount: data?.length ?? 0,
+      durationMs: Date.now() - startedAt,
+    })
+    return data || []
+  } catch (error) {
+    console.warn('[equipment-report-search]', {
+      event: 'failed',
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+      durationMs: Date.now() - startedAt,
+    })
+    throw error
+  }
+}
+
+export async function getEquipmentReportAssignments(userId: string) {
+  await requireStockManagerOrAdmin()
+
+  const { data: assignments, error: assignmentError } = await supabaseAdmin
+    .from('stock_assignments')
+    .select('id, user_id, stock_model_id, equipment_id, assigned_at, assigned_date, serial_number, imei_1, imei_2')
+    .eq('user_id', userId)
+    .eq('status', 'assigned')
+    .is('ended_at', null)
+    .is('deleted_at', null)
+    .order('assigned_at', { ascending: false })
+
+  if (assignmentError) {
+    console.error('Error fetching equipment report assignments:', assignmentError)
+    throw new Error('Unable to load assigned equipment')
+  }
+
+  const activeAssignments = assignments || []
+  const equipmentIds = activeAssignments
+    .map((assignment) => assignment.equipment_id)
+    .filter((equipmentId): equipmentId is string => equipmentId !== null)
+
+  const { data: equipmentRows, error: equipmentError } = equipmentIds.length
+    ? await supabaseAdmin
+        .from('stock_equipments')
+        .select('id, model_id, equipment_number, serial_number, imei_1, imei_2')
+        .in('id', equipmentIds)
+    : { data: [], error: null }
+
+  if (equipmentError) {
+    console.error('Error fetching assigned stock equipment:', equipmentError)
+    throw new Error('Unable to load assigned equipment details')
+  }
+
+  const equipmentById = new Map(
+    (equipmentRows || []).map((equipment) => [equipment.id, equipment]),
+  )
+  const modelIds = [...new Set([
+    ...(equipmentRows || []).map((equipment) => equipment.model_id),
+    ...activeAssignments
+      .filter((assignment) => assignment.equipment_id === null && assignment.stock_model_id !== null)
+      .map((assignment) => assignment.stock_model_id as string),
+  ])]
+  const { data: models, error: modelError } = modelIds.length
+    ? await supabaseAdmin
+        .from('stock_models')
+        .select('id, name, brand, model, model_number')
+        .in('id', modelIds)
+    : { data: [], error: null }
+
+  if (modelError) {
+    console.error('Error fetching assigned stock models:', modelError)
+    throw new Error('Unable to load assigned equipment models')
+  }
+
+  const modelsById = new Map((models || []).map((model) => [model.id, model]))
+
+  return activeAssignments.flatMap((assignment) => {
+    const isHistorical = assignment.equipment_id === null
+    const equipment = assignment.equipment_id
+      ? equipmentById.get(assignment.equipment_id)
+      : undefined
+    if (!isHistorical && !equipment) return []
+
+    const modelId = isHistorical ? assignment.stock_model_id : equipment?.model_id
+    const model = modelId ? modelsById.get(modelId) : undefined
+    return [{
+      assignment_id: assignment.id,
+      user_id: assignment.user_id,
+      assigned_at: assignment.assigned_at,
+      assigned_date: assignment.assigned_date,
+      is_historical: isHistorical,
+      equipment_number: isHistorical ? null : equipment?.equipment_number || null,
+      serial_number: isHistorical ? assignment.serial_number : equipment?.serial_number || null,
+      imei_1: isHistorical ? assignment.imei_1 : equipment?.imei_1 || null,
+      imei_2: isHistorical ? assignment.imei_2 : equipment?.imei_2 || null,
+      equipment_name: model?.name || [model?.brand, model?.model].filter(Boolean).join(' '),
+      brand: model?.brand || '',
+      model: model?.model || '',
+      model_number: model?.model_number || '',
+    }]
+  })
+}
+
 /**
  * Get stock models for assignment
  */
@@ -387,8 +517,8 @@ export async function createEquipmentReport(formData: FormData) {
       user_id: formData.get('user_id') as string,
       user_name: formData.get('user_name') as string,
       user_department: formData.get('user_department') as string,
-      user_role: formData.get('user_role') as string,
-      user_email: formData.get('user_email') as string,
+      user_role: null,
+      user_email: null,
       user_subsidiary: formData.get('user_subsidiary') as string,
       
       assignment_id: formData.get('assignment_id') as string,

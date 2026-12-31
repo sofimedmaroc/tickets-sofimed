@@ -6,9 +6,10 @@ import {
   requireSameOriginRequest,
 } from "@/lib/document-security"
 import {
+  isSafeDocumentFilename,
   isSafePrivateReportPath,
+  MAX_DOCUMENT_DOWNLOAD_BYTES,
   PRIVATE_DOCUMENT_BUCKET,
-  SIGNED_DOCUMENT_URL_TTL_SECONDS,
 } from "@/lib/document-security-rules"
 
 export async function POST(request: NextRequest) {
@@ -18,9 +19,7 @@ export async function POST(request: NextRequest) {
   if (originError) return originError
 
   const contentLength = Number(request.headers.get("content-length") || 0)
-  if (contentLength > 4096) {
-    return documentError(400, "Invalid document request")
-  }
+  if (contentLength > 4096) return documentError(400, "Invalid document request")
 
   let body: unknown
   try {
@@ -37,11 +36,13 @@ export async function POST(request: NextRequest) {
     !body ||
     typeof body !== "object" ||
     Array.isArray(body) ||
-    !isSafePrivateReportPath((body as { filePath?: unknown }).filePath)
+    !isSafePrivateReportPath((body as { filePath?: unknown }).filePath) ||
+    !(body as { filePath: string }).filePath.endsWith(".pdf")
   ) {
     return documentError(400, "Invalid document request")
   }
 
+  const filePath = (body as { filePath: string }).filePath
   try {
     const { data: bucket, error: bucketError } =
       await supabaseAdmin.storage.getBucket(PRIVATE_DOCUMENT_BUCKET)
@@ -50,10 +51,9 @@ export async function POST(request: NextRequest) {
       return documentError(503, "Private document storage is unavailable")
     }
 
-    const filePath = (body as { filePath: string }).filePath
     const { data: report, error: reportError } = await supabaseAdmin
       .from("equipment_reports")
-      .select("id")
+      .select("pdf_file_name")
       .eq("pdf_file_path", filePath)
       .maybeSingle()
     if (reportError) {
@@ -64,24 +64,32 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await supabaseAdmin.storage
       .from(PRIVATE_DOCUMENT_BUCKET)
-      .createSignedUrl(filePath, SIGNED_DOCUMENT_URL_TTL_SECONDS, {
-        download: true,
-      })
-
-    if (error || !data?.signedUrl) {
-      console.error("Unable to create a private document link:", error)
+      .download(filePath)
+    if (error || !data) {
+      console.error("Unable to download private report:", error)
       return documentError(404, "Document not found")
     }
+    if (data.size > MAX_DOCUMENT_DOWNLOAD_BYTES) {
+      return documentError(413, "Document is too large")
+    }
 
-    return NextResponse.json(
-      {
-        signedUrl: data.signedUrl,
-        expiresIn: SIGNED_DOCUMENT_URL_TTL_SECONDS,
+    const fallbackName = filePath.slice(filePath.lastIndexOf("/") + 1)
+    const fileName = isSafeDocumentFilename(report.pdf_file_name)
+      ? report.pdf_file_name
+      : fallbackName
+    const file = Buffer.from(await data.arrayBuffer())
+
+    return new NextResponse(file, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "Content-Length": file.length.toString(),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
       },
-      { headers: { "Cache-Control": "private, no-store" } },
-    )
+    })
   } catch (error) {
-    console.error("Private document link creation failed:", error)
+    console.error("Private report download failed:", error)
     return documentError(500, "Unable to access document")
   }
 }

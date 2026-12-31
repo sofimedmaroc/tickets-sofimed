@@ -6,10 +6,12 @@ export interface StockAssignmentDocumentSnapshot {
   branding: {
     logoDataUri: string
   }
+  generatedDocxPath?: string
   collaborator: {
     fullName: string
     employeeId: string | null
     department: string | null
+    jobTitle: string | null
     subsidiary: string | null
   }
   equipment: {
